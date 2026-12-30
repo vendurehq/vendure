@@ -273,6 +273,27 @@ describe('order email eligibility', () => {
         ).toBe(true);
     });
 
+    it('sends nothing about a seller order as a whole, since the customer did not place it', async () => {
+        const sellerOrder = {
+            ...order,
+            type: 'Seller',
+            orderPlacedAt: new Date(),
+            payments: [{ id: 1, state: 'Declined', amount: 100, method: 'card' }],
+        } as any;
+        const event = (toState: string) =>
+            ({ fromState: 'ArrangingPayment', toState, order: sellerOrder }) as any;
+        for (const [email, state] of [
+            [orderConfirmationEmail, 'PaymentSettled'],
+            [orderCancelledEmail, 'Cancelled'],
+            [paymentFailedEmail, 'Declined'],
+        ] as const) {
+            expect(await targets(email, { ...sellerOrder, state })).toEqual([]);
+            expect(email.filter?.(event(state), {} as any)).toBe(false);
+            const regular = { ...event(state), order: { ...sellerOrder, type: 'Regular' } };
+            expect(email.filter?.(regular, {} as any)).toBe(true);
+        }
+    });
+
     it('order cancelled only for a cancelled order', async () => {
         expect(
             (await targets(orderCancelledEmail, { ...order, state: 'PaymentSettled' } as any))[0].eligible,

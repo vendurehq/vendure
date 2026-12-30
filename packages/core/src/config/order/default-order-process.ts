@@ -1,6 +1,7 @@
-import { HistoryEntryType, OrderType } from '@vendure/common/lib/generated-types';
+import { HistoryEntryType, OrderLineInput, OrderType } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
 import { unique } from '@vendure/common/lib/unique';
+import { In } from 'typeorm';
 
 import { RequestContext } from '../../api/common/request-context';
 import { UnpurchasableOrderLinesError } from '../../common/error/errors';
@@ -13,8 +14,10 @@ import { OrderModification } from '../../entity/order-modification/order-modific
 import { Order } from '../../entity/order/order.entity';
 import { Payment } from '../../entity/payment/payment.entity';
 import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
+import { Allocation } from '../../entity/stock-movement/allocation.entity';
 import { OrderPlacedEvent } from '../../event-bus/events/order-placed-event';
 import { OrderState } from '../../service/helpers/order-state-machine/order-state';
+import { findFulfilledOrderState } from '../../service/helpers/utils/find-fulfilled-order-state';
 import {
     orderItemsAreDelivered,
     orderItemsArePartiallyDelivered,
@@ -24,6 +27,10 @@ import {
     orderTotalIsCovered,
     totalCoveredByPayments,
 } from '../../service/helpers/utils/order-utils';
+import {
+    FULFILLED_ORDER_STATES,
+    findSellerOrdersOfLines,
+} from '../../service/helpers/utils/seller-order-parts';
 
 import { OrderProcess } from './order-process';
 
@@ -156,12 +163,32 @@ export interface DefaultOrderProcessOptions {
      * there are corresponding Fulfillments in the correct states to allow this. E.g. `Shipped` only if all items in
      * the Order are part of a Fulfillment which itself is in the `Shipped` state.
      *
-     * `OrderType.Aggregate` Orders always skip these direct fulfillment-line checks because Fulfillments belong
-     * to their `SellerOrder`s rather than the aggregate Order itself.
+     * For an `OrderType.Aggregate` Order, the states of its seller Orders are checked together with the
+     * Fulfillments of the lines that the shop sells itself.
      *
      * @default true
      */
     checkFulfillmentStates?: boolean;
+    /**
+     * @description
+     * If set to `true`, an aggregate Order follows its seller Orders: when they are shipped or
+     * delivered, it moves to `PartiallyShipped`, `Shipped`, `PartiallyDelivered` or `Delivered`. The
+     * lines that the shop sells itself count too, and a cancelled seller Order does not.
+     *
+     * @since 4.0.0
+     * @default true
+     */
+    syncAggregateOrder?: boolean;
+    /**
+     * @description
+     * If set to `true`, cancelling an aggregate Order also cancels its seller Orders. It is refused
+     * when a part of a seller Order is already shipped: the other seller Orders can then be
+     * cancelled one by one.
+     *
+     * @since 4.0.0
+     * @default true
+     */
+    cancelSellerOrders?: boolean;
 }
 
 /**
@@ -517,8 +544,30 @@ export function configureDefaultOrderProcess(options: DefaultOrderProcessOptions
                     }
                 }
             }
-            // Aggregate Orders have no direct Fulfillments (Fulfillments live on the SellerOrders),
-            // so direct fulfillment-line checks do not apply to them.
+            if (
+                options.cancelSellerOrders !== false &&
+                toState === 'Cancelled' &&
+                order.type === OrderType.Aggregate
+            ) {
+                const shipped = (await orderService.getSellerOrders(ctx, order)).filter(sellerOrder =>
+                    FULFILLED_ORDER_STATES.includes(sellerOrder.state),
+                );
+                if (shipped.length) {
+                    return ctx.translate('message.cannot-cancel-order-with-shipped-seller-orders', {
+                        orderCodes: shipped.map(sellerOrder => sellerOrder.code).join(', '),
+                    });
+                }
+            }
+            if (
+                options.checkFulfillmentStates !== false &&
+                order.type === OrderType.Aggregate &&
+                FULFILLED_ORDER_STATES.includes(toState) &&
+                (await findFulfilledOrderState(ctx, connection, order.id)) !== toState
+            ) {
+                return 'message.cannot-transition-unless-seller-orders-match';
+            }
+            // The Fulfillments of an aggregate Order cover only the shop's own lines, so these checks
+            // of all its lines do not apply to it.
             if (options.checkFulfillmentStates !== false && order.type !== OrderType.Aggregate) {
                 if (toState === 'PartiallyShipped') {
                     const orderWithFulfillments = await findOrderWithFulfillments(ctx, order.id);
@@ -581,10 +630,16 @@ export function configureDefaultOrderProcess(options: DefaultOrderProcessOptions
                 order,
             );
             if (shouldAllocateStock) {
-                await stockMovementService.createAllocationsForOrder(ctx, order);
+                await stockMovementService.createAllocationsForOrderLines(
+                    ctx,
+                    await getLinesToAllocate(ctx, order),
+                );
             }
             if (toState === 'Cancelled') {
                 order.active = false;
+                if (options.cancelSellerOrders !== false && order.type === OrderType.Aggregate) {
+                    await orderService.cancelSellerOrders(ctx, order);
+                }
             }
             if (fromState === 'ArrangingPayment' && toState === 'AddingItems') {
                 // The price was frozen in ArrangingPayment. Back in the cart, it is priced again.
@@ -604,8 +659,43 @@ export function configureDefaultOrderProcess(options: DefaultOrderProcessOptions
                     to: toState,
                 },
             });
+            if (
+                options.syncAggregateOrder !== false &&
+                order.type === OrderType.Seller &&
+                (toState === 'Cancelled' || FULFILLED_ORDER_STATES.includes(toState))
+            ) {
+                await orderService.followSellerOrders(ctx, order);
+            }
         },
     };
+
+    /**
+     * Returns the lines whose stock this transition allocates, each only once. The stock of a
+     * Seller's item is allocated for the line of the seller Order, which the Seller ships. That Order
+     * does it in its own transition, or has none when the OrderSellerStrategy created it as paid, as
+     * the default one does. Then the aggregate Order does it.
+     */
+    async function getLinesToAllocate(ctx: RequestContext, order: Order): Promise<OrderLineInput[]> {
+        const sellerOrders = await findSellerOrdersOfLines(ctx, connection, order, order.lines);
+        const ownLines = order.lines.filter(line => !sellerOrders.has(String(line.id)));
+        const linesOfPaidSellerOrders =
+            order.type === OrderType.Seller
+                ? ownLines
+                : [...new Set(sellerOrders.values())]
+                      .filter(({ state }) => state !== 'ArrangingPayment' && state !== 'Cancelled')
+                      .flatMap(sellerOrder => sellerOrder.lines);
+        const allocations = linesOfPaidSellerOrders.length
+            ? await connection.getRepository(ctx, Allocation).find({
+                  where: { orderLine: { id: In(linesOfPaidSellerOrders.map(line => line.id)) } },
+                  relations: { orderLine: true },
+              })
+            : [];
+        const isAllocated = (line: OrderLine) =>
+            allocations.some(allocation => idsAreEqual(allocation.orderLine.id, line.id));
+        return unique([...ownLines, ...linesOfPaidSellerOrders], 'id')
+            .filter(line => !isAllocated(line))
+            .map(line => ({ orderLineId: line.id, quantity: line.quantity }));
+    }
 
     /**
      * Records that an Administrator placed the Order in a session in which they were logged in as

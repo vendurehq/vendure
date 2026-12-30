@@ -610,6 +610,7 @@ msgid "Single-key shortcuts"
 msgstr "Команди с един клавиш"
 
 #: src/app/routes/_authenticated/_listings/listings.tsx
+#: src/app/routes/_authenticated/_orders/components/order-table.tsx
 #: src/app/routes/_authenticated/_orders/orders.tsx
 #: src/app/routes/_authenticated/_orders/orders.tsx
 msgid "Seller"
@@ -2262,6 +2263,11 @@ msgstr "Успешно добавено плащане към поръчката
 msgid "Set up shipping"
 msgstr "Настройване на доставката"
 
+#. placeholder {0}: listing.productVariant?.name ?? listing.id
+#: src/app/routes/_authenticated/_listings/components/listing-stock-cell.tsx
+msgid "The seller's own stock of {0}. The offers of the seller in all Stores sell from it."
+msgstr ""
+
 #: src/app/routes/_authenticated/_product-variants/components/variant-stock.tsx
 msgid "Store defaults: {defaults}"
 msgstr "Настройки по подразбиране на магазина: {defaults}"
@@ -2458,6 +2464,10 @@ msgstr "Изберете един или повече магазини, в чи�
 #: src/app/common/prices/market-price/market-price-preview.tsx
 msgid "Choose a Sales Channel and a quantity to estimate the buyer price."
 msgstr "Изберете канал за продажби и количество, за да видите прогноза за цената за купувача."
+
+#: src/app/routes/_authenticated/_orders/components/cancel-order-dialog.tsx
+msgid "This cancels every item in the order and in its seller orders, and releases the allocated stock. No payment is refunded: refund the items of each seller in the seller order."
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 #~ msgid "Failed to cancel order items"
@@ -2705,6 +2715,10 @@ msgstr "Първо посетете страниците на всички из�
 #~ msgid "When tracked, product variant stock levels will be automatically adjusted when sold. This setting can be overridden by individual product variants."
 #~ msgstr "Когато се проследяват, нивата на складови наличности на варианти на продукта ще бъдат автоматично коригирани при продажба. Тази настройка може да бъде заменена от отделни варианти на продукта."
 
+#: src/app/routes/_authenticated/_listings/components/listing-stock-cell.tsx
+msgid "Set stock"
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Shipping method set for order"
 msgstr "Начин на доставка, зададен за поръчка"
@@ -2727,6 +2741,10 @@ msgstr "Изображения"
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Choose the shared marker color used for this Store."
 msgstr "Изберете общия цвят на маркера за този магазин."
+
+#: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
+msgid "Refund the items of a seller in the seller order."
+msgstr ""
 
 #: src/app/common/listings/listing-status-badge.tsx
 #: src/app/routes/_authenticated/_listings/listings.tsx
@@ -2828,6 +2846,10 @@ msgstr "Показан е запазеният вариант. Запазете 
 #: src/lib/components/data-input/slug-input.tsx
 msgid "Regenerate slug from source field"
 msgstr "Регенерирайте slug от изходното поле"
+
+#: src/app/routes/_authenticated/_listings/components/new-listing-dialog.tsx
+msgid "Select a Store"
+msgstr ""
 
 #. placeholder {0}: markets.items.length
 #. placeholder {1}: markets.total
@@ -3077,6 +3099,7 @@ msgstr "Доплащане"
 msgid "Payment Methods"
 msgstr "Начини на плащане"
 
+#: src/app/routes/_authenticated/_listings/listings.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Stock"
@@ -3170,6 +3193,10 @@ msgstr "Редактиране на фокусната точка"
 #: src/lib/components/shared/asset/asset-preview-dialog.tsx
 msgid "Asset"
 msgstr "Ресурс"
+
+#: src/app/routes/_authenticated/_listings/components/listing-stock-cell.tsx
+msgid "Stock updated"
+msgstr ""
 
 #: src/app/common/option-groups/shared-option-group-warning.tsx
 msgid "{productCount, plural, one {This option group is used by one other product. Changes will affect it too.} other {This option group is shared across # products. Changes will affect all of them.}}"
@@ -3826,6 +3853,7 @@ msgstr "Търсене на ценови листи…"
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+#: src/app/routes/_authenticated/_listings/components/listing-stock-cell.tsx
 #: src/app/routes/_authenticated/_listings/components/new-listing-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/add-manual-payment-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
@@ -5078,6 +5106,11 @@ msgstr "Продавач"
 
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
+msgid "fieldName.sellerId"
+msgstr "ID на продавача"
+
+#. js-lingui-explicit-id
+#: src/i18n/common-strings.ts
 msgid "fieldName.settledAt"
 msgstr "Приключено на"
 
@@ -5596,6 +5629,10 @@ msgstr "Не може да се премести колекция в собст�
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
 msgid "Sales Channel changed"
 msgstr "Каналът за продажби е променен"
+
+#: src/lib/components/shared/store-listings-block.tsx
+msgid "Shop listing"
+msgstr ""
 
 #: src/app/routes/_authenticated/_tax-categories/tax-categories.tsx
 msgid "New Tax Category"
@@ -6361,6 +6398,10 @@ msgstr "Презапиши"
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 #~ msgid "Edit channel"
 #~ msgstr "Редактиране на канала"
+
+#: src/lib/framework/dashboard-widget/top-products-widget/index.tsx
+msgid "Best sellers from the most recent {ORDER_SAMPLE_SIZE} orders for the selected period"
+msgstr ""
 
 #: src/app/routes/_authenticated/_sales-channels/hooks/use-sales-channel-detail.ts
 msgid "Failed to update Sales Channel"
@@ -7374,6 +7415,11 @@ msgstr "Цените са запазени. Неуспешно създаван�
 #: src/app/routes/_authenticated/_orders/orders.tsx
 msgid "Shipping"
 msgstr "Доставка"
+
+#. placeholder {0}: row.stockAllocated
+#: src/app/routes/_authenticated/_listings/components/listing-stock-cell.tsx
+msgid "{0} allocated to orders"
+msgstr ""
 
 #: src/lib/hooks/use-widget-dimensions.ts
 msgid "useWidgetDimensions must be used within a DashboardBaseWidget"
@@ -9136,6 +9182,10 @@ msgstr "Плащането е приключено"
 msgid "orderState.Shipped"
 msgstr "Изпратена"
 
+#: src/app/routes/_authenticated/_listings/components/listing-stock-cell.tsx
+msgid "Failed to update the stock"
+msgstr ""
+
 #. js-lingui-explicit-id
 #: src/lib/components/layout/settings-level.ts
 msgid "Organization"
@@ -10537,6 +10587,7 @@ msgstr "{seller, plural, one {# промяна в цените на продав
 msgid "API keys that a deleted administrator created keep working."
 msgstr "API ключовете, създадени от изтрит администратор, продължават да работят."
 
+#: src/app/routes/_authenticated/_listings/components/listing-stock-cell.tsx
 #: src/lib/components/shared/stock-level-label.tsx
 msgid "Stock on hand"
 msgstr "Склад на ръка"
@@ -11126,6 +11177,7 @@ msgstr "Складови местоположения"
 msgid "Enter a whole number of 1 or more."
 msgstr "Въведете цяло число, 1 или повече."
 
+#: src/app/routes/_authenticated/_listings/components/listing-stock-cell.tsx
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 #: src/app/routes/_authenticated/_system/settings-store.tsx
@@ -11523,7 +11575,6 @@ msgstr "{unconfirmed, plural, one {Не може да се потвърди да
 #: src/app/routes/_authenticated/_sellers/components/seller-listings-block.tsx
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 #: src/app/routes/_authenticated/_zones/components/zone-countries-table.tsx
-#: src/lib/components/shared/store-listings-block.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 #: src/lib/hooks/use-dynamic-translations.ts
 msgid "Status"
@@ -11990,6 +12041,11 @@ msgstr "Данните от теста са актуализирани. Щрак
 msgid "is not in"
 msgstr "не е в"
 
+#. placeholder {0}: listing.productVariant?.name ?? listing.id
+#: src/app/routes/_authenticated/_listings/components/listing-stock-cell.tsx
+msgid "Set stock of {0}"
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Order line updated"
 msgstr "Редът за поръчка е актуализиран"
@@ -12202,8 +12258,8 @@ msgid "Metrics"
 msgstr "Метрики"
 
 #: src/app/routes/_authenticated/_listings/components/new-listing-dialog.tsx
-msgid "Enter Store ID"
-msgstr "Въведете ID на магазина"
+#~ msgid "Enter Store ID"
+#~ msgstr "Въведете ID на магазина"
 
 #: src/lib/components/layout/nav-user.tsx
 #: src/lib/components/shared/page-language-select.tsx
@@ -12483,6 +12539,10 @@ msgstr "Поръчка на продавача"
 #: src/app/routes/_authenticated/_facets/facets_.$id.tsx
 msgid "New facet"
 msgstr "Нов аспект"
+
+#: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
+msgid "The items of a seller are fulfilled in the seller order."
+msgstr ""
 
 #: src/lib/components/shared/store-color-picker.tsx
 msgid "Color 5"

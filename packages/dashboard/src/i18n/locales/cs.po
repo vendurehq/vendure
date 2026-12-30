@@ -610,6 +610,7 @@ msgid "Single-key shortcuts"
 msgstr "Jednoklávesové zkratky"
 
 #: src/app/routes/_authenticated/_listings/listings.tsx
+#: src/app/routes/_authenticated/_orders/components/order-table.tsx
 #: src/app/routes/_authenticated/_orders/orders.tsx
 #: src/app/routes/_authenticated/_orders/orders.tsx
 msgid "Seller"
@@ -2256,6 +2257,11 @@ msgstr "Platba úspěšně přidána k objednávce"
 msgid "Set up shipping"
 msgstr "Nastavit dopravu"
 
+#. placeholder {0}: listing.productVariant?.name ?? listing.id
+#: src/app/routes/_authenticated/_listings/components/listing-stock-cell.tsx
+msgid "The seller's own stock of {0}. The offers of the seller in all Stores sell from it."
+msgstr ""
+
 #: src/app/routes/_authenticated/_product-variants/components/variant-stock.tsx
 msgid "Store defaults: {defaults}"
 msgstr "Výchozí nastavení obchodu: {defaults}"
@@ -2452,6 +2458,10 @@ msgstr "Vyberte jeden nebo více obchodů, do jejichž nabídky chcete zařadit 
 #: src/app/common/prices/market-price/market-price-preview.tsx
 msgid "Choose a Sales Channel and a quantity to estimate the buyer price."
 msgstr "Pro odhad ceny pro kupující vyberte prodejní kanál a množství."
+
+#: src/app/routes/_authenticated/_orders/components/cancel-order-dialog.tsx
+msgid "This cancels every item in the order and in its seller orders, and releases the allocated stock. No payment is refunded: refund the items of each seller in the seller order."
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 #~ msgid "Failed to cancel order items"
@@ -2699,6 +2709,10 @@ msgstr "Nejdříve přejděte na stránky všech vybraných úloh"
 #~ msgid "When tracked, product variant stock levels will be automatically adjusted when sold. This setting can be overridden by individual product variants."
 #~ msgstr "Když je sledování povoleno, skladové úrovně variant produktů se automaticky upraví při prodeji. Toto nastavení může být přepsáno jednotlivými variantami produktů."
 
+#: src/app/routes/_authenticated/_listings/components/listing-stock-cell.tsx
+msgid "Set stock"
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Shipping method set for order"
 msgstr "Způsob dopravy nastaven pro objednávku"
@@ -2721,6 +2735,10 @@ msgstr "Obrázky"
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Choose the shared marker color used for this Store."
 msgstr "Vyberte společnou barvu značky tohoto obchodu."
+
+#: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
+msgid "Refund the items of a seller in the seller order."
+msgstr ""
 
 #: src/app/common/listings/listing-status-badge.tsx
 #: src/app/routes/_authenticated/_listings/listings.tsx
@@ -2822,6 +2840,10 @@ msgstr "Zobrazuje se uložená varianta. Uložte změny, abyste je mohli ověři
 #: src/lib/components/data-input/slug-input.tsx
 msgid "Regenerate slug from source field"
 msgstr "Obnovit URL segment ze zdrojového pole"
+
+#: src/app/routes/_authenticated/_listings/components/new-listing-dialog.tsx
+msgid "Select a Store"
+msgstr ""
 
 #. placeholder {0}: markets.items.length
 #. placeholder {1}: markets.total
@@ -3071,6 +3093,7 @@ msgstr "Příplatek"
 msgid "Payment Methods"
 msgstr "Způsoby platby"
 
+#: src/app/routes/_authenticated/_listings/listings.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Stock"
@@ -3164,6 +3187,10 @@ msgstr "Upravit ohniskový bod"
 #: src/lib/components/shared/asset/asset-preview-dialog.tsx
 msgid "Asset"
 msgstr "Soubor"
+
+#: src/app/routes/_authenticated/_listings/components/listing-stock-cell.tsx
+msgid "Stock updated"
+msgstr ""
 
 #: src/app/common/option-groups/shared-option-group-warning.tsx
 msgid "{productCount, plural, one {This option group is used by one other product. Changes will affect it too.} other {This option group is shared across # products. Changes will affect all of them.}}"
@@ -3817,6 +3844,7 @@ msgstr "Hledat ceníky…"
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+#: src/app/routes/_authenticated/_listings/components/listing-stock-cell.tsx
 #: src/app/routes/_authenticated/_listings/components/new-listing-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/add-manual-payment-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
@@ -5066,6 +5094,11 @@ msgstr "Prodejce"
 
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
+msgid "fieldName.sellerId"
+msgstr "ID prodejce"
+
+#. js-lingui-explicit-id
+#: src/i18n/common-strings.ts
 msgid "fieldName.settledAt"
 msgstr "Vypořádáno"
 
@@ -5584,6 +5617,10 @@ msgstr "Nelze přesunout kolekci do jejího vlastního potomka"
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
 msgid "Sales Channel changed"
 msgstr "Prodejní kanál změněn"
+
+#: src/lib/components/shared/store-listings-block.tsx
+msgid "Shop listing"
+msgstr ""
 
 #: src/app/routes/_authenticated/_tax-categories/tax-categories.tsx
 msgid "New Tax Category"
@@ -6346,6 +6383,10 @@ msgstr "Přepsat"
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 #~ msgid "Edit channel"
 #~ msgstr "Upravit kanál"
+
+#: src/lib/framework/dashboard-widget/top-products-widget/index.tsx
+msgid "Best sellers from the most recent {ORDER_SAMPLE_SIZE} orders for the selected period"
+msgstr ""
 
 #: src/app/routes/_authenticated/_sales-channels/hooks/use-sales-channel-detail.ts
 msgid "Failed to update Sales Channel"
@@ -7359,6 +7400,11 @@ msgstr "Ceny byly uloženy. Nepodařilo se vytvořit volbu ve skupině „{0}“
 #: src/app/routes/_authenticated/_orders/orders.tsx
 msgid "Shipping"
 msgstr "Doprava"
+
+#. placeholder {0}: row.stockAllocated
+#: src/app/routes/_authenticated/_listings/components/listing-stock-cell.tsx
+msgid "{0} allocated to orders"
+msgstr ""
 
 #: src/lib/hooks/use-widget-dimensions.ts
 msgid "useWidgetDimensions must be used within a DashboardBaseWidget"
@@ -9121,6 +9167,10 @@ msgstr "Platba vypořádána"
 msgid "orderState.Shipped"
 msgstr "Odesláno"
 
+#: src/app/routes/_authenticated/_listings/components/listing-stock-cell.tsx
+msgid "Failed to update the stock"
+msgstr ""
+
 #. js-lingui-explicit-id
 #: src/lib/components/layout/settings-level.ts
 msgid "Organization"
@@ -10513,6 +10563,7 @@ msgstr "{seller, plural, one {# změna cen prodejců se nekontroluje.} few {# zm
 msgid "API keys that a deleted administrator created keep working."
 msgstr "Klíče API, které vytvořil smazaný správce, fungují dál."
 
+#: src/app/routes/_authenticated/_listings/components/listing-stock-cell.tsx
 #: src/lib/components/shared/stock-level-label.tsx
 msgid "Stock on hand"
 msgstr "Sklad na skladě"
@@ -11102,6 +11153,7 @@ msgstr "Sklady"
 msgid "Enter a whole number of 1 or more."
 msgstr "Zadejte celé číslo 1 nebo vyšší."
 
+#: src/app/routes/_authenticated/_listings/components/listing-stock-cell.tsx
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 #: src/app/routes/_authenticated/_system/settings-store.tsx
@@ -11499,7 +11551,6 @@ msgstr "{unconfirmed, plural, one {Nelze potvrdit, zda byla zrušena {unconfirme
 #: src/app/routes/_authenticated/_sellers/components/seller-listings-block.tsx
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 #: src/app/routes/_authenticated/_zones/components/zone-countries-table.tsx
-#: src/lib/components/shared/store-listings-block.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 #: src/lib/hooks/use-dynamic-translations.ts
 msgid "Status"
@@ -11963,6 +12014,11 @@ msgstr "Testovací data byla aktualizována. Klikněte na \"Spustit test\" pro z
 msgid "is not in"
 msgstr "není v"
 
+#. placeholder {0}: listing.productVariant?.name ?? listing.id
+#: src/app/routes/_authenticated/_listings/components/listing-stock-cell.tsx
+msgid "Set stock of {0}"
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Order line updated"
 msgstr "Řádek objednávky aktualizován"
@@ -12175,8 +12231,8 @@ msgid "Metrics"
 msgstr "Metriky"
 
 #: src/app/routes/_authenticated/_listings/components/new-listing-dialog.tsx
-msgid "Enter Store ID"
-msgstr "Zadejte ID obchodu"
+#~ msgid "Enter Store ID"
+#~ msgstr "Zadejte ID obchodu"
 
 #: src/lib/components/layout/nav-user.tsx
 #: src/lib/components/shared/page-language-select.tsx
@@ -12456,6 +12512,10 @@ msgstr "Objednávka prodejce"
 #: src/app/routes/_authenticated/_facets/facets_.$id.tsx
 msgid "New facet"
 msgstr "Nová vlastnost"
+
+#: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
+msgid "The items of a seller are fulfilled in the seller order."
+msgstr ""
 
 #: src/lib/components/shared/store-color-picker.tsx
 msgid "Color 5"

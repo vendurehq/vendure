@@ -131,9 +131,10 @@ function OrderList() {
                     meta: { dependencies: ['storeId'] },
                     cell: CustomerCell,
                 },
+                store: { meta: { disabled: true } },
                 storeId: {
                     header: () => <Trans>Store</Trans>,
-                    meta: { width: '9rem', dependencies: ['market'] },
+                    meta: { width: '9rem', dependencies: ['market', 'store'] },
                     enableHiding: showStoreColumn,
                     // The Store filter picks a Store by its name. A Seller has no Store filter.
                     enableColumnFilter: isSellerScope,

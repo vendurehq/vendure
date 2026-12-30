@@ -610,6 +610,7 @@ msgid "Single-key shortcuts"
 msgstr "单键快捷键"
 
 #: src/app/routes/_authenticated/_listings/listings.tsx
+#: src/app/routes/_authenticated/_orders/components/order-table.tsx
 #: src/app/routes/_authenticated/_orders/orders.tsx
 #: src/app/routes/_authenticated/_orders/orders.tsx
 msgid "Seller"
@@ -2256,6 +2257,11 @@ msgstr "已成功向订单添加支付"
 msgid "Set up shipping"
 msgstr "设置配送"
 
+#. placeholder {0}: listing.productVariant?.name ?? listing.id
+#: src/app/routes/_authenticated/_listings/components/listing-stock-cell.tsx
+msgid "The seller's own stock of {0}. The offers of the seller in all Stores sell from it."
+msgstr ""
+
 #: src/app/routes/_authenticated/_product-variants/components/variant-stock.tsx
 msgid "Store defaults: {defaults}"
 msgstr "店铺默认值：{defaults}"
@@ -2452,6 +2458,10 @@ msgstr "请选择一个或多个店铺，上架{count, plural, one {所选的 # 
 #: src/app/common/prices/market-price/market-price-preview.tsx
 msgid "Choose a Sales Channel and a quantity to estimate the buyer price."
 msgstr "选择销售渠道和数量以估算买家价格。"
+
+#: src/app/routes/_authenticated/_orders/components/cancel-order-dialog.tsx
+msgid "This cancels every item in the order and in its seller orders, and releases the allocated stock. No payment is refunded: refund the items of each seller in the seller order."
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 #~ msgid "Failed to cancel order items"
@@ -2699,6 +2709,10 @@ msgstr "请先访问所有选中作业所在的页面"
 #~ msgid "When tracked, product variant stock levels will be automatically adjusted when sold. This setting can be overridden by individual product variants."
 #~ msgstr "跟踪后，商品变体库存水平将在售出时自动调整。此设置可由各个商品变体覆盖。"
 
+#: src/app/routes/_authenticated/_listings/components/listing-stock-cell.tsx
+msgid "Set stock"
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Shipping method set for order"
 msgstr "订单已设置配送方式"
@@ -2721,6 +2735,10 @@ msgstr "图片"
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Choose the shared marker color used for this Store."
 msgstr "选择此店铺的共享标记颜色。"
+
+#: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
+msgid "Refund the items of a seller in the seller order."
+msgstr ""
 
 #: src/app/common/listings/listing-status-badge.tsx
 #: src/app/routes/_authenticated/_listings/listings.tsx
@@ -2822,6 +2840,10 @@ msgstr "此处显示已保存的变体。请保存更改后再检查。"
 #: src/lib/components/data-input/slug-input.tsx
 msgid "Regenerate slug from source field"
 msgstr "从源字段重新生成 slug"
+
+#: src/app/routes/_authenticated/_listings/components/new-listing-dialog.tsx
+msgid "Select a Store"
+msgstr ""
 
 #. placeholder {0}: markets.items.length
 #. placeholder {1}: markets.total
@@ -3071,6 +3093,7 @@ msgstr "附加费"
 msgid "Payment Methods"
 msgstr "支付方式"
 
+#: src/app/routes/_authenticated/_listings/listings.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Stock"
@@ -3164,6 +3187,10 @@ msgstr "编辑焦点"
 #: src/lib/components/shared/asset/asset-preview-dialog.tsx
 msgid "Asset"
 msgstr "资源"
+
+#: src/app/routes/_authenticated/_listings/components/listing-stock-cell.tsx
+msgid "Stock updated"
+msgstr ""
 
 #: src/app/common/option-groups/shared-option-group-warning.tsx
 msgid "{productCount, plural, one {This option group is used by one other product. Changes will affect it too.} other {This option group is shared across # products. Changes will affect all of them.}}"
@@ -3817,6 +3844,7 @@ msgstr "搜索价目表…"
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+#: src/app/routes/_authenticated/_listings/components/listing-stock-cell.tsx
 #: src/app/routes/_authenticated/_listings/components/new-listing-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/add-manual-payment-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
@@ -5066,6 +5094,11 @@ msgstr "卖家"
 
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
+msgid "fieldName.sellerId"
+msgstr "卖家 ID"
+
+#. js-lingui-explicit-id
+#: src/i18n/common-strings.ts
 msgid "fieldName.settledAt"
 msgstr "结算时间"
 
@@ -5584,6 +5617,10 @@ msgstr "无法将集合移动到其自身的子集"
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
 msgid "Sales Channel changed"
 msgstr "销售渠道已更改"
+
+#: src/lib/components/shared/store-listings-block.tsx
+msgid "Shop listing"
+msgstr ""
 
 #: src/app/routes/_authenticated/_tax-categories/tax-categories.tsx
 msgid "New Tax Category"
@@ -6346,6 +6383,10 @@ msgstr "覆盖"
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 #~ msgid "Edit channel"
 #~ msgstr "编辑渠道"
+
+#: src/lib/framework/dashboard-widget/top-products-widget/index.tsx
+msgid "Best sellers from the most recent {ORDER_SAMPLE_SIZE} orders for the selected period"
+msgstr ""
 
 #: src/app/routes/_authenticated/_sales-channels/hooks/use-sales-channel-detail.ts
 msgid "Failed to update Sales Channel"
@@ -7359,6 +7400,11 @@ msgstr "价格已保存。无法在选项组“{0}”中创建选项。变体的
 #: src/app/routes/_authenticated/_orders/orders.tsx
 msgid "Shipping"
 msgstr "配送"
+
+#. placeholder {0}: row.stockAllocated
+#: src/app/routes/_authenticated/_listings/components/listing-stock-cell.tsx
+msgid "{0} allocated to orders"
+msgstr ""
 
 #: src/lib/hooks/use-widget-dimensions.ts
 msgid "useWidgetDimensions must be used within a DashboardBaseWidget"
@@ -9121,6 +9167,10 @@ msgstr "支付已完成"
 msgid "orderState.Shipped"
 msgstr "已发货"
 
+#: src/app/routes/_authenticated/_listings/components/listing-stock-cell.tsx
+msgid "Failed to update the stock"
+msgstr ""
+
 #. js-lingui-explicit-id
 #: src/lib/components/layout/settings-level.ts
 msgid "Organization"
@@ -10513,6 +10563,7 @@ msgstr "{seller, plural, other {卖家价格的 # 项更改未检查。}}"
 msgid "API keys that a deleted administrator created keep working."
 msgstr "已删除的管理员创建的 API 密钥仍可使用。"
 
+#: src/app/routes/_authenticated/_listings/components/listing-stock-cell.tsx
 #: src/lib/components/shared/stock-level-label.tsx
 msgid "Stock on hand"
 msgstr "现有库存"
@@ -11102,6 +11153,7 @@ msgstr "库存位置"
 msgid "Enter a whole number of 1 or more."
 msgstr "请输入大于或等于 1 的整数。"
 
+#: src/app/routes/_authenticated/_listings/components/listing-stock-cell.tsx
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 #: src/app/routes/_authenticated/_system/settings-store.tsx
@@ -11499,7 +11551,6 @@ msgstr "{unconfirmed, plural, other {无法确认 {unconfirmed} 个任务是否�
 #: src/app/routes/_authenticated/_sellers/components/seller-listings-block.tsx
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 #: src/app/routes/_authenticated/_zones/components/zone-countries-table.tsx
-#: src/lib/components/shared/store-listings-block.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 #: src/lib/hooks/use-dynamic-translations.ts
 msgid "Status"
@@ -11963,6 +12014,11 @@ msgstr "测试数据已更新。点击\"运行测试\"以查看更新的结果�
 msgid "is not in"
 msgstr "不在"
 
+#. placeholder {0}: listing.productVariant?.name ?? listing.id
+#: src/app/routes/_authenticated/_listings/components/listing-stock-cell.tsx
+msgid "Set stock of {0}"
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Order line updated"
 msgstr "订单行已更新"
@@ -12175,8 +12231,8 @@ msgid "Metrics"
 msgstr "指标"
 
 #: src/app/routes/_authenticated/_listings/components/new-listing-dialog.tsx
-msgid "Enter Store ID"
-msgstr "输入店铺 ID"
+#~ msgid "Enter Store ID"
+#~ msgstr "输入店铺 ID"
 
 #: src/lib/components/layout/nav-user.tsx
 #: src/lib/components/shared/page-language-select.tsx
@@ -12456,6 +12512,10 @@ msgstr "卖家订单"
 #: src/app/routes/_authenticated/_facets/facets_.$id.tsx
 msgid "New facet"
 msgstr "新属性"
+
+#: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
+msgid "The items of a seller are fulfilled in the seller order."
+msgstr ""
 
 #: src/lib/components/shared/store-color-picker.tsx
 msgid "Color 5"

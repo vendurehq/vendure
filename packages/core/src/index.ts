@@ -5,6 +5,8 @@ export {
     CurrencyCode,
     LanguageCode,
     ListingStatus,
+    OrderType,
+    OwnerKind,
     Permission,
 } from '@vendure/common/lib/generated-types';
 export * from '@vendure/common/lib/shared-types';

@@ -6,7 +6,7 @@ import { markPackageDefault } from '../../template/email-template';
 import {
     findSampleOrderWithTarget,
     formatOrderAmount,
-    loadOrderForEmail,
+    loadOrderForCustomerEmail,
     orderEmailContext,
 } from '../order-helpers';
 
@@ -50,9 +50,11 @@ export const orderRefundedEmail = defineEmail({
     label: 'Order refunded',
     event: RefundStateTransitionEvent,
     context: orderEmailContext<RefundStateTransitionEvent>(event => event.order.id),
-    filter: event => event.toState === 'Settled',
+    // The refund of a seller order is recorded on the order of the customer too, with the code of the
+    // seller order. The customer gets one email.
+    filter: event => event.toState === 'Settled' && !event.refund.metadata?.sellerOrderCode,
     data: async ({ event, ctx, injector }) => {
-        const order = await loadOrderForEmail(ctx, injector, event.order.id);
+        const order = await loadOrderForCustomerEmail(ctx, injector, event.order.id);
         const { refund } = event;
         return {
             order,

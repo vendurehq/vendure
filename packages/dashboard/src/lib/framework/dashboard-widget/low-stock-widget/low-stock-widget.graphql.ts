@@ -14,3 +14,24 @@ export const lowStockVariantsQuery = graphql(`
         }
     }
 `);
+
+/** The offers of a Seller, whose stock is not that of the variant: see `Listing.stockLevels`. */
+export const lowStockListingsQuery = graphql(`
+    query GetLowStockListings($options: ListingListOptions) {
+        listings(options: $options) {
+            items {
+                id
+                productVariant {
+                    id
+                    name
+                    sku
+                }
+                stockLevels {
+                    id
+                    stockOnHand
+                    stockAllocated
+                }
+            }
+        }
+    }
+`);

@@ -9,6 +9,7 @@ import { RelativeTime } from '@/vdb/components/ui/relative-time.js';
 import { ErrorState } from '@/vdb/components/ui/state-views.js';
 import { INSIGHTS_WIDGET_QUERY_KEY } from '@/vdb/hooks/use-insights-refresh.js';
 import { useInsightsWidgetScope } from '@/vdb/hooks/use-insights-widget-scope.js';
+import { useScope } from '@/vdb/hooks/use-scope.js';
 import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
 import { useWidgetFilters } from '@/vdb/hooks/use-widget-filters.js';
 import { useLingui } from '@lingui/react/macro';
@@ -17,6 +18,7 @@ import { SortingState } from '@tanstack/react-table';
 import { useEffect, useState } from 'react';
 
 import { DashboardBaseWidget } from '../base-widget.js';
+import { eachPurchaseOnce } from '../placed-orders-filter.js';
 
 import { latestOrdersQuery } from './latest-orders-widget.graphql.js';
 
@@ -25,6 +27,7 @@ export const WIDGET_ID = 'latest-orders-widget';
 export function LatestOrdersWidget() {
     const { t } = useLingui();
     const { dateRange } = useWidgetFilters();
+    const { scope } = useScope();
     const { setTableSettings, settings } = useUserSettings();
     const tableSettings = settings.tableSettings?.[WIDGET_ID];
 
@@ -80,6 +83,7 @@ export function LatestOrdersWidget() {
                                 state: {
                                     notIn: ['Cancelled', 'Draft'],
                                 },
+                                ...eachPurchaseOnce(scope),
                                 orderPlacedAt: {
                                     between: {
                                         start: dateRange.from.toISOString(),

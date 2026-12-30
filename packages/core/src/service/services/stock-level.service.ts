@@ -267,6 +267,29 @@ export class StockLevelService {
         );
     }
 
+    /**
+     * @description
+     * Returns the StockLevels of a ProductVariant at the StockLocations which the Seller owns: the
+     * stock of the Seller's offer.
+     *
+     * @since 4.0.0
+     */
+    async getStockLevelsOfSeller(
+        ctx: RequestContext,
+        productVariantId: ID,
+        sellerId: ID,
+    ): Promise<StockLevel[]> {
+        return this.connection.getRepository(ctx, StockLevel).find({
+            where: { productVariantId, stockLocation: { ownerSellerId: sellerId } },
+            relations: { stockLocation: true },
+            order: { id: 'ASC' },
+        });
+    }
+
+    /**
+     * @description
+     * Returns the StockLevels of a ProductVariant which the context reads.
+     */
     async getStockLevelsForVariant(ctx: RequestContext, productVariantId: ID): Promise<StockLevel[]> {
         return this.getChannelStockLevelsLoader(ctx).load(productVariantId);
     }

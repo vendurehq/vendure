@@ -29,4 +29,9 @@ type Listing implements Node {
     sellerId: ID
     seller: Seller
     status: ListingStatus!
+    """
+    The stock of the offer, at the StockLocations of its Seller. Null for the shop's own offer: see
+    `ProductVariant.stockLevels`.
+    """
+    stockLevels: [StockLevel!]
 }

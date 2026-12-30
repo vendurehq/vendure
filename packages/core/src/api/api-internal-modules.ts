@@ -92,6 +92,10 @@ import { OrderAdminEntityResolver, OrderEntityResolver } from './resolvers/entit
 import { OrderLineEntityResolver } from './resolvers/entity/order-line-entity.resolver';
 import { OrderLineGroupEntityResolver } from './resolvers/entity/order-line-group-entity.resolver';
 import {
+    OrderShopEntityResolver,
+    SellerOrderEntityResolver,
+} from './resolvers/entity/order-shop-entity.resolver';
+import {
     PaymentAdminEntityResolver,
     PaymentEntityResolver,
 } from './resolvers/entity/payment-entity.resolver';
@@ -273,6 +277,8 @@ export const adminEntityResolvers = [
     FacetAdminEntityResolver,
     AssetAdminEntityResolver,
 ];
+
+export const shopEntityResolvers = [OrderShopEntityResolver, SellerOrderEntityResolver];
 
 /**
  * The internal module containing some shared providers used by more than

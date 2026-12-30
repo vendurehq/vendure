@@ -21,6 +21,8 @@ import { Package } from 'lucide-react';
 import { useMemo } from 'react';
 
 import { DashboardBaseWidget } from '../base-widget.js';
+import { eachPurchaseOnce } from '../placed-orders-filter.js';
+import { useOrdersCurrency } from '../use-orders-currency.js';
 import { ListRowsSkeleton } from '../widget-skeletons.js';
 
 import { topProductsOrdersQuery } from './top-products-widget.graphql.js';
@@ -48,18 +50,19 @@ export function TopProductsWidget() {
     const { api: scopedApi, queryKey: scopeKey, placeholderData } = useInsightsWidgetScope();
     const { t } = useLingui();
     const { formatCurrency, formatNumber } = useLocalFormat();
-    const { market, store } = useScope();
+    const { scope } = useScope();
     const { dateRange } = useWidgetFilters();
     const [config, setConfig] = useWidgetConfig<TopProductsWidgetConfig>();
     const metric = config.metric;
 
     // Revenue is only meaningful within a single currency, so orders are aggregated exclusively
-    // over the active market's currency; other-currency orders are excluded entirely.
-    const currencyCode = market?.currencyCode ?? store?.defaultMarket?.currencyCode ?? 'USD';
+    // over the currency of the scope; other-currency orders are excluded entirely.
+    const { currencyCode, isLoading: isCurrencyLoading } = useOrdersCurrency();
 
     const { data, isPending, isError, refetch } = useQuery({
         queryKey: [INSIGHTS_WIDGET_QUERY_KEY, 'top-products-widget', dateRange, currencyCode, scopeKey],
         placeholderData,
+        enabled: !isCurrencyLoading,
         queryFn: () =>
             scopedApi.query(topProductsOrdersQuery, {
                 options: {
@@ -67,7 +70,8 @@ export function TopProductsWidget() {
                     filter: {
                         active: { eq: false },
                         state: { notIn: ['Cancelled', 'Draft'] },
-                        currencyCode: { eq: currencyCode },
+                        ...(currencyCode ? { currencyCode: { eq: currencyCode } } : {}),
+                        ...eachPurchaseOnce(scope),
                         orderPlacedAt: {
                             between: {
                                 start: dateRange.from.toISOString(),
@@ -105,7 +109,11 @@ export function TopProductsWidget() {
         <DashboardBaseWidget
             id={WIDGET_ID}
             title={t`Top Products`}
-            description={t`Best sellers from the most recent ${ORDER_SAMPLE_SIZE} orders in ${currencyCode} for the selected period`}
+            description={
+                currencyCode
+                    ? t`Best sellers from the most recent ${ORDER_SAMPLE_SIZE} orders in ${currencyCode} for the selected period`
+                    : t`Best sellers from the most recent ${ORDER_SAMPLE_SIZE} orders for the selected period`
+            }
             actions={
                 <SegmentedControl
                     value={metric}
@@ -148,7 +156,7 @@ export function TopProductsWidget() {
                                 </ListRowLink>
                             </ListRowContent>
                             <ListRowTrailing>
-                                {metric === 'revenue'
+                                {metric === 'revenue' && currencyCode
                                     ? formatCurrency(product.revenue, currencyCode)
                                     : formatNumber(product.quantity)}
                             </ListRowTrailing>

@@ -3,7 +3,7 @@ import { OrderStateTransitionEvent } from '@vendure/core';
 import { defineEmail } from '../../define-email';
 import { orderEmailExtensionPoints } from '../../email-extension';
 import { markPackageDefault } from '../../template/email-template';
-import { findSampleOrder, loadOrderForEmail, orderEmailContext } from '../order-helpers';
+import { findSampleOrder, isCustomerOrder, loadOrderForEmail, orderEmailContext } from '../order-helpers';
 
 import { OrderCancelledTemplate } from './template';
 
@@ -21,7 +21,11 @@ export const orderCancelledEmail = defineEmail({
     label: 'Order cancelled',
     event: OrderStateTransitionEvent,
     context: orderEmailContext<OrderStateTransitionEvent>(event => event.order.id),
-    filter: event => event.toState === 'Cancelled' && !!event.order.customer && !!event.order.orderPlacedAt,
+    filter: event =>
+        event.toState === 'Cancelled' &&
+        !!event.order.customer &&
+        !!event.order.orderPlacedAt &&
+        isCustomerOrder(event.order),
     data: async ({ event, ctx, injector }) => ({
         order: await loadOrderForEmail(ctx, injector, event.order.id),
     }),
@@ -38,15 +42,20 @@ export const orderCancelledEmail = defineEmail({
         return order && new OrderStateTransitionEvent('PaymentSettled', 'Cancelled', ctx, order);
     },
     orderSend: {
-        targets: ({ order }) => [
-            {
-                id: String(order.id),
-                label: `Order ${order.code}`,
-                eligible: order.state === 'Cancelled',
-                reason:
-                    order.state === 'Cancelled' ? undefined : `The order is "${order.state}", not cancelled.`,
-            },
-        ],
+        targets: ({ order }) =>
+            !isCustomerOrder(order)
+                ? []
+                : [
+                      {
+                          id: String(order.id),
+                          label: `Order ${order.code}`,
+                          eligible: order.state === 'Cancelled',
+                          reason:
+                              order.state === 'Cancelled'
+                                  ? undefined
+                                  : `The order is "${order.state}", not cancelled.`,
+                      },
+                  ],
         createEvent: ({ ctx, order }) =>
             new OrderStateTransitionEvent('PaymentSettled', 'Cancelled', ctx, order),
     },

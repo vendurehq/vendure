@@ -27,7 +27,14 @@ describe('permission scopes', () => {
 
         expect(namesWith('global')).toEqual(
             [
-                ...crud('Country', 'CustomerPool', 'System', 'TaxCategory'),
+                ...crud('CustomerPool', 'System'),
+                // Every Store and Seller may read these, see below
+                'CreateCountry',
+                'UpdateCountry',
+                'DeleteCountry',
+                'CreateTaxCategory',
+                'UpdateTaxCategory',
+                'DeleteTaxCategory',
                 'CreateSeller',
                 'DeleteSeller',
                 'CreateStore',
@@ -80,9 +87,11 @@ describe('permission scopes', () => {
                 'Authenticated',
                 'Owner',
                 'Public',
+                'ReadCountry',
                 'ReadFacet',
                 'ReadSecret',
                 'ReadSeller',
+                'ReadTaxCategory',
                 'UpdateSeller',
             ].sort(),
         );
@@ -195,7 +204,8 @@ describe('allowedPermissionsAt()', () => {
     });
 
     it('never lets an aggregate grant a global-only operation at Store scope', () => {
-        const globalOnly = /^((Create|Read|Update|Delete)(Country|System|TaxCategory)|UpdateGlobalSettings)$/;
+        const globalOnly =
+            /^((Create|Read|Update|Delete)System|(Create|Update|Delete)(Country|TaxCategory)|UpdateGlobalSettings)$/;
         const lists = listsWithAggregate.filter(list => list.some(p => globalOnly.test(p)));
 
         expect(lists.length).toBeGreaterThan(10);
@@ -218,6 +228,23 @@ describe('allowedPermissionsAt()', () => {
         expect(lists.length).toBeGreaterThanOrEqual(4);
         expect(lists.filter(list => !aggregatesAt(list, 'seller').includes(Permission.ReadCatalog))).toEqual(
             [],
+        );
+    });
+
+    // Every Store and Seller picks from these: a TaxCategory for its variants, a Country for its Zones
+    it('lets a Store and a Seller read TaxCategories, and a Store read Countries', () => {
+        const listsWith = (permission: Permission) =>
+            listsWithAggregate.filter(list => list.includes(permission));
+        const taxCategoryLists = listsWith(Permission.ReadTaxCategory);
+        const countryLists = listsWith(Permission.ReadCountry);
+
+        expect(taxCategoryLists.length).toBeGreaterThanOrEqual(2);
+        expect(countryLists.length).toBeGreaterThanOrEqual(2);
+        for (const list of [...taxCategoryLists, ...countryLists]) {
+            expect(aggregatesAt(list, 'store')).not.toEqual([]);
+        }
+        expect(taxCategoryLists.flatMap(list => aggregatesAt(list, 'seller'))).toContain(
+            Permission.ReadCatalog,
         );
     });
 

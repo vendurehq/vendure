@@ -2705,7 +2705,7 @@ describe('Marketplace', () => {
             sellerStrategy.init({
                 get: (token: unknown) =>
                     token === MULTIVENDOR_PLUGIN_OPTIONS
-                        ? { platformFeePercent: 10, platformFeeSKU: 'FEE' }
+                        ? { platformFeePercent: 10 }
                         : server.app.get(token as string, { strict: false }),
             } as Injector);
             orderOptions.orderSellerStrategy = sellerStrategy;

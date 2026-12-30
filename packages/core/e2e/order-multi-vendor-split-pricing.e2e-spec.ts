@@ -6,10 +6,15 @@ import { OrderType, SurchargeSource } from '@vendure/common/lib/generated-types'
 import {
     DefaultOrderPricingStrategy,
     ID,
+    Injector,
     mergeConfig,
     Order,
     OrderPricingReason,
+    OrderService,
+    PluginCommonModule,
+    RequestContext,
     TransactionalConnection,
+    VendurePlugin,
 } from '@vendure/core';
 import { readStoredPriceResult } from '@vendure/core/dist/service/helpers/order-pricing/order-cancellation';
 import {
@@ -17,6 +22,7 @@ import {
     validateOrderPriceSnapshot,
 } from '@vendure/core/dist/service/helpers/order-pricing/order-price-snapshot';
 import { createStore, createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
+import { MultivendorSellerStrategy } from 'dev-server/example-plugins/multivendor-plugin/config/mv-order-seller-strategy';
 import { CONNECTED_PAYMENT_METHOD_CODE } from 'dev-server/example-plugins/multivendor-plugin/constants';
 import { MultivendorPlugin } from 'dev-server/example-plugins/multivendor-plugin/multivendor.plugin';
 import path from 'path';
@@ -39,6 +45,38 @@ import {
 import { listSellerOffers } from './utils/seller-offers';
 import { listProductsInStores, updateDefaultMarket } from './utils/store-catalog-listing';
 import { sellerInput } from './utils/untyped-input';
+
+/** Charges each seller Order a fee as a Surcharge, before it is paid. */
+class SurchargeSellerStrategy extends MultivendorSellerStrategy {
+    private surchargeOrderService: OrderService;
+
+    init(injector: Injector) {
+        super.init(injector);
+        this.surchargeOrderService = injector.get(OrderService);
+    }
+
+    async afterSellerOrdersCreated(ctx: RequestContext, aggregateOrder: Order, sellerOrders: Order[]) {
+        for (const { id, totalWithTax } of sellerOrders) {
+            await this.surchargeOrderService.addSurchargeToOrder(ctx, id, {
+                sku: 'FEE',
+                description: 'Platform fee',
+                listPrice: Math.round(totalWithTax * -0.1),
+                listPriceIncludesTax: true,
+            });
+        }
+        await super.afterSellerOrdersCreated(ctx, aggregateOrder, sellerOrders);
+    }
+}
+
+@VendurePlugin({
+    imports: [PluginCommonModule],
+    configuration: config => {
+        config.orderOptions.orderSellerStrategy = new SurchargeSellerStrategy();
+        return config;
+    },
+})
+class PlatformFeeSurchargePlugin {}
+
 // A seller Order is priced as a split run, in the Store and Market of the aggregate Order, from the
 // paid lines of the aggregate Order
 describe('Multi-vendor split pricing', () => {
@@ -56,7 +94,7 @@ describe('Multi-vendor split pricing', () => {
     const { server, adminClient, shopClient } = createTestEnvironment(
         mergeConfig(testConfig(), {
             orderOptions: { orderPricingStrategy: strategy },
-            plugins: [MultivendorPlugin.init({ platformFeePercent: 10, platformFeeSKU: 'FEE' })],
+            plugins: [MultivendorPlugin.init({ platformFeePercent: 10 }), PlatformFeeSurchargePlugin],
         }),
     );
     let aggregate: Order;

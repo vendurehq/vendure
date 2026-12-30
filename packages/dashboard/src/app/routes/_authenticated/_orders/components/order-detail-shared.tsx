@@ -38,6 +38,8 @@ import {
     canCancelOrderWithoutRefund,
     canRefundOrder,
     shouldShowAddManualPaymentButton,
+    withoutLinesRefundedBySellers,
+    withoutSellerLines,
 } from '../utils/order-utils.js';
 
 import { AddManualPaymentDialog } from './add-manual-payment-dialog.js';
@@ -205,7 +207,12 @@ export function OrderDetailShared({
         [],
     );
 
-    if (!entity) {
+    // The dialogs reset when they get another object
+    const ownPart = useMemo(() => (entity ? withoutSellerLines(entity) : entity), [entity]);
+
+    const refundablePart = useMemo(() => (entity ? withoutLinesRefundedBySellers(entity) : entity), [entity]);
+
+    if (!entity || !ownPart || !refundablePart) {
         return null;
     }
 
@@ -251,7 +258,7 @@ export function OrderDetailShared({
                 {showFulfillButton && (
                     <ActionBarItem itemId="fulfill-order-button" requiresPermission={['UpdateOrder']}>
                         <FulfillOrderDialog
-                            order={entity}
+                            order={ownPart}
                             onSuccess={() => {
                                 void refreshPage();
                             }}
@@ -262,7 +269,7 @@ export function OrderDetailShared({
             {showRefundOption && (
                 <RefundOrderDialog
                     ref={refundDialogRef}
-                    order={entity}
+                    order={refundablePart}
                     onSuccess={() => {
                         void refreshPage();
                     }}
@@ -271,6 +278,7 @@ export function OrderDetailShared({
             {showCancelOption && (
                 <CancelOrderDialog
                     orderId={entity.id}
+                    hasSellerOrders={!!entity.sellerOrders?.length}
                     open={cancelDialogOpen}
                     onOpenChange={setCancelDialogOpen}
                     onSettled={() => {

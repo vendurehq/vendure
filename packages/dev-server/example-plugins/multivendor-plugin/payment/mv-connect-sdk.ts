@@ -24,4 +24,18 @@ export class MyConnectSdk {
     }) {
         return { transactionId: Math.random().toString(36).substring(3) };
     }
+
+    /**
+     * Used to return money to the customer from the payment on the platform.
+     */
+    async createRefund(options: { amount: number; transfer_group: string }) {
+        return { transactionId: Math.random().toString(36).substring(3) };
+    }
+
+    /**
+     * Used to take back a part of a transfer from a Seller.
+     */
+    async reverseTransfer(options: { amount: number; transactionId: string }) {
+        return { transactionId: Math.random().toString(36).substring(3) };
+    }
 }

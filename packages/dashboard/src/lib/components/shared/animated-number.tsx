@@ -29,14 +29,18 @@ export function AnimatedNumber({
 
 export function AnimatedCurrency({
     value,
+    currencyCode: givenCurrencyCode,
     animationConfig = { mass: 0.8, stiffness: 75, damping: 15 },
 }: {
     value: number;
+    /** Defaults to the currency of the Market of the scope. A Seller scope has no Market. */
+    currencyCode?: string;
     animationConfig?: AnimationConfig;
 }) {
     const { market, store } = useScope();
     const { formatCurrency } = useLocalFormat();
-    const currencyCode = market?.currencyCode ?? store?.defaultMarket?.currencyCode ?? 'USD';
+    const currencyCode =
+        givenCurrencyCode ?? market?.currencyCode ?? store?.defaultMarket?.currencyCode ?? 'USD';
 
     let spring = useSpring(value, animationConfig);
     let display = useTransform(spring, current => formatCurrency(current, currencyCode));

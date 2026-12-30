@@ -96,6 +96,16 @@ export class ListingService {
 
     /**
      * @description
+     * Returns the Stores in which the context can create Listings: its own Store, or every Store in
+     * a Seller context without a Store and in a global context.
+     */
+    getStoresForNewListings(ctx: RequestContext): Promise<Store[]> {
+        const where = ctx.store ? { id: ctx.store.id } : {};
+        return this.connection.getRepository(ctx, Store).find({ where, order: { id: 'ASC' } });
+    }
+
+    /**
+     * @description
      * Creates the Listing of a Seller for a ProductVariant in a Store, with the status which the
      * {@link ListingApprovalStrategy} gives it: `PENDING` by default. The Store defaults to the
      * context's Store. A Store context creates Listings in its own Store only, and a Listing of a
@@ -108,10 +118,9 @@ export class ListingService {
         if (ctx.isSellerContext && !idsAreEqual(ctx.sellerId, input.sellerId)) {
             throw new ForbiddenError();
         }
-        const sellerWithoutStore = ctx.isSellerContext && !ctx.store;
         const storeId =
-            sellerWithoutStore && input.storeId != null
-                ? (await this.connection.getEntityOrThrow(ctx, Store, input.storeId)).id
+            ctx.isSellerContext && !ctx.store
+                ? await this.resolveStoreForSeller(ctx, input.storeId)
                 : await resolveStoreOfInput(
                       ctx,
                       this.connection,
@@ -276,6 +285,18 @@ export class ListingService {
                     where: { productVariantId, storeId, sellerId, status: ListingStatus.LISTED },
                 }),
         );
+    }
+
+    /** A Seller offers its products to any Store. With a single Store, it need not name it. */
+    private async resolveStoreForSeller(ctx: RequestContext, storeId: ID | null | undefined): Promise<ID> {
+        if (storeId != null) {
+            return (await this.connection.getEntityOrThrow(ctx, Store, storeId)).id;
+        }
+        const stores = await this.getStoresForNewListings(ctx);
+        if (stores.length !== 1) {
+            throw new UserInputError('error.listing-store-required');
+        }
+        return stores[0].id;
     }
 
     /**

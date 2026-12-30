@@ -17,9 +17,10 @@ export const multivendorPaymentMethodHandler = new PaymentMethodHandler({
     createPayment: async (ctx, order, amount, args, metadata) => {
         if (order.type === OrderType.Seller) {
             try {
-                // Create a Transfer payment to the Seller's account
+                // Create a Transfer payment to the Seller's account. The marketplace keeps its fee.
+                const platformFee = Math.round((amount * metadata.platformFeePercent) / 100);
                 const result = await sdk.createTransfer({
-                    amount,
+                    amount: amount - platformFee,
                     currency: order.currencyCode,
                     connectedAccountId: metadata.connectedAccountId,
                     transfer_group: metadata.transfer_group,
@@ -28,7 +29,7 @@ export const multivendorPaymentMethodHandler = new PaymentMethodHandler({
                     amount,
                     state: 'Settled' as const,
                     transactionId: result.transactionId,
-                    metadata,
+                    metadata: { ...metadata, platformFee },
                 };
             } catch (err: any) {
                 return {
@@ -71,5 +72,18 @@ export const multivendorPaymentMethodHandler = new PaymentMethodHandler({
     },
     settlePayment: async (ctx, order, payment, args) => {
         return { success: true };
+    },
+    createRefund: async (ctx, input, amount, order, payment) => {
+        // The customer paid the platform, so the platform returns the money ...
+        const result = await sdk.createRefund({ amount, transfer_group: payment.metadata.transfer_group });
+        if (order.type === OrderType.Seller) {
+            // ... and takes the Seller's share of it back. It gives up its fee on the refunded amount.
+            const platformFee = Math.round((amount * payment.metadata.platformFeePercent) / 100);
+            await sdk.reverseTransfer({
+                amount: amount - platformFee,
+                transactionId: payment.transactionId,
+            });
+        }
+        return { state: 'Settled' as const, transactionId: result.transactionId };
     },
 });

@@ -71,12 +71,13 @@ export class SellerService {
      * `permissions` globally, and otherwise the Sellers they hold one for. Without `permissions`,
      * any permission counts. The totals and the pagination count only the visible rows. As in
      * `findOne()`, the list is restricted on the Admin API or when `permissions` are given, and a
-     * context with no active user is not restricted.
+     * context with no active user is not restricted. With `includeListedStores`, the list also has
+     * the Sellers with a Listing in a Store where the user holds one of the `permissions`.
      */
     async findAll(
         ctx: RequestContext,
         options?: ListQueryOptions<Seller>,
-        findOptions: { permissions?: Permission[] } = {},
+        findOptions: { permissions?: Permission[]; includeListedStores?: boolean } = {},
     ): Promise<PaginatedList<Translated<Seller>>> {
         const qb = this.listQueryBuilder.build(Seller, options, { ctx });
         const restricted = findOptions.permissions != null || ctx.apiType === 'admin';
@@ -90,6 +91,18 @@ export class SellerService {
                     if (visible.sellerIds.length) {
                         visibleQb.orWhere(`${qb.alias}.id IN (:...visibleSellerIds)`, {
                             visibleSellerIds: visible.sellerIds,
+                        });
+                    }
+                    if (findOptions.includeListedStores && visible.storeIds.length) {
+                        const listed = qb
+                            .subQuery()
+                            .select('visibleListing.sellerId')
+                            .from(Listing, 'visibleListing')
+                            .where('visibleListing.storeId IN (:...visibleStoreIds)')
+                            .andWhere('visibleListing.sellerId IS NOT NULL')
+                            .getQuery();
+                        visibleQb.orWhere(`${qb.alias}.id IN ${listed}`, {
+                            visibleStoreIds: visible.storeIds,
                         });
                     }
                 }),

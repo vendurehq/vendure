@@ -379,7 +379,10 @@ export const RefundOrderDialog = forwardRef<RefundOrderDialogRef, RefundOrderDia
                             <Trans>
                                 Select items to refund. Items with “Cancel items” checked are also cancelled
                                 and returned to available stock.
-                            </Trans>
+                            </Trans>{' '}
+                            {order.type === 'Aggregate' && (
+                                <Trans>Refund the items of a seller in the seller order.</Trans>
+                            )}
                         </DialogDescription>
                     </DialogHeader>
 

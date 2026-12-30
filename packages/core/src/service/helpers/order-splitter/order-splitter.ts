@@ -165,6 +165,7 @@ export class OrderSplitter {
                     'orderPlacedQuantity',
                     'groupQuantity',
                 ]),
+                aggregateLineId: line.id,
             }),
         );
         // The seller line is priced like the line it copies, which may have a quote.

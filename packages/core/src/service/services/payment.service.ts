@@ -1,5 +1,10 @@
 import { Injectable } from '@nestjs/common';
-import { ManualPaymentInput, OrderLineInput, RefundOrderInput } from '@vendure/common/lib/generated-types';
+import {
+    ManualPaymentInput,
+    OrderLineInput,
+    OrderType,
+    RefundOrderInput,
+} from '@vendure/common/lib/generated-types';
 import { DEFAULT_REFUND_DESTINATION_CODE } from '@vendure/common/lib/shared-constants';
 import { DeepPartial, ID, JsonCompatible } from '@vendure/common/lib/shared-types';
 import { summate } from '@vendure/common/lib/shared-utils';
@@ -42,6 +47,9 @@ import { assertOrderIsVisible } from '../helpers/utils/order-utils';
 import { REFUND_ORDER_RELATIONS } from '../helpers/utils/refund-order-relations';
 
 import { PaymentMethodService } from './payment-method.service';
+
+/** Metadata of a Refund on an aggregate Order: the ID of the seller Order's Refund it records. */
+const SELLER_REFUND_KEY = 'vendureSellerRefundId';
 
 /**
  * A single portion of a refund, once the requested input has been resolved against the Order's
@@ -410,6 +418,18 @@ export class PaymentService {
             return targets;
         }
 
+        const aggregatePayments = await this.getAggregatePayments(ctx, order);
+        if (aggregatePayments.length) {
+            // The money of a seller Order comes from what the customer paid for the aggregate Order
+            const refundable = aggregatePayments.reduce(
+                (sum, payment) => sum + payment.amount - this.getPaymentRefundTotal(payment),
+                0,
+            );
+            if (refundable < summate(targets, 'amount')) {
+                return new RefundAmountError({ maximumRefundable: refundable });
+            }
+        }
+
         const createdRefunds: Refund[] = [];
         for (let i = 0; i < targets.length; i++) {
             let result: { refund: Refund; transitionError?: RefundStateTransitionError };
@@ -435,6 +455,7 @@ export class PaymentService {
                 });
             }
             createdRefunds.push(result.refund);
+            await this.recordOnAggregateOrder(ctx, order, result.refund, aggregatePayments);
             if (result.transitionError) {
                 // Refunds created by earlier targets are deliberately left in place. A
                 // PaymentMethodHandler or RefundDestinationStrategy may already have moved real
@@ -791,6 +812,102 @@ export class PaymentService {
             return refund;
         }
         return (await this.transitionRefundState(ctx, order, refund, result.state)) ?? refund;
+    }
+
+    /** The settled Payments of the aggregate Order of a seller Order. Empty for any other Order. */
+    private async getAggregatePayments(ctx: RequestContext, order: Order): Promise<Payment[]> {
+        return order.type === OrderType.Seller && order.aggregateOrderId != null
+            ? this.connection.getRepository(ctx, Payment).find({
+                  where: { order: { id: order.aggregateOrderId }, state: 'Settled' },
+                  relations: { refunds: true, order: true },
+                  order: { id: 'ASC' },
+              })
+            : [];
+    }
+
+    /**
+     * Records the Refund of a seller Order on the Payments of the aggregate Order too, so that the
+     * customer sees it on their Order, and the same money is not refunded a second time. The
+     * PaymentMethodHandler is not called again: the Refund of the seller Order moved the money.
+     */
+    private async recordOnAggregateOrder(
+        ctx: RequestContext,
+        sellerOrder: Order,
+        sellerRefund: Refund,
+        aggregatePayments: Payment[],
+    ): Promise<void> {
+        if (sellerRefund.state === 'Failed') {
+            return;
+        }
+        let outstanding = sellerRefund.total;
+        let isFirst = true;
+        for (const payment of aggregatePayments) {
+            const total = Math.min(outstanding, payment.amount - this.getPaymentRefundTotal(payment));
+            if (total <= 0) {
+                continue;
+            }
+            outstanding -= total;
+            const refund = await this.connection.getRepository(ctx, Refund).save(
+                new Refund({
+                    payment,
+                    total,
+                    reason: sellerRefund.reason,
+                    method: payment.method,
+                    destination: sellerRefund.destination,
+                    transactionId: sellerRefund.transactionId,
+                    state: 'Pending',
+                    metadata: {
+                        [SELLER_REFUND_KEY]: String(sellerRefund.id),
+                        sellerOrderCode: sellerOrder.code,
+                    } as PaymentMetadata,
+                    items: 0,
+                    adjustment: 0,
+                    shipping: 0,
+                }),
+            );
+            payment.refunds = [...(payment.refunds ?? []), refund];
+            if (isFirst) {
+                await this.copyRefundLines(ctx, sellerRefund, refund);
+                isFirst = false;
+            }
+            if (sellerRefund.state !== 'Pending') {
+                await this.transitionRefundState(ctx, payment.order, refund, sellerRefund.state);
+            }
+        }
+    }
+
+    /** Gives the Refund on the aggregate Order the lines which the refunded lines are copies of. */
+    private async copyRefundLines(ctx: RequestContext, from: Refund, to: Refund): Promise<void> {
+        const refundLines = await this.connection.getRepository(ctx, RefundLine).find({
+            where: { refund: { id: from.id } },
+            relations: { orderLine: true },
+        });
+        for (const { orderLine, quantity } of refundLines) {
+            if (orderLine.aggregateLineId != null) {
+                await this.connection
+                    .getRepository(ctx, RefundLine)
+                    .save(new RefundLine({ refund: to, orderLineId: orderLine.aggregateLineId, quantity }));
+            }
+        }
+    }
+
+    /**
+     * Moves the records of a seller Order's Refund on the aggregate Order to the state of the Refund.
+     *
+     * @internal
+     */
+    async followSellerRefund(ctx: RequestContext, sellerRefund: Refund, sellerOrder: Order): Promise<void> {
+        for (const payment of await this.getAggregatePayments(ctx, sellerOrder)) {
+            for (const refund of payment.refunds) {
+                if (
+                    refund.metadata?.[SELLER_REFUND_KEY] === String(sellerRefund.id) &&
+                    refund.state !== sellerRefund.state
+                ) {
+                    refund.transactionId = sellerRefund.transactionId;
+                    await this.transitionRefundState(ctx, payment.order, refund, sellerRefund.state);
+                }
+            }
+        }
     }
 
     private async createRefundLines(ctx: RequestContext, refund: Refund, input: RefundOrderInput) {

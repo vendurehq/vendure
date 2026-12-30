@@ -11,6 +11,7 @@ import { differenceInDays, subDays } from 'date-fns';
 import { type ReactNode, useMemo } from 'react';
 
 import { DashboardBaseWidget } from '../base-widget.js';
+import { useOrdersCurrency } from '../use-orders-currency.js';
 
 import { orderSummaryComparisonQuery } from './order-summary-widget.graphql.js';
 
@@ -46,6 +47,7 @@ export function OrdersSummaryWidget() {
     const { api: scopedApi, queryKey: scopeKey, placeholderData } = useInsightsWidgetScope();
     const { t } = useLingui();
     const { dateRange } = useWidgetFilters();
+    const { currencyCode, isLoading: isCurrencyLoading } = useOrdersCurrency();
 
     const variables = useMemo(() => {
         const rangeLength = differenceInDays(dateRange.to, dateRange.from) + 1;
@@ -73,7 +75,7 @@ export function OrdersSummaryWidget() {
             <span className="sr-only" role="status">
                 {isPending && <Trans>Loading…</Trans>}
             </span>
-            {isPending ? (
+            {isPending || isCurrencyLoading ? (
                 <SummaryLayout>
                     <SummaryFigureSkeleton label={<Trans>Total Orders</Trans>} valueClassName="w-12" />
                     <SummaryFigureSkeleton label={<Trans>Total Revenue</Trans>} valueClassName="w-40" />
@@ -88,7 +90,11 @@ export function OrdersSummaryWidget() {
                     />
                 </div>
             ) : (
-                <OrdersSummaryFigures current={data.current} previous={data.previous} />
+                <OrdersSummaryFigures
+                    current={data.current}
+                    previous={data.previous}
+                    currencyCode={currencyCode}
+                />
             )}
         </DashboardBaseWidget>
     );
@@ -97,7 +103,8 @@ export function OrdersSummaryWidget() {
 function OrdersSummaryFigures({
     current,
     previous,
-}: Readonly<{ current: PeriodSummary; previous: PeriodSummary }>) {
+    currencyCode,
+}: Readonly<{ current: PeriodSummary; previous: PeriodSummary; currencyCode: string | undefined }>) {
     const currentTotalOrders = getMetricTotal(current, 'OrderCount');
     const currentRevenue = getMetricTotal(current, 'OrderTotal');
     const orderChange = calculatePercentChange(currentTotalOrders, getMetricTotal(previous, 'OrderCount'));
@@ -120,6 +127,7 @@ function OrdersSummaryFigures({
                     <AnimatedCurrency
                         animationConfig={{ mass: 0.01, stiffness: 90, damping: 3 }}
                         value={currentRevenue}
+                        currencyCode={currencyCode}
                     />
                 </p>
                 <PercentageChange value={revenueChange} />

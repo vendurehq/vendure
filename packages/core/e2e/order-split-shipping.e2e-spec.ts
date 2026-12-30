@@ -3,7 +3,7 @@
 import { initialData } from '@tools/e2e/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { CurrencyCode, LanguageCode } from '@vendure/common/lib/generated-types';
-import { mergeConfig } from '@vendure/core';
+import { Allocation, mergeConfig, TransactionalConnection } from '@vendure/core';
 import {
     createErrorResultGuard,
     createStore,
@@ -193,6 +193,18 @@ describe('Order splitting with a default-Store-only ShippingMethod', () => {
         });
         orderResultGuard.assertSuccess(addPaymentToOrder);
         orderId = addPaymentToOrder.id;
+    });
+
+    // The seller Order is created as paid, so it has no transition that allocates its stock
+    it('allocates the stock of the seller Order once', async () => {
+        const allocations = await server.app
+            .get(TransactionalConnection)
+            .rawConnection.getRepository(Allocation)
+            .find({ relations: { orderLine: { order: true } } });
+        const { order } = await adminClient.query(GET_SELLER_ORDER_SHIPPING, { id: orderId });
+        expect(allocations.map(({ quantity, orderLine }) => [quantity, `T_${orderLine.order.id}`])).toEqual([
+            [1, order.sellerOrders[0].id],
+        ]);
     });
 
     it('the seller Order keeps its ShippingLine', async () => {

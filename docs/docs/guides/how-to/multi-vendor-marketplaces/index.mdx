@@ -57,6 +57,28 @@ Executing the `registerNewSeller` mutation does the following:
 
 An administrator of the Store approves each Listing with the `setListingStatus` mutation, which needs the `ApproveListing` permission. The mutation which registers a Seller is public, so it must never approve offers itself. Once a Listing is approved, Bob can log in to the Dashboard using the provided credentials and manage his offers.
 
+### Which products a Seller can offer
+
+A Seller can offer the products it owns, and the global products of the catalog. A product which a Store owns can be offered to that Store only by the Store's own team. So the shared catalog of a marketplace needs global products: create them with `owner: { kind: GLOBAL }`, which needs a global Role. The owner of a product cannot be changed later.
+
+The `offerableProductVariants` query of the Admin API lists the variants a Seller can offer, and `listingStores` the Stores it can offer them to. The "New listing" dialog of the Dashboard uses both.
+
+### Stock of the offers
+
+Each Seller sells its own stock, from its own StockLocations. The `setListingStock` mutation sets the stock of an offer, also of a variant which the Seller does not own. It needs `UpdateListing`. `Listing.stockLevels` reads the stock. In the Dashboard, the Seller sets it on the Listings page.
+
+```graphql title="Admin API"
+mutation {
+  setListingStock(input: { id: "4", stockOnHand: 25 }) {
+    id
+    stockLevels {
+      stockOnHand
+      stockAllocated
+    }
+  }
+}
+```
+
 ### Pricing the offers
 
 A Seller's offer is priced from the Seller's own price lists. In the example plugin, when a Store approves a Listing, the plugin copies the shop's price of the variant into the Seller's base list, unless the Seller has already priced it. The Seller can then change its prices. See [Pricing](/core-concepts/pricing/) for how the price lists work.
@@ -120,15 +142,77 @@ The default [ShippingLineAssignmentStrategy](/reference/typescript-api/shipping/
 
 When it comes to payments, there are many different ways that a multi-vendor marketplace might want to handle this. For example, the marketplace may collect all payments and then later disburse the funds to the Sellers. Or the marketplace may allow each Seller to connect their own payment gateway and collect payments directly.
 
-In the example plugin, we have implemented a simplified version of a service like [Stripe Connect](https://stripe.com/connect), whereby each Seller has a `connectedAccountId` (we auto-generate a random string for the example when registering the Seller). When configuring the plugin we also specify a "platform fee" percentage, which is the percentage of the total Order value which the marketplace will collect as a fee. The remaining amount is then split between the Sellers.
+In the example plugin, we have implemented a simplified version of a service like [Stripe Connect](https://stripe.com/connect), whereby each Seller has a `connectedAccountId` (we auto-generate a random string for the example when registering the Seller). When configuring the plugin we also specify a "platform fee" percentage, which the marketplace keeps of each Seller's sales.
 
-The [OrderSellerStrategy](/reference/typescript-api/orders/order-seller-strategy/) API contains two methods which are used to first split the Order from a single order into one _Aggregate Order_ and multiple _Seller Orders_, and then to calculate the platform fee for each of the Seller Orders:
+The [OrderSellerStrategy](/reference/typescript-api/orders/order-seller-strategy/) API contains two methods. The first splits the Order into one _Aggregate Order_ and a _Seller Order_ for each Seller, and the second runs on the result:
 
 - `OrderSellerStrategy.splitOrder`: Splits the OrderLines and ShippingLines of the Order into multiple groups, one for each Seller.
-- `OrderSellerStrategy.afterSellerOrdersCreated`: This method is run on every Seller Order created after the split, and we can use this to assign the platform fees to the Seller Order.
+- `OrderSellerStrategy.afterSellerOrdersCreated`: This method runs after the split. The example plugin uses it to add a payment to each Seller Order.
 
-## Custom OrderProcess
+The payment of a Seller Order has the full amount that the customer paid for it, and the payment handler transfers that amount less the platform fee to the Seller's account. Don't take the fee as a Surcharge on the Seller Order: its payment would be smaller than what the customer paid, so a full refund would fail.
 
-Finally, we need a custom [OrderProcess](/reference/typescript-api/orders/order-process/) which will help keep the state of the resulting Aggregate Order and its Seller Orders in sync. For example, we want to make sure that the Aggregate Order cannot be transitioned to the `Shipped` state unless all of its Seller Orders are also in the `Shipped` state.
+The strategy also gives each Seller Order its first state. The example plugin creates them in `ArrangingPayment`, and the payment moves them on. The default strategy gives them the state of the Aggregate Order and no payment of their own.
 
-Conversely, we can automatically set the state of the Aggregate Order to `Shipped` once all of its Seller Orders are in the `Shipped` state.
+## After the split
+
+The Aggregate Order is the order of the customer and of the marketplace team. Each Seller Order belongs to its Seller. Each item has one order that is in charge of it:
+
+| | Items of a Seller | The shop's own items |
+| --- | --- | --- |
+| Fulfill, modify, cancel | Seller Order | Aggregate Order |
+| Refund | Seller Order, if it has a payment | Aggregate Order |
+
+Vendure refuses these actions on the other order. The error names the Seller Order to use.
+
+- **State.** The Aggregate Order follows its parts. For example, it is `PartiallyShipped` when one Seller has shipped, and `Shipped` when every Seller Order and the shop's own items are shipped.
+- **Cancellation.** Cancelling the whole Aggregate Order cancels each Seller Order too. This is refused when a Seller has already shipped something. When a Seller cancels its order, its items are cancelled on the Aggregate Order as well.
+- **Refunds.** A refund on a Seller Order is also recorded on the customer's payment, on the Aggregate Order. The two together can't refund more than the customer paid. The payment handler of the Seller Order moves the money, so its `createRefund` must pay the customer back. In the example plugin it also takes the transfer to the Seller back.
+
+The [default OrderProcess](/reference/typescript-api/orders/order-process/#configuredefaultorderprocess) keeps the state and the cancellations in step. To write your own rules, turn off its `syncAggregateOrder` or `cancelSellerOrders` option:
+
+```ts title="src/vendure-config.ts"
+import { configureDefaultOrderProcess, VendureConfig } from '@vendure/core';
+
+export const config: VendureConfig = {
+  orderOptions: {
+    process: [
+      configureDefaultOrderProcess({ cancelSellerOrders: false }),
+      myMarketplaceOrderProcess,
+    ],
+  },
+  // ...
+};
+```
+
+The rules on which order ships and refunds an item always apply.
+
+## What the customer sees
+
+A customer has one order for one purchase. The `orders` of a Customer in the Shop API leave out the Seller Orders, and the default emails are sent for the Aggregate Order. `Order.sellerOrders` has the parts, with the tracking code of each Seller:
+
+```graphql title="Shop API"
+query {
+  orderByCode(code: "T3EPGJKWZ8X4RNFQ") {
+    code
+    state
+    sellerOrders {
+      state
+      seller {
+        name
+      }
+      lines {
+        quantity
+      }
+      fulfillments {
+        state
+        method
+        trackingCode
+      }
+    }
+  }
+}
+```
+
+## Commissions, payouts and other data of a Seller
+
+Vendure has no ledger for commissions and payouts. If you write one, give its entity a `storeId` and a `sellerId` column. The `ListQueryBuilder` then limits its lists to the Seller of the request, so a Seller can't read the rows of another. See [Store-aware entities](/developer-guide/channel-aware/).

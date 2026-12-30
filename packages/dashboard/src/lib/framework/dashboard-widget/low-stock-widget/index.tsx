@@ -3,6 +3,7 @@ import { EmptyState, ErrorState } from '@/vdb/components/ui/state-views.js';
 import { StatusBadge } from '@/vdb/components/ui/status-badge.js';
 import { INSIGHTS_WIDGET_QUERY_KEY } from '@/vdb/hooks/use-insights-refresh.js';
 import { useInsightsWidgetScope } from '@/vdb/hooks/use-insights-widget-scope.js';
+import { useScope } from '@/vdb/hooks/use-scope.js';
 import { useWidgetConfig } from '@/vdb/hooks/use-widget-config.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
@@ -20,7 +21,8 @@ import { PackageCheck } from 'lucide-react';
 import { DashboardBaseWidget } from '../base-widget.js';
 import { ListRowsSkeleton } from '../widget-skeletons.js';
 
-import { lowStockVariantsQuery } from './low-stock-widget.graphql.js';
+import { lowStockListingsQuery, lowStockVariantsQuery } from './low-stock-widget.graphql.js';
+import { getSellerVariantStock } from './seller-stock.js';
 
 const WIDGET_ID = 'low-stock-widget';
 const MAX_ITEMS = 10;
@@ -42,19 +44,23 @@ export function LowStockWidget() {
     const { t } = useLingui();
     const [config, setConfig] = useWidgetConfig<LowStockWidgetConfig>();
     const threshold = config.threshold;
+    const { scope } = useScope();
+    const isSellerScope = scope?.kind === 'SELLER';
 
     const { data, isPending, isError, refetch } = useQuery({
         queryKey: [INSIGHTS_WIDGET_QUERY_KEY, 'low-stock-widget', scopeKey],
         placeholderData,
-        queryFn: () =>
-            scopedApi.query(lowStockVariantsQuery, {
-                options: {
-                    take: CANDIDATE_POOL_SIZE,
-                },
-            }),
+        queryFn: async () => {
+            const options = { take: CANDIDATE_POOL_SIZE };
+            if (isSellerScope) {
+                const { listings } = await scopedApi.query(lowStockListingsQuery, { options });
+                return getSellerVariantStock(listings.items);
+            }
+            return (await scopedApi.query(lowStockVariantsQuery, { options })).productVariants.items;
+        },
     });
 
-    const variants = (data?.productVariants.items ?? [])
+    const variants = (data ?? [])
         .map(variant => ({ ...variant, saleable: variant.stockOnHand - variant.stockAllocated }))
         .filter(variant => variant.saleable <= threshold)
         .sort((a, b) => a.saleable - b.saleable)

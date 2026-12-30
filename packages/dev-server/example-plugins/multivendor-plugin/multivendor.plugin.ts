@@ -35,7 +35,6 @@ import { MultivendorPluginOptions } from './types';
  *  plugins: [
  *    MultivendorPlugin.init({
  *        platformFeePercent: 10,
- *        platformFeeSKU: 'FEE',
  *    }),
  *    // ...
  *  ]

@@ -108,7 +108,8 @@ test.describe('Listings', () => {
                         await sellerPage.getByPlaceholder('Search variants...').fill('B3 Listing Mug');
                         await sellerPage.getByRole('option', { name: /B3 Listing Mug/i }).click();
 
-                        await dialog.locator('#listing-store-id').fill(storeId);
+                        await dialog.locator('#listing-store-id').click();
+                        await sellerPage.getByRole('option', { name: 'b3-listings-store' }).click();
                         await dialog.getByRole('button', { name: 'Create listing' }).click();
                         await expect(dialog).toBeHidden();
 

@@ -11,7 +11,7 @@ import {
 import { EmailFulfillment } from '../components/order-blocks';
 import { OrderEmailSend, OrderEmailTarget, SampleEventFn } from '../define-email';
 
-import { findSampleOrderWithTarget, loadOrderForEmail } from './order-helpers';
+import { findSampleOrderWithTarget, loadOrderForCustomerEmail } from './order-helpers';
 
 /**
  * Loads the order a fulfillment belongs to, and the fulfillment in a form the templates can use.
@@ -29,7 +29,7 @@ export async function loadFulfillmentData(
     if (!withOrders || orderId == null) {
         throw new Error(`Fulfillment ${String(fulfillment.id)} has no order`);
     }
-    const order = await loadOrderForEmail(ctx, injector, orderId);
+    const order = await loadOrderForCustomerEmail(ctx, injector, orderId);
     return { order, fulfillment: toEmailFulfillment(order, withOrders) };
 }
 

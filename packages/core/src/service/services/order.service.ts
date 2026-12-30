@@ -205,6 +205,7 @@ import {
 import { patchEntity } from '../helpers/utils/patch-entity';
 import { REFUND_ORDER_RELATIONS } from '../helpers/utils/refund-order-relations';
 import { saveSurchargePrices } from '../helpers/utils/save-surcharge-prices';
+import { findSellerOrdersOfLines } from '../helpers/utils/seller-order-parts';
 import { compareIdsForLockOrder } from '../helpers/utils/stock-lock-order';
 
 import { CountryService } from './country.service';
@@ -251,6 +252,18 @@ class RollbackWithResult extends Error {
  * making every concurrent write overwrite the one before it.
  */
 const READ_COMMITTED_LOCK: LockRowOptions = { requireReadCommitted: true };
+
+/** Whether the input cancels all that is left of every line. */
+function cancelsEveryUnit(lines: OrderLine[], input: OrderLineInput[]): boolean {
+    return lines.every(
+        line =>
+            line.quantity ===
+            summate(
+                input.filter(row => idsAreEqual(row.orderLineId, line.id)),
+                'quantity',
+            ),
+    );
+}
 
 type AddItemsInput = Array<{
     productVariantId: ID;
@@ -602,6 +615,10 @@ export class OrderService implements OnApplicationBootstrap {
             orderBy: hasSort(options) ? undefined : { id: 'ASC' },
             ctx,
         });
+        if (ctx.apiType === 'shop') {
+            // The Customer placed the aggregate Order, which leads to its seller Orders
+            qb.andWhere('order.type != :sellerOrderType', { sellerOrderType: OrderType.Seller });
+        }
         return restrictOrdersToReadStore(qb, ctx)
             .andWhere('order.state != :draftState', { draftState: 'Draft' })
             .andWhere('order.customer.id = :customerId', { customerId })
@@ -657,7 +674,9 @@ export class OrderService implements OnApplicationBootstrap {
             where: {
                 aggregateOrderId: order.id,
             },
-            relations: { seller: { translations: true } },
+            // The discounts and the total quantity of an Order are calculated from its lines
+            relations: { seller: { translations: true }, lines: true, shippingLines: true, surcharges: true },
+            order: { id: 'ASC' },
         });
     }
 
@@ -2212,7 +2231,20 @@ export class OrderService implements OnApplicationBootstrap {
      */
     private async followFulfillments(ctx: RequestContext, order: Order): Promise<Order> {
         const state = await findFulfilledOrderState(ctx, this.connection, order.id);
-        if (!state || !this.orderStateMachine.canTransition(order.state, state)) {
+        return state ? this.moveOnIfAllowed(ctx, order, state, `Order ${order.code} is paid`) : order;
+    }
+
+    /**
+     * Moves the Order to the state. Neither a refusal nor an error of an OrderProcess undoes what
+     * was done before: the Order then keeps its state, and `situation` is logged with the reason.
+     */
+    private async moveOnIfAllowed(
+        ctx: RequestContext,
+        order: Order,
+        state: OrderState,
+        situation: string,
+    ): Promise<Order> {
+        if (order.state === state || !this.orderStateMachine.canTransition(order.state, state)) {
             return order;
         }
         let reason: string;
@@ -2238,8 +2270,234 @@ export class OrderService implements OnApplicationBootstrap {
             eventScope.discarded = true;
             reason = e instanceof Error ? e.message : String(e);
         }
-        Logger.warn(`Order ${order.code} is paid, but could not move on to "${state}": ${reason}`);
+        Logger.warn(`${situation}, but could not move on to "${state}": ${reason}`);
         return order;
+    }
+
+    /**
+     * Moves the aggregate Order of the seller Order to the state which its seller Orders and the
+     * shop's own lines give. The default OrderProcess calls it when a seller Order changes.
+     *
+     * @internal
+     */
+    async followSellerOrders(ctx: RequestContext, sellerOrder: Order): Promise<void> {
+        const found = await this.getAggregateOrderInStore(ctx, sellerOrder);
+        if (!found) {
+            return;
+        }
+        // Two seller Orders can change at the same time: the second one reads the state of the first
+        await this.lockOrders(found.ctx, [found.order.id]);
+        const order = await this.getOrderOrThrow(found.ctx, found.order.id);
+        const state = await findFulfilledOrderState(found.ctx, this.connection, order.id);
+        if (state) {
+            await this.moveOnIfAllowed(
+                found.ctx,
+                order,
+                state,
+                `Seller Order ${sellerOrder.code} of Order ${order.code} changed`,
+            );
+        }
+    }
+
+    /**
+     * Cancels the seller Orders of a cancelled aggregate Order. The default OrderProcess calls it.
+     *
+     * @internal
+     */
+    async cancelSellerOrders(ctx: RequestContext, aggregateOrder: Order): Promise<void> {
+        for (const sellerOrder of await this.getSellerOrders(ctx, aggregateOrder)) {
+            if (sellerOrder.state === 'Cancelled') {
+                continue;
+            }
+            const result = await this.cancelOrder(ctx, {
+                orderId: sellerOrder.id,
+                cancelShipping: aggregateOrder.shippingWithTax === 0,
+            });
+            if (isGraphQlErrorResult(result)) {
+                // Rolls back the cancellation of the aggregate Order and of the other seller Orders
+                throw new UserInputError('error.seller-order-not-cancelled', {
+                    orderCode: sellerOrder.code,
+                    message: 'transitionError' in result ? result.transitionError : result.message,
+                });
+            }
+        }
+    }
+
+    /**
+     * Cancels the same units on the aggregate Order, so that it shows what the customer still gets.
+     * They have no stock there. The Payments are not touched.
+     */
+    private async cancelLinesOfAggregateOrder(
+        ctx: RequestContext,
+        sellerOrder: Order,
+        sellerLines: OrderLine[],
+        input: CancelOrderInput,
+    ): Promise<void> {
+        const found = await this.getAggregateOrderInStore(ctx, sellerOrder);
+        if (!found || found.order.active || found.order.state === 'Cancelled') {
+            return;
+        }
+        await this.lockOrders(found.ctx, [found.order.id]);
+        const order = await this.getOrderOrThrow(found.ctx, found.order.id, CANCELLATION_ORDER_RELATIONS);
+        const remaining = new Map(order.lines.map(line => [String(line.id), line.quantity]));
+        const cancelled: OrderLineInput[] = [];
+        for (const { orderLineId, quantity } of input.lines ??
+            sellerLines.map(line => ({ orderLineId: line.id, quantity: line.quantity }))) {
+            const id = sellerLines.find(line => idsAreEqual(line.id, orderLineId))?.aggregateLineId;
+            const available = id == null ? 0 : (remaining.get(String(id)) ?? 0);
+            if (id != null && 0 < Math.min(quantity, available)) {
+                cancelled.push({ orderLineId: id, quantity: Math.min(quantity, available) });
+                remaining.set(String(id), available - Math.min(quantity, available));
+            }
+        }
+        if (!cancelled.length) {
+            return;
+        }
+        // Only the shipping of parcels which have nothing left to ship
+        const emptyShippingLines = order.shippingLines.filter(shippingLine => {
+            const shipped = order.lines.filter(line => idsAreEqual(line.shippingLineId, shippingLine.id));
+            return (
+                shipped.some(line => cancelled.some(c => idsAreEqual(c.orderLineId, line.id))) &&
+                shipped.every(line => remaining.get(String(line.id)) === 0)
+            );
+        });
+        const cancelShippingLineIds = input.cancelShipping ? emptyShippingLines.map(line => line.id) : [];
+        const pricing = await this.orderPricingRunner.priceCancellation(found.ctx, order, {
+            cancelled,
+            cancelShipping: false,
+            cancelShippingLineIds,
+        });
+        const result = await this.orderModifier.cancelPricedOrderByOrderLines(
+            found.ctx,
+            { orderId: order.id, reason: input.reason, cancelShipping: 0 < cancelShippingLineIds.length },
+            cancelled,
+            pricing,
+        );
+        if (isGraphQlErrorResult(result)) {
+            throw new InternalServerError(result.message);
+        }
+        if (result) {
+            await this.moveOnIfAllowed(
+                found.ctx,
+                await this.getOrderOrThrow(found.ctx, order.id),
+                'Cancelled',
+                `All items of Order ${order.code} are cancelled`,
+            );
+        }
+    }
+
+    /**
+     * Prices a cancellation of some of the shop's own lines on an aggregate Order. `cancelShipping`
+     * then leaves out the shipping of the Sellers. Returns undefined for any other cancellation.
+     */
+    private async priceCancellationOfOwnLines(
+        ctx: RequestContext,
+        aggregateOrder: Order | undefined,
+        input: CancelOrderInput,
+    ): Promise<OrderCancellationPricing | undefined> {
+        if (aggregateOrder?.type !== OrderType.Aggregate || !input.cancelShipping || !input.lines?.length) {
+            return;
+        }
+        const order = await this.getOrderOrThrow(ctx, aggregateOrder.id, CANCELLATION_ORDER_RELATIONS);
+        const cancelled = input.lines.filter(line => 0 < line.quantity);
+        const exceeds = cancelled.some(
+            row => (order.lines.find(l => idsAreEqual(l.id, row.orderLineId))?.quantity ?? 0) < row.quantity,
+        );
+        if (order.active || exceeds) {
+            // The cancellation then returns an ErrorResult
+            return;
+        }
+        const sellerOrders = await findSellerOrdersOfLines(ctx, this.connection, order, order.lines);
+        const sellersShipping = order.lines
+            .filter(line => sellerOrders.has(String(line.id)))
+            .map(line => String(line.shippingLineId));
+        const result = await this.orderPricingRunner.priceCancellation(
+            await this.requestContextService.forOrderMarket(ctx, order),
+            order,
+            {
+                cancelled: cancelled.map(({ orderLineId, quantity }) => ({ orderLineId, quantity })),
+                cancelShipping: false,
+                cancelShippingLineIds: order.shippingLines
+                    .map(line => line.id)
+                    .filter(id => !sellersShipping.includes(String(id))),
+            },
+        );
+        return 'increase' in result ? undefined : result;
+    }
+
+    /**
+     * The aggregate Order of a seller Order, with a context of its Store and Market. The current
+     * context can be the one of the Seller, which can't read or update the aggregate Order.
+     */
+    private async getAggregateOrderInStore(
+        ctx: RequestContext,
+        sellerOrder: Order,
+    ): Promise<{ ctx: RequestContext; order: Order } | undefined> {
+        if (sellerOrder.aggregateOrderId == null || sellerOrder.storeId == null) {
+            return;
+        }
+        const storeCtx = await this.requestContextService.create({
+            apiType: ctx.apiType,
+            store: sellerOrder.storeId,
+            ctx,
+            req: ctx.req,
+            languageCode: ctx.languageCode,
+            session: ctx.session,
+        });
+        const order = await this.getAggregateOrder(storeCtx, sellerOrder);
+        return order && { ctx: await this.requestContextService.forOrderMarket(storeCtx, order), order };
+    }
+
+    /**
+     * Refuses to change units on an aggregate Order which one of its seller Orders is in charge of.
+     * `paidSellerOrdersOnly` leaves out a seller Order with no settled Payment: its money can only
+     * be refunded on the aggregate Order.
+     */
+    private async assertLinesNotInSellerOrder(
+        ctx: RequestContext,
+        order: Order,
+        lines: OrderLineInput[],
+        options?: { paidSellerOrdersOnly?: boolean },
+    ): Promise<void> {
+        if (order.type !== OrderType.Aggregate || !lines.some(line => 0 < line.quantity)) {
+            return;
+        }
+        const sellerOrders = await findSellerOrdersOfLines(ctx, this.connection, order);
+        for (const line of lines) {
+            const sellerOrder = 0 < line.quantity && sellerOrders.get(String(line.orderLineId));
+            if (!sellerOrder) {
+                continue;
+            }
+            if (options?.paidSellerOrdersOnly) {
+                const payments = await this.getOrderPayments(ctx, sellerOrder.id);
+                if (!payments.some(payment => payment.state === 'Settled')) {
+                    continue;
+                }
+            }
+            throw new UserInputError('error.order-line-in-seller-order', { orderCode: sellerOrder.code });
+        }
+    }
+
+    /** An item of a Seller is changed or added in its seller Order, which the Seller sees. */
+    private async assertModificationKeepsSellerOrders(
+        ctx: RequestContext,
+        order: Order,
+        input: ModifyOrderInput,
+    ): Promise<void> {
+        if (order.type !== OrderType.Aggregate) {
+            return;
+        }
+        const changed = (input.adjustOrderLines ?? []).filter(
+            row => order.lines.find(line => idsAreEqual(line.id, row.orderLineId))?.quantity !== row.quantity,
+        );
+        await this.assertLinesNotInSellerOrder(
+            ctx,
+            order,
+            changed.map(row => ({ orderLineId: row.orderLineId, quantity: 1 })),
+        );
+        if (input.addItems?.some(item => item.sellerId != null)) {
+            throw new UserInputError('error.order-item-of-seller-not-added');
+        }
     }
 
     /**
@@ -2299,6 +2557,7 @@ export class OrderService implements OnApplicationBootstrap {
             await this.eventBus.publish(
                 new RefundStateTransitionEvent(fromState, toState, txCtx, refund, refund.payment.order),
             );
+            await this.paymentService.followSellerRefund(txCtx, refund, refund.payment.order);
             return refund;
         });
     }
@@ -2323,6 +2582,7 @@ export class OrderService implements OnApplicationBootstrap {
         input: ModifyOrderInput,
     ): Promise<ErrorResultUnion<ModifyOrderResult, Order>> {
         const order = await this.getOrderOrThrow(ctx, input.orderId);
+        await this.assertModificationKeepsSellerOrders(ctx, order, input);
         // The modifier writes the new prices to this Order
         const { total: previousTotal, totalWithTax: previousTotalWithTax } = order;
         // A new line that cannot be bought fails the modification before anything is written, as
@@ -2764,6 +3024,9 @@ export class OrderService implements OnApplicationBootstrap {
             (await getOrdersFromLines(ctx, this.connection, input.lines)).map(order => order.id),
         );
         const orders = await getOrdersFromLines(ctx, this.connection, input.lines);
+        for (const order of orders) {
+            await this.assertLinesNotInSellerOrder(ctx, order, input.lines);
+        }
 
         if (await this.requestedFulfillmentQuantityExceedsLineQuantity(ctx, input)) {
             return new ItemsAlreadyFulfilledError();
@@ -2947,6 +3210,14 @@ export class OrderService implements OnApplicationBootstrap {
         try {
             return await this.connection.withTransaction(ctx, async txCtx => {
                 await this.connection.lockRow(txCtx, Order, input.orderId, READ_COMMITTED_LOCK);
+                const linesBefore = await this.connection.getRepository(txCtx, OrderLine).find({
+                    where: { order: { id: input.orderId } },
+                    relations: { order: true },
+                });
+                const orderBefore = linesBefore[0]?.order;
+                if (orderBefore && input.lines && !cancelsEveryUnit(linesBefore, input.lines)) {
+                    await this.assertLinesNotInSellerOrder(txCtx, orderBefore, input.lines);
+                }
                 // Cancelling lines publishes events (OrderLineEvent, StockMovementEvent, HistoryEntryEvent)
                 // which subscribers receive once the outermost transaction commits, even when a savepoint
                 // inside it was rolled back. So a refusal must be known before the lines are cancelled.
@@ -2955,7 +3226,9 @@ export class OrderService implements OnApplicationBootstrap {
                     return transitionCheck;
                 }
                 // A full cancellation was priced by the transition check: it is stored as priced
-                const pricing = transitionCheck?.pricing;
+                const pricing =
+                    transitionCheck?.pricing ??
+                    (await this.priceCancellationOfOwnLines(txCtx, orderBefore, input));
                 const cancelResult =
                     input.lines != null
                         ? await this.orderModifier.cancelPricedOrderByOrderLines(
@@ -2996,6 +3269,9 @@ export class OrderService implements OnApplicationBootstrap {
                             );
                         }
                     }
+                }
+                if (orderBefore?.type === OrderType.Seller && !orderBefore.active) {
+                    await this.cancelLinesOfAggregateOrder(txCtx, orderBefore, linesBefore, input);
                 }
                 return assertFound(this.findOne(txCtx, input.orderId));
             });
@@ -3044,7 +3320,7 @@ export class OrderService implements OnApplicationBootstrap {
             if (!inputIsValid) {
                 return;
             }
-            const cancelsEveryUnit = order.lines.every(
+            const cancelsWholeOrder = order.lines.every(
                 line =>
                     line.quantity ===
                     summate(
@@ -3052,7 +3328,7 @@ export class OrderService implements OnApplicationBootstrap {
                         'quantity',
                     ),
             );
-            if (!cancelsEveryUnit) {
+            if (!cancelsWholeOrder) {
                 // A partial cancellation does not transition the Order.
                 return;
             }
@@ -3191,6 +3467,8 @@ export class OrderService implements OnApplicationBootstrap {
         ) {
             return new RefundOrderStateError({ orderState: order.state });
         }
+
+        await this.assertLinesNotInSellerOrder(ctx, order, input.lines ?? [], { paidSellerOrdersOnly: true });
 
         const createdRefund = await this.paymentService.createRefund(ctx, input, order, payment);
 
@@ -3338,6 +3616,7 @@ export class OrderService implements OnApplicationBootstrap {
             await this.eventBus.publish(
                 new RefundStateTransitionEvent(fromState, toState, txCtx, refund, refund.payment.order),
             );
+            await this.paymentService.followSellerRefund(txCtx, refund, refund.payment.order);
             return refund;
         });
     }
@@ -3869,9 +4148,14 @@ export class OrderService implements OnApplicationBootstrap {
             .createQueryBuilder('payment')
             .innerJoin('payment.order', 'order')
             .select('order.id', 'orderId')
+            .addSelect('order.aggregateOrderId', 'aggregateOrderId')
             .where('payment.id = :paymentId', { paymentId })
-            .getRawOne<{ orderId: ID }>();
+            .getRawOne<{ orderId: ID; aggregateOrderId: ID | null }>();
         if (row) {
+            // The refunds of all seller Orders share the money that the customer paid
+            if (row.aggregateOrderId != null) {
+                await this.connection.lockRow(ctx, Order, row.aggregateOrderId, READ_COMMITTED_LOCK);
+            }
             await this.connection.lockRow(ctx, Order, row.orderId, READ_COMMITTED_LOCK);
         }
     }

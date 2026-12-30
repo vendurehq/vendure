@@ -112,6 +112,7 @@ const commonI18nString = {
         /* i18n*/ 'fieldName.retries',
         /* i18n*/ 'fieldName.salesChannelId',
         /* i18n*/ 'fieldName.seller',
+        /* i18n*/ 'fieldName.sellerId',
         /* i18n*/ 'fieldName.settledAt',
         /* i18n*/ 'fieldName.shippingLines',
         /* i18n*/ 'fieldName.sku',

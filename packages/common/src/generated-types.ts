@@ -1148,7 +1148,7 @@ export type CreateListingInput = {
   customFields?: InputMaybe<Scalars['JSON']['input']>;
   productVariantId: Scalars['ID']['input'];
   sellerId: Scalars['ID']['input'];
-  /** The Store of the Listing. Defaults to the context's Store */
+  /** The Store of the Listing. Defaults to the context's Store, or to the only Store */
   storeId?: InputMaybe<Scalars['ID']['input']>;
 };
 
@@ -3238,6 +3238,11 @@ export type Listing = Node & {
   /** The Seller of the offer. Null for the shop's own offer */
   sellerId?: Maybe<Scalars['ID']['output']>;
   status: ListingStatus;
+  /**
+   * The stock of the offer, at the StockLocations of its Seller. Null for the shop's own offer: see
+   * `ProductVariant.stockLevels`.
+   */
+  stockLevels?: Maybe<Array<StockLevel>>;
   store: Store;
   storeId: Scalars['ID']['output'];
   updatedAt: Scalars['DateTime']['output'];
@@ -3987,6 +3992,12 @@ export type Mutation = {
    * Since 4.0.0
    */
   setListingStatus: Listing;
+  /**
+   * Set the stock on hand of a Seller's offer, at a StockLocation of the Seller. The Seller does not
+   * need to own the ProductVariant. The offers of the Seller in all Stores sell the same stock. Needs
+   * UpdateListing in the Listing's Store, or for a Seller its own Listing. Since 4.0.0
+   */
+  setListingStock: Listing;
   setOrderCustomFields?: Maybe<Order>;
   /** Allows a different Customer to be assigned to an Order. Added in v2.2.0. */
   setOrderCustomer?: Maybe<Order>;
@@ -4857,6 +4868,11 @@ export type MutationSetDraftOrderShippingMethodArgs = {
 export type MutationSetListingStatusArgs = {
   id: Scalars['ID']['input'];
   status: ListingStatus;
+};
+
+
+export type MutationSetListingStockArgs = {
+  input: SetListingStockInput;
 };
 
 
@@ -7536,6 +7552,11 @@ export type Query = {
   /** Since 4.0.0 */
   listing?: Maybe<Listing>;
   /**
+   * The Stores in which the active user can create Listings. A Seller can offer its products to any
+   * Store, which approves them or not. Needs CreateListing. Since 4.0.0
+   */
+  listingStores: Array<Store>;
+  /**
    * Lists the Listing rows which the context reads: those of its Store, or of every Store in a
    * global context. A Store lists some variants without a row (see the Listing entity), so this is
    * not a list of everything a Store sells. Since 4.0.0
@@ -7561,6 +7582,12 @@ export type Query = {
    */
   markets: MarketList;
   me?: Maybe<CurrentUser>;
+  /**
+   * Lists the ProductVariants which a Seller can offer with createListing: those of the global
+   * Products and of the Seller's own, and in a Store context those which the Store owns. The Seller
+   * defaults to that of a Seller context. Needs CreateListing. Since 4.0.0
+   */
+  offerableProductVariants: ProductVariantList;
   order?: Maybe<Order>;
   orders: OrderList;
   paymentMethod?: Maybe<PaymentMethod>;
@@ -7866,6 +7893,12 @@ export type QueryMarketsArgs = {
   options?: InputMaybe<MarketListOptions>;
   sellerId?: InputMaybe<Scalars['ID']['input']>;
   storeId?: InputMaybe<Scalars['ID']['input']>;
+};
+
+
+export type QueryOfferableProductVariantsArgs = {
+  options?: InputMaybe<ProductVariantListOptions>;
+  sellerId?: InputMaybe<Scalars['ID']['input']>;
 };
 
 
@@ -8890,6 +8923,14 @@ export type SetCollectionsStoreListingInput = {
 };
 
 export type SetCustomerForDraftOrderResult = EmailAddressConflictError | Order;
+
+export type SetListingStockInput = {
+  /** The ID of the Listing */
+  id: Scalars['ID']['input'];
+  /** A StockLocation of the Seller. Can be left out if the Seller has only one */
+  stockLocationId?: InputMaybe<Scalars['ID']['input']>;
+  stockOnHand: Scalars['Int']['input'];
+};
 
 export type SetOrderCustomerInput = {
   customerId: Scalars['ID']['input'];

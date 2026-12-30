@@ -514,7 +514,7 @@ describe("migrateRoleAssignmentData() with defaultChannelAssignments: 'store'", 
                     input: {
                         code: 'global-from-store-admin',
                         description: '',
-                        permissions: [Permission.ReadCountry],
+                        permissions: [Permission.UpdateCountry],
                     },
                 }),
             'These permissions do not apply to a role owned by a Store',

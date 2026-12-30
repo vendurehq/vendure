@@ -12,6 +12,7 @@ import {
     orderItemsAreShipped,
     orderLinesAreAllCancelled,
 } from './order-utils';
+import { combineFulfilledStates, findSellerOrdersOfLines } from './seller-order-parts';
 
 /**
  * Returns the state which matches the Fulfillments of the Order, or undefined if none of its items
@@ -29,6 +30,23 @@ export async function findFulfilledOrderState(
         // The rules below hold for "all items" of an Order without items
         return;
     }
+    const sellerOrders = await findSellerOrdersOfLines(ctx, connection, order, order.lines);
+    if (sellerOrders.size === 0) {
+        return fulfilledStateOf(order);
+    }
+    // An aggregate Order follows its seller Orders, and the lines which the shop ships itself
+    const parts: Array<OrderState | undefined> = [...new Set(sellerOrders.values())].map(o => o.state);
+    const ownPart = new Order({
+        lines: order.lines.filter(line => !sellerOrders.has(String(line.id))),
+        fulfillments: order.fulfillments,
+    });
+    if (!orderLinesAreAllCancelled(ownPart)) {
+        parts.push(fulfilledStateOf(ownPart));
+    }
+    return combineFulfilledStates(parts);
+}
+
+function fulfilledStateOf(order: Order): OrderState | undefined {
     if (orderItemsAreDelivered(order)) {
         return 'Delivered';
     }

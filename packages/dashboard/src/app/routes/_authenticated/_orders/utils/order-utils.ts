@@ -49,10 +49,47 @@ export function shouldShowAddManualPaymentButton(order: Order): boolean {
 }
 
 /**
+ * Returns the Order with only the lines and the shipping of the shop itself. On an aggregate Order,
+ * the items of a Seller are fulfilled in the seller Order. Any other Order is returned as it is.
+ */
+export function withoutSellerLines(order: Order): Order {
+    return withoutLinesOf(order, order?.sellerOrders ?? []);
+}
+
+/**
+ * Returns the Order with only the lines and the shipping that are refunded on it. The items of a
+ * Seller are refunded on the seller Order if that has a settled payment, else on the aggregate Order.
+ */
+export function withoutLinesRefundedBySellers(order: Order): Order {
+    return withoutLinesOf(
+        order,
+        (order?.sellerOrders ?? []).filter(sellerOrder =>
+            sellerOrder.payments?.some(payment => payment.state === 'Settled'),
+        ),
+    );
+}
+
+function withoutLinesOf(order: Order, sellerOrders: NonNullable<NonNullable<Order>['sellerOrders']>): Order {
+    if (order?.type !== 'Aggregate' || !sellerOrders.length) {
+        return order;
+    }
+    const sellerIds = sellerOrders.map(sellerOrder => sellerOrder.seller?.id);
+    const sellerMethodIds = sellerOrders.flatMap(sellerOrder =>
+        sellerOrder.shippingLines.map(line => line.shippingMethod?.id),
+    );
+    return {
+        ...order,
+        lines: order.lines.filter(line => !line.sellerId || !sellerIds.includes(line.sellerId)),
+        shippingLines: order.shippingLines.filter(line => !sellerMethodIds.includes(line.shippingMethod?.id)),
+    };
+}
+
+/**
  * Determines if we can add a fulfillment to an order
  */
-export function canAddFulfillment(order: Order): boolean {
-    if (!order) return false;
+export function canAddFulfillment(fullOrder: Order): boolean {
+    if (!fullOrder) return false;
+    const order = withoutSellerLines(fullOrder);
 
     // Get all fulfillment lines from non-cancelled fulfillments
     const allFulfillmentLines: Fulfillment['lines'] = (order.fulfillments ?? [])
@@ -423,10 +460,11 @@ export function orderHasSettledPayments(order: Order): boolean {
 
 /**
  * Determines if the refund button should be shown for an order.
- * Shows refund for orders with settled payments that are not in initial states.
+ * Shows refund for orders with settled payments that are not in initial states. On an aggregate
+ * order, only the items that no paid seller order has are refunded.
  */
 export function canRefundOrder(order: Order): boolean {
-    if (!order || order.type === 'Aggregate') return false;
+    if (!order || !withoutLinesRefundedBySellers(order).lines.length) return false;
     const hasSettled = orderHasSettledPayments(order);
     const notInInitialState = order.state !== 'PaymentAuthorized' && order.active !== true;
     return hasSettled && notInInitialState;
@@ -434,12 +472,14 @@ export function canRefundOrder(order: Order): boolean {
 
 /**
  * Determines if the "Cancel order" action should be shown for an order.
- * Covers placed regular orders with no settled payment, which `canRefundOrder` excludes.
+ * Covers placed regular orders with no settled payment, which `canRefundOrder` excludes, and
+ * aggregate orders, whose seller orders are cancelled together with them.
  * Requires `Cancelled` in `nextStates` because `cancelOrder` cancels the lines before
  * it attempts the state transition.
  */
 export function canCancelOrderWithoutRefund(order: Order): boolean {
-    if (!order || order.type !== 'Regular' || order.active === true) return false;
+    if (!order || order.type === 'Seller' || order.active === true) return false;
+    if (order.type === 'Aggregate') return order.nextStates.includes('Cancelled');
     return !orderHasSettledPayments(order) && order.nextStates.includes('Cancelled');
 }
 
@@ -550,4 +590,19 @@ export function getDraftCompletionBlocker(state: DraftCompletionState): DraftCom
         return 'estimate';
     }
     return undefined;
+}
+
+/**
+ * The columns of the order items table which show by default. All are `true`: a `false` would show
+ * every column that is not named here.
+ */
+export function getDefaultOrderTableColumns(order: { type: string }): Record<string, true> {
+    return {
+        featuredAsset: true,
+        productVariant: true,
+        unitPriceWithTax: true,
+        quantity: true,
+        linePriceWithTax: true,
+        ...(order.type === 'Aggregate' ? { sellerId: true } : {}),
+    };
 }

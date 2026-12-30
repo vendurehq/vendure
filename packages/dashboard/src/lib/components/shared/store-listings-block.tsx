@@ -5,6 +5,7 @@ import { Input } from '@/vdb/components/ui/input.js';
 import { EmptyState, ErrorState, LoadingState } from '@/vdb/components/ui/state-views.js';
 import { StatusBadge } from '@/vdb/components/ui/status-badge.js';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/vdb/components/ui/table.js';
+import { useScope } from '@/vdb/hooks/use-scope.js';
 import {
     ProductStoreListingRow,
     ProductVariantStoreListingRow,
@@ -341,6 +342,9 @@ export function ProductVariantStoreListingsBlock({
     const { t } = useLingui();
     const state = useProductVariantStoreListings(productVariantId);
     const storeCodeLabel = useStoreCodeLabel();
+    const { scope } = useScope();
+    // The shop's own offer is not the concern of a Seller
+    const isSellerScope = scope?.kind === 'SELLER';
     const showSearch =
         !state.isStoreScoped && (state.totalItems > state.pageSize || state.searchTerm.length > 0);
 
@@ -358,9 +362,11 @@ export function ProductVariantStoreListingsBlock({
                             <TableHead>
                                 <Trans>Store</Trans>
                             </TableHead>
-                            <TableHead>
-                                <Trans>Status</Trans>
-                            </TableHead>
+                            {isSellerScope ? null : (
+                                <TableHead>
+                                    <Trans>Shop listing</Trans>
+                                </TableHead>
+                            )}
                             <TableHead>
                                 <Trans>Seller listings</Trans>
                             </TableHead>
@@ -373,9 +379,14 @@ export function ProductVariantStoreListingsBlock({
                         {state.items.map((row: ProductVariantStoreListingRow) => (
                             <TableRow key={row.storeId} data-testid={`store-listing-row-${row.storeCode}`}>
                                 <TableCell className="font-medium">{storeCodeLabel(row.storeCode)}</TableCell>
-                                <TableCell>
-                                    <StoreListingStatusBadge status={row.status} implicit={row.implicit} />
-                                </TableCell>
+                                {isSellerScope ? null : (
+                                    <TableCell>
+                                        <StoreListingStatusBadge
+                                            status={row.status}
+                                            implicit={row.implicit}
+                                        />
+                                    </TableCell>
+                                )}
                                 <TableCell>
                                     {row.sellerListings.length === 0 ? (
                                         <span className="text-sm text-muted-foreground">—</span>

@@ -19,7 +19,7 @@ import { addV3ChannelRow } from './v3-channel-tables';
 export const multivendor: FixtureDefinition = {
     name: 'multivendor',
     description: 'A marketplace with two seller Channels and Aggregate and Seller orders',
-    config: { plugins: [MultivendorPlugin.init({ platformFeePercent: 10, platformFeeSKU: 'FEE' })] },
+    config: { plugins: [MultivendorPlugin.init({ platformFeePercent: 10 })] },
     async setup({ adminClient, shopClient, connection }) {
         const shops: Array<[string, string, string]> = [
             ["Bob's Parts", 'bob', 'bobs-parts'],

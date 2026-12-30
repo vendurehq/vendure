@@ -1,18 +1,16 @@
 import { PaginatedListDataTableKey } from '@/vdb/components/shared/paginated-list-data-table.js';
 import { api } from '@/vdb/graphql/api.js';
-import { useAuth } from '@/vdb/hooks/use-auth.js';
 import { usePermissions } from '@/vdb/hooks/use-permissions.js';
-import { useScopeStoreList } from '@/vdb/hooks/use-scope-lists.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
 import { useSetListingStatus } from '@/vdb/hooks/use-set-listing-status.js';
 import { useStoreCount } from '@/vdb/hooks/use-store-count.js';
 import type { DashboardScope } from '@/vdb/utils/scope.js';
 import { useLingui } from '@lingui/react/macro';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 
-import { createListingDocument } from '../listings.graphql.js';
+import { createListingDocument, listingStoresDocument } from '../listings.graphql.js';
 
 const LISTINGS_INVALIDATION_KEYS = [[PaginatedListDataTableKey]] as const;
 
@@ -78,12 +76,6 @@ export function buildListingFilterVariables<T extends { options?: { filter?: Rec
     };
 }
 
-/** A Seller without a role in a Store can't read the Stores, and so not their names. */
-export function useHasStoreAccess(): boolean {
-    const { scopes } = useAuth();
-    return (scopes?.global.length ?? 0) > 0 || (scopes?.stores.length ?? 0) > 0;
-}
-
 export function useListings() {
     const { scope } = useScope();
     const { hasPermissions } = usePermissions();
@@ -94,8 +86,12 @@ export function useListings() {
     const [pendingOnly, setPendingOnly] = useState(false);
     const [newDialogOpen, setNewDialogOpen] = useState(false);
 
-    const hasStoreAccess = useHasStoreAccess();
-    const stores = useScopeStoreList(newDialogOpen && !mode.storeId && hasStoreAccess);
+    // A Seller's administrator cannot read the `stores`, but can offer products in each of these
+    const stores = useQuery({
+        queryKey: ['listingStores', mode.sellerId],
+        queryFn: () => api.query(listingStoresDocument),
+        enabled: newDialogOpen && !mode.storeId,
+    });
 
     const statusMutation = useSetListingStatus({
         invalidateQueryKeys: LISTINGS_INVALIDATION_KEYS,
@@ -135,8 +131,9 @@ export function useListings() {
         canCreateListing,
         newDialogOpen,
         setNewDialogOpen,
-        hasCoveredStores: hasStoreAccess && stores.items.length > 0,
-        isLoadingStores: hasStoreAccess && stores.isLoading,
+        stores: stores.data?.listingStores ?? [],
+        isLoadingStores: stores.isLoading,
+        canSetStock: hasPermissions(['UpdateListing']),
         pendingOnly: mode.showPendingPreset && pendingOnly,
         setPendingOnly,
         togglePendingOnly,

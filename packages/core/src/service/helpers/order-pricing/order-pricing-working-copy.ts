@@ -76,6 +76,7 @@ export const LINE_RELATIONS_KEPT_BY_REFERENCE = new Set([
 ]);
 export const LINE_RELATIONS_DROPPED = new Set([
     'order',
+    'aggregateLine',
     'linesReferences',
     'sales',
     'cancellations',

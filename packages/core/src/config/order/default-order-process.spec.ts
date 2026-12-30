@@ -268,13 +268,16 @@ describe('DefaultOrderProcess fulfillment state checks', () => {
     async function transitionFulfillment(
         order: Order,
         toState: 'PartiallyShipped' | 'Shipped' | 'PartiallyDelivered' | 'Delivered',
+        sellerOrders: Order[] = [],
     ) {
         const process = configureDefaultOrderProcess({});
         const getEntityOrThrow = vi.fn((_ctx: RequestContext, _entity: unknown, _id: ID) =>
             Promise.resolve(order),
         );
+        const getRepository = () => ({ find: () => Promise.resolve(sellerOrders) });
         const injector = {
-            get: (token: unknown) => (token === TransactionalConnection ? { getEntityOrThrow } : {}),
+            get: (token: unknown) =>
+                token === TransactionalConnection ? { getEntityOrThrow, getRepository } : {},
         } as unknown as Injector;
         await process.init?.(injector);
 
@@ -285,20 +288,35 @@ describe('DefaultOrderProcess fulfillment state checks', () => {
         return { result, getEntityOrThrow };
     }
 
-    it.each(['PartiallyShipped', 'Shipped', 'PartiallyDelivered', 'Delivered'] as const)(
-        'skips direct fulfillment-line checks for Aggregate Orders transitioning to %s',
-        async toState => {
+    it.each([
+        [['Shipped', 'PaymentSettled'], 'PartiallyShipped'],
+        [['Shipped', 'Cancelled'], 'Shipped'],
+        [['Delivered', 'Shipped'], 'PartiallyDelivered'],
+        [['Delivered', 'Delivered'], 'Delivered'],
+    ] as const)(
+        'lets an Aggregate Order with seller Orders in %j move only to %s',
+        async (states, allowed) => {
             const aggregateOrder = new Order({
                 id: 10,
                 type: OrderType.Aggregate,
-                lines: [new OrderLine({ id: 1, quantity: 1 })],
+                lines: states.map((_, i) => new OrderLine({ id: i, quantity: 1 })),
                 fulfillments: [],
             });
-
-            const { result, getEntityOrThrow } = await transitionFulfillment(aggregateOrder, toState);
-
-            expect(result).toBeUndefined();
-            expect(getEntityOrThrow).not.toHaveBeenCalled();
+            const sellerOrders = states.map(
+                (state, i) =>
+                    new Order({ id: 20 + i, state, lines: [new OrderLine({ aggregateLineId: i })] }),
+            );
+            for (const toState of [
+                'PartiallyShipped',
+                'Shipped',
+                'PartiallyDelivered',
+                'Delivered',
+            ] as const) {
+                const { result } = await transitionFulfillment(aggregateOrder, toState, sellerOrders);
+                expect(result).toBe(
+                    toState === allowed ? undefined : 'message.cannot-transition-unless-seller-orders-match',
+                );
+            }
         },
     );
 
