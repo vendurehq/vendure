@@ -2259,6 +2259,7 @@ type OrderLimitError {
     TaxLine: '/reference/graphql-api/shop/object-types#taxline',
     Order: '/reference/graphql-api/shop/object-types#order',
     FulfillmentLine: '/reference/graphql-api/shop/object-types#fulfillmentline',
+    Seller: '/reference/graphql-api/shop/object-types#seller',
     String: '/reference/graphql-api/shop/object-types#string',
     Boolean: '/reference/graphql-api/shop/object-types#boolean',
     OrderLineGroup: '/reference/graphql-api/shop/object-types#orderlinegroup',
@@ -2338,8 +2339,10 @@ type OrderLimitError {
   taxLines: [TaxLine!]!
   order: Order!
   fulfillmentLines: [FulfillmentLine!]
-  """The Seller whose offer the line is, or null for the shop's own offer. Since 4.0.0"""
+  """The ID of the Seller whose offer the line is, or null for the shop's own offer. Since 4.0.0"""
   sellerId: ID
+  """The Seller whose offer the line is, or null for the shop's own offer. Since 4.0.0"""
+  seller: Seller
   """
   Identifies a line that the OrderPricingStrategy owns, such as a free gift. Null for a line that
   the customer added.
@@ -4041,6 +4044,7 @@ type ShippingCountryNotInMarketError {
   typeLinks={{
     ID: '/reference/graphql-api/shop/object-types#id',
     ShippingMethod: '/reference/graphql-api/shop/object-types#shippingmethod',
+    Seller: '/reference/graphql-api/shop/object-types#seller',
     Money: '/reference/graphql-api/shop/object-types#money',
     Discount: '/reference/graphql-api/shop/object-types#discount',
     String: '/reference/graphql-api/shop/object-types#string',
@@ -4055,6 +4059,13 @@ type ShippingCountryNotInMarketError {
   from another platform. Its price is fixed.
   """
   shippingMethod: ShippingMethod
+  """
+  The ID of the Seller which owns the ShippingMethod, and ships only its own lines with it. Null for a
+  ShippingMethod of the shop. Since 4.0.0
+  """
+  sellerId: ID
+  """The Seller of the sellerId. Since 4.0.0"""
+  seller: Seller
   price: Money!
   priceWithTax: Money!
   discountedPrice: Money!
@@ -4129,6 +4140,7 @@ type ShippingCountryNotInMarketError {
   typeName="ShippingMethodQuote"
   typeLinks={{
     ID: '/reference/graphql-api/shop/object-types#id',
+    Seller: '/reference/graphql-api/shop/object-types#seller',
     Money: '/reference/graphql-api/shop/object-types#money',
     String: '/reference/graphql-api/shop/object-types#string',
     JSON: '/reference/graphql-api/shop/object-types#json',
@@ -4137,6 +4149,13 @@ type ShippingCountryNotInMarketError {
 >
 {`type ShippingMethodQuote {
   id: ID!
+  """
+  The ID of the Seller which owns the ShippingMethod. The price is then for the lines of that Seller
+  only. Null for a ShippingMethod of the shop. Since 4.0.0
+  """
+  sellerId: ID
+  """The Seller of the sellerId. Since 4.0.0"""
+  seller: Seller
   price: Money!
   priceWithTax: Money!
   code: String!
