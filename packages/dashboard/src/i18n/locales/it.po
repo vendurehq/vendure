@@ -321,8 +321,8 @@ msgstr "Lo scarto rimuove anche le scorte assegnate agli ordini aperti."
 
 #: src/lib/components/layout/content-language-menu.tsx
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Manage Languages"
-msgstr "Gestisci lingue"
+#~ msgid "Manage Languages"
+#~ msgstr "Gestisci lingue"
 
 #. placeholder {0}: progress.completed
 #. placeholder {1}: progress.total
@@ -1015,8 +1015,8 @@ msgid "Choose a password to finish setting up your administrator account."
 msgstr "Scegli una password per completare la configurazione del tuo account amministratore."
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "You don't have permission to view Market settings"
-msgstr "Non hai il permesso di visualizzare le impostazioni del mercato"
+#~ msgid "You don't have permission to view Market settings"
+#~ msgstr "Non hai il permesso di visualizzare le impostazioni del mercato"
 
 #: src/lib/framework/dashboard-widget/latest-orders-widget/index.tsx
 msgid "Could not load orders"
@@ -1188,13 +1188,11 @@ msgid "Default billing"
 msgstr "Fatturazione predefinita"
 
 #: src/app/common/role-assignment/scope-picker.tsx
-#: src/app/common/store-filter/store-faceted-filter.tsx
 #: src/app/common/store-filter/use-stores-column.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 #: src/lib/components/shared/owner-label.tsx
 #: src/lib/components/shared/store-selector.tsx
 #: src/lib/hooks/use-scope-labels.ts
-#: src/lib/hooks/use-scope-switcher.ts
 #: src/lib/hooks/use-scope-switcher.ts
 msgid "All Stores"
 msgstr "Tutti i negozi"
@@ -1943,6 +1941,11 @@ msgstr "Pubblico"
 msgid "No listings"
 msgstr "Nessuna inserzione"
 
+#: src/app/routes/_authenticated/_profile/profile.tsx
+#: src/app/routes/_authenticated/_profile/profile.tsx
+msgid "Content language"
+msgstr "Lingua dei contenuti"
+
 #. placeholder {0}: formatCurrency(refund.totalRefundableAmount, order.currencyCode)
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "(max: {0})"
@@ -2047,8 +2050,8 @@ msgstr "Fuori da questo mercato"
 #~ msgstr "Uguale a <0/>"
 
 #: src/lib/components/layout/content-language-menu.tsx
-msgid "Content:"
-msgstr "Contenuto:"
+#~ msgid "Content:"
+#~ msgstr "Contenuto:"
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
@@ -2394,8 +2397,8 @@ msgid "No products found"
 msgstr "Nessun prodotto trovato"
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Configure available languages for your Stores"
-msgstr "Configura le lingue disponibili per i tuoi negozi"
+#~ msgid "Configure available languages for your Stores"
+#~ msgstr "Configura le lingue disponibili per i tuoi negozi"
 
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-column-header.tsx
 msgid "{markets, plural, one {# Market} other {# Markets}} in {stores, plural, one {# Store} other {# Stores}}"
@@ -2883,8 +2886,8 @@ msgid "incl. {rate}% tax ({country})"
 msgstr "imposte del {rate}% incluse ({country})"
 
 #: src/lib/components/layout/scope-switcher.tsx
-msgid "Add Store"
-msgstr "Aggiungi negozio"
+#~ msgid "Add Store"
+#~ msgstr "Aggiungi negozio"
 
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 msgid "Off"
@@ -3687,8 +3690,8 @@ msgid "The deletion applies to every Store."
 msgstr "L’eliminazione vale per tutti i negozi."
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Loading global settings..."
-msgstr "Caricamento impostazioni globali..."
+#~ msgid "Loading global settings..."
+#~ msgstr "Caricamento impostazioni globali..."
 
 #: src/lib/components/layout/nav-projects.tsx
 msgid "Share Project"
@@ -3850,7 +3853,6 @@ msgstr "Cerca listini…"
 #: src/lib/components/data-table/data-table-filter-dialog.tsx
 #: src/lib/components/data-table/views-sheet.tsx
 #: src/lib/components/data-table/views-sheet.tsx
-#: src/lib/components/layout/manage-languages-dialog.tsx
 #: src/lib/components/shared/asset/asset-focal-point-editor.tsx
 #: src/lib/components/shared/asset/asset-picker-dialog.tsx
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
@@ -5589,8 +5591,8 @@ msgid "Global Settings"
 msgstr "Impostazioni globali"
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Market Languages"
-msgstr "Lingue del mercato"
+#~ msgid "Market Languages"
+#~ msgstr "Lingue del mercato"
 
 #: src/lib/components/login/forgot-password-form.tsx
 msgid "Forgot your password?"
@@ -5875,6 +5877,10 @@ msgstr "Aggiungi valori attributo"
 #: src/app/common/prices/market-price/market-price-preview.tsx
 msgid "New Market price"
 msgstr "Nuovo prezzo del mercato"
+
+#: src/app/routes/_authenticated/_profile/profile.tsx
+msgid "Lists and pages show names and descriptions in this language. You can pick another one on a page."
+msgstr "Gli elenchi e le pagine mostrano nomi e descrizioni in questa lingua. Puoi sceglierne un'altra nella pagina."
 
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #~ msgid "The sales channel offers only these products and variants."
@@ -6272,8 +6278,8 @@ msgid "Failed to remove countries from zone"
 msgstr "Impossibile rimuovere i paesi dalla zona"
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
-msgid "This customer will belong to the default Store's customer pool. To create a customer for another storefront, switch to that Store first."
-msgstr "Questo cliente farà parte del bacino clienti del negozio predefinito. Per creare un cliente per un altro negozio online, passa prima a quel negozio."
+#~ msgid "This customer will belong to the default Store's customer pool. To create a customer for another storefront, switch to that Store first."
+#~ msgstr "Questo cliente farà parte del bacino clienti del negozio predefinito. Per creare un cliente per un altro negozio online, passa prima a quel negozio."
 
 #: src/app/routes/_authenticated/_promotions/components/promotion-bulk-actions.tsx
 msgid "promotions"
@@ -6296,6 +6302,10 @@ msgstr "Ieri"
 
 #~ msgid "Option name"
 #~ msgstr "Nome opzione"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "A Seller can't see where this variant sells."
+msgstr "Un Venditore non può vedere dove si vende questa variante."
 
 #: src/app/routes/_authenticated/_roles/components/role-bulk-actions.tsx
 msgid "roles"
@@ -6563,7 +6573,6 @@ msgid "Preview for a guest"
 msgstr "Anteprima per un ospite"
 
 #: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
-#: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Save Changes"
 msgstr "Salva modifiche"
 
@@ -6662,8 +6671,8 @@ msgstr "Seleziona uno o più negozi in cui riattivare {count, plural, one {# pro
 #~ msgstr ""
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "No global languages configured"
-msgstr "Nessuna lingua globale configurata"
+#~ msgid "No global languages configured"
+#~ msgstr "Nessuna lingua globale configurata"
 
 #: src/lib/components/data-table/data-table-views-tabs.tsx
 msgid "View options"
@@ -6702,8 +6711,8 @@ msgid "Password reset verified"
 msgstr "Reset password verificato"
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "These languages will be available for all Stores to use"
-msgstr "Queste lingue saranno disponibili per tutti i negozi"
+#~ msgid "These languages will be available for all Stores to use"
+#~ msgstr "Queste lingue saranno disponibili per tutti i negozi"
 
 #: src/app/routes/_authenticated/_option-groups/components/option-group-bulk-actions.tsx
 msgid "option groups"
@@ -7923,8 +7932,8 @@ msgid "Excludes tax, as the Market’s prices do."
 msgstr "Imposte escluse, come i prezzi del mercato."
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Select Available Languages"
-msgstr "Seleziona lingue disponibili"
+#~ msgid "Select Available Languages"
+#~ msgstr "Seleziona lingue disponibili"
 
 #: src/app/common/prices/edit-prices-bulk-action.tsx
 #: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
@@ -8142,8 +8151,8 @@ msgid "Another price in this save failed."
 msgstr "Non è stato possibile salvare un altro prezzo di questo salvataggio."
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Select from globally available languages for this Market"
-msgstr "Scegli le lingue di questo mercato tra quelle disponibili a livello globale"
+#~ msgid "Select from globally available languages for this Market"
+#~ msgstr "Scegli le lingue di questo mercato tra quelle disponibili a livello globale"
 
 #: src/app/routes/_authenticated/_profile/profile.tsx
 msgid "Your image is cropped to fit wherever it appears."
@@ -9289,6 +9298,10 @@ msgstr "Modifica layout"
 msgid "This link is invalid or has expired"
 msgstr "Questo link non è valido o è scaduto"
 
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+msgid "This customer will belong to the default Store's customer pool."
+msgstr "Questo cliente farà parte del bacino clienti del negozio predefinito."
+
 #: src/lib/components/shared/custom-fields-form.tsx
 msgid "Each Store has its own value. You can set it after you save."
 msgstr "Ogni negozio ha il proprio valore. Puoi impostarlo dopo il salvataggio."
@@ -9538,8 +9551,8 @@ msgid "Search Markets..."
 msgstr "Cerca mercati..."
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Available Languages"
-msgstr "Lingue disponibili"
+#~ msgid "Available Languages"
+#~ msgstr "Lingue disponibili"
 
 #: src/lib/components/shared/history-timeline/history-note-entry.tsx
 msgid "Note actions"
@@ -9832,6 +9845,10 @@ msgstr "Vengono mostrati {shownStores} di {totalStores} negozi."
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
 msgid "New option group"
 msgstr "Nuovo gruppo di opzioni"
+
+#: src/lib/components/shared/custom-fields-form.tsx
+msgid "Each Store has its own value. You can't edit it on this page."
+msgstr "Ogni negozio ha il proprio valore. Non puoi modificarlo in questa pagina."
 
 #~ msgid "Last updated {0}"
 #~ msgstr "Ultimo aggiornamento {0}"
@@ -10183,6 +10200,10 @@ msgstr "Prezzo di {variantName} in {listName}"
 #: src/app/routes/_authenticated/_customer-pools/hooks/use-customer-pool-detail.ts
 msgid "Successfully updated customer pool"
 msgstr "Bacino clienti aggiornato con successo"
+
+#: src/lib/components/layout/scope-switcher.tsx
+msgid "Working as"
+msgstr "Lavori come"
 
 #: src/app/routes/_authenticated/_stock-locations/components/delete-stock-locations-dialog.tsx
 msgid "Delete stock locations"
@@ -11127,8 +11148,8 @@ msgid "Connect a web shop, app or till that shares this Store's orders and team.
 msgstr "Colleghi un sito, un’app o una cassa che condivida ordini e team di questo negozio."
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Failed to load global settings"
-msgstr "Impossibile caricare impostazioni globali"
+#~ msgid "Failed to load global settings"
+#~ msgstr "Impossibile caricare impostazioni globali"
 
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
@@ -11279,8 +11300,8 @@ msgstr "Impossibile aggiornare l'inserzione del negozio: {0}"
 #~ msgstr ""
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Default Language"
-msgstr "Lingua predefinita"
+#~ msgid "Default Language"
+#~ msgstr "Lingua predefinita"
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
@@ -11331,8 +11352,8 @@ msgid "Search collections..."
 msgstr "Cerca collezioni..."
 
 #: src/lib/components/shared/store-colors-dialog.tsx
-msgid "Use a shared color marker to make Stores easier to recognize."
-msgstr "Usa un contrassegno colorato condiviso per riconoscere più facilmente i negozi."
+#~ msgid "Use a shared color marker to make Stores easier to recognize."
+#~ msgstr "Usa un contrassegno colorato condiviso per riconoscere più facilmente i negozi."
 
 #: src/lib/components/login/accept-invite-form.tsx
 msgid "This invite link is invalid or has expired"
@@ -12367,8 +12388,8 @@ msgid "Roles and role assignments of a deleted Seller are also deleted."
 msgstr "Vengono eliminati anche i ruoli e le assegnazioni di ruolo di un venditore eliminato."
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Global Languages"
-msgstr "Lingue globali"
+#~ msgid "Global Languages"
+#~ msgstr "Lingue globali"
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
@@ -12683,6 +12704,10 @@ msgstr "Kit aggiornato"
 msgid "Add filters to preview the collection contents."
 msgstr "Aggiungi filtri per visualizzare in anteprima i contenuti della collezione."
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "Pick a Store to see it"
+msgstr "Scegli un negozio per vederlo"
+
 #~ msgid "Product Option Group"
 #~ msgstr "Gruppo opzioni prodotto"
 
@@ -12855,6 +12880,10 @@ msgstr "promozioni"
 msgid "Add quantity tier"
 msgstr "Aggiungi scaglione di quantità"
 
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+msgid "This customer will belong to the default Store's customer pool. To create a customer for another storefront, pick its Store under \"Working as\" in the sidebar first."
+msgstr "Questo cliente farà parte del bacino clienti del negozio predefinito. Per creare un cliente per un altro negozio online, scegli prima il suo negozio in «Lavori come» nella barra laterale."
+
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 #: src/app/routes/_authenticated/_products/components/product-variants-table.tsx
 #~ msgid "Pick a Store to see stock"
@@ -13023,8 +13052,8 @@ msgid "greater than or equal"
 msgstr "maggiore o uguale a"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-msgid "Pick a Store to see purchasable status"
-msgstr "Scelga un negozio per vedere lo stato di acquistabilità"
+#~ msgid "Pick a Store to see purchasable status"
+#~ msgstr "Scelga un negozio per vedere lo stato di acquistabilità"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #~ msgid "Sets the stock level at which this variant is considered to be out of stock. Using a negative value enables backorder support."
@@ -13058,7 +13087,6 @@ msgstr "Chieda a un amministratore del negozio di verificare se mancano prezzi."
 #~ msgstr "{count, plural, one {# canale} many {# di canali} other {# canali}}"
 
 #: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
-#: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Saving..."
 msgstr "Salvataggio in corso..."
 
@@ -13299,8 +13327,8 @@ msgid "A Seller"
 msgstr "Un venditore"
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "You don't have permission to view global language settings"
-msgstr "Non hai il permesso di visualizzare le impostazioni linguistiche globali"
+#~ msgid "You don't have permission to view global language settings"
+#~ msgstr "Non hai il permesso di visualizzare le impostazioni linguistiche globali"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "Return to the previous scope to finish your price changes."
@@ -13624,8 +13652,8 @@ msgstr "Impossibile creare la chiave API"
 
 #: src/lib/components/layout/scope-switcher.tsx
 #: src/lib/components/shared/store-colors-dialog.tsx
-msgid "Customize Store colors"
-msgstr "Personalizza colori del negozio"
+#~ msgid "Customize Store colors"
+#~ msgstr "Personalizza colori del negozio"
 
 #: src/app/routes/_authenticated/_product-variants/components/store-custom-fields.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
@@ -13800,8 +13828,8 @@ msgid "Successfully updated global settings"
 msgstr "Impostazioni globali aggiornate con successo"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-msgid "In a Seller scope, switch to a Store to see where this variant sells."
-msgstr "In uno scope Venditore, passi a un negozio per vedere dove si vende questa variante."
+#~ msgid "In a Seller scope, switch to a Store to see where this variant sells."
+#~ msgstr "In uno scope Venditore, passi a un negozio per vedere dove si vende questa variante."
 
 #: src/app/routes/_authenticated/_api-keys/api-keys_.$id.tsx
 msgid "Successfully updated API key"

@@ -321,8 +321,8 @@ msgstr "מחיקת המלאי מסירה גם מלאי שהוקצה להזמנו
 
 #: src/lib/components/layout/content-language-menu.tsx
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Manage Languages"
-msgstr "נהל שפות"
+#~ msgid "Manage Languages"
+#~ msgstr "נהל שפות"
 
 #. placeholder {0}: progress.completed
 #. placeholder {1}: progress.total
@@ -1015,8 +1015,8 @@ msgid "Choose a password to finish setting up your administrator account."
 msgstr "בחר סיסמה כדי להשלים את הגדרת חשבון המנהל שלך."
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "You don't have permission to view Market settings"
-msgstr "אין לך הרשאה לצפות בהגדרות השוק"
+#~ msgid "You don't have permission to view Market settings"
+#~ msgstr "אין לך הרשאה לצפות בהגדרות השוק"
 
 #: src/lib/framework/dashboard-widget/latest-orders-widget/index.tsx
 msgid "Could not load orders"
@@ -1188,13 +1188,11 @@ msgid "Default billing"
 msgstr "כתובת ברירת מחדל לחיוב"
 
 #: src/app/common/role-assignment/scope-picker.tsx
-#: src/app/common/store-filter/store-faceted-filter.tsx
 #: src/app/common/store-filter/use-stores-column.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 #: src/lib/components/shared/owner-label.tsx
 #: src/lib/components/shared/store-selector.tsx
 #: src/lib/hooks/use-scope-labels.ts
-#: src/lib/hooks/use-scope-switcher.ts
 #: src/lib/hooks/use-scope-switcher.ts
 msgid "All Stores"
 msgstr "כל החנויות"
@@ -1943,6 +1941,11 @@ msgstr "ציבורי"
 msgid "No listings"
 msgstr "אין הצעות"
 
+#: src/app/routes/_authenticated/_profile/profile.tsx
+#: src/app/routes/_authenticated/_profile/profile.tsx
+msgid "Content language"
+msgstr "שפת התוכן"
+
 #. placeholder {0}: formatCurrency(refund.totalRefundableAmount, order.currencyCode)
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "(max: {0})"
@@ -2047,8 +2050,8 @@ msgstr "לא בשוק זה"
 #~ msgstr "זהה ל-<0/>"
 
 #: src/lib/components/layout/content-language-menu.tsx
-msgid "Content:"
-msgstr "תוכן:"
+#~ msgid "Content:"
+#~ msgstr "תוכן:"
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
@@ -2394,8 +2397,8 @@ msgid "No products found"
 msgstr "לא נמצאו מוצרים"
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Configure available languages for your Stores"
-msgstr "הגדר את השפות הזמינות בחנויות שלך"
+#~ msgid "Configure available languages for your Stores"
+#~ msgstr "הגדר את השפות הזמינות בחנויות שלך"
 
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-column-header.tsx
 msgid "{markets, plural, one {# Market} other {# Markets}} in {stores, plural, one {# Store} other {# Stores}}"
@@ -2883,8 +2886,8 @@ msgid "incl. {rate}% tax ({country})"
 msgstr "כולל מס בשיעור {rate}% ({country})"
 
 #: src/lib/components/layout/scope-switcher.tsx
-msgid "Add Store"
-msgstr "הוסף חנות"
+#~ msgid "Add Store"
+#~ msgstr "הוסף חנות"
 
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 msgid "Off"
@@ -3687,8 +3690,8 @@ msgid "The deletion applies to every Store."
 msgstr "המחיקה חלה על כל החנויות."
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Loading global settings..."
-msgstr "טוען הגדרות גלובליות..."
+#~ msgid "Loading global settings..."
+#~ msgstr "טוען הגדרות גלובליות..."
 
 #: src/lib/components/layout/nav-projects.tsx
 msgid "Share Project"
@@ -3850,7 +3853,6 @@ msgstr "חיפוש מחירונים…"
 #: src/lib/components/data-table/data-table-filter-dialog.tsx
 #: src/lib/components/data-table/views-sheet.tsx
 #: src/lib/components/data-table/views-sheet.tsx
-#: src/lib/components/layout/manage-languages-dialog.tsx
 #: src/lib/components/shared/asset/asset-focal-point-editor.tsx
 #: src/lib/components/shared/asset/asset-picker-dialog.tsx
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
@@ -5589,8 +5591,8 @@ msgid "Global Settings"
 msgstr "הגדרות גלובליות"
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Market Languages"
-msgstr "שפות השוק"
+#~ msgid "Market Languages"
+#~ msgstr "שפות השוק"
 
 #: src/lib/components/login/forgot-password-form.tsx
 msgid "Forgot your password?"
@@ -5875,6 +5877,10 @@ msgstr "הוסף ערכי מאפיינים"
 #: src/app/common/prices/market-price/market-price-preview.tsx
 msgid "New Market price"
 msgstr "מחיר חדש לשוק"
+
+#: src/app/routes/_authenticated/_profile/profile.tsx
+msgid "Lists and pages show names and descriptions in this language. You can pick another one on a page."
+msgstr "רשימות ודפים מציגים שמות ותיאורים בשפה הזו. אפשר לבחור שפה אחרת בדף עצמו."
 
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #~ msgid "The sales channel offers only these products and variants."
@@ -6272,8 +6278,8 @@ msgid "Failed to remove countries from zone"
 msgstr "נכשל בהסרת מדינות מהאזור"
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
-msgid "This customer will belong to the default Store's customer pool. To create a customer for another storefront, switch to that Store first."
-msgstr "לקוח זה ישתייך למאגר הלקוחות של חנות ברירת המחדל. כדי ליצור לקוח עבור אתר של חנות אחרת, עבור תחילה לאותה חנות."
+#~ msgid "This customer will belong to the default Store's customer pool. To create a customer for another storefront, switch to that Store first."
+#~ msgstr "לקוח זה ישתייך למאגר הלקוחות של חנות ברירת המחדל. כדי ליצור לקוח עבור אתר של חנות אחרת, עבור תחילה לאותה חנות."
 
 #: src/app/routes/_authenticated/_promotions/components/promotion-bulk-actions.tsx
 msgid "promotions"
@@ -6296,6 +6302,10 @@ msgstr "אתמול"
 
 #~ msgid "Option name"
 #~ msgstr "שם אפשרות"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "A Seller can't see where this variant sells."
+msgstr "מוכר לא יכול לראות איפה הגרסה הזו נמכרת."
 
 #: src/app/routes/_authenticated/_roles/components/role-bulk-actions.tsx
 msgid "roles"
@@ -6563,7 +6573,6 @@ msgid "Preview for a guest"
 msgstr "תצוגה מקדימה עבור אורח"
 
 #: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
-#: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Save Changes"
 msgstr "שמור שינויים"
 
@@ -6662,8 +6671,8 @@ msgstr "בחר חנות אחת או יותר שבהן תרצה להפעיל מח
 #~ msgstr ""
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "No global languages configured"
-msgstr "לא הוגדרו שפות גלובליות"
+#~ msgid "No global languages configured"
+#~ msgstr "לא הוגדרו שפות גלובליות"
 
 #: src/lib/components/data-table/data-table-views-tabs.tsx
 msgid "View options"
@@ -6702,8 +6711,8 @@ msgid "Password reset verified"
 msgstr "איפוס הסיסמה אומת"
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "These languages will be available for all Stores to use"
-msgstr "שפות אלה יהיו זמינות לשימוש בכל החנויות"
+#~ msgid "These languages will be available for all Stores to use"
+#~ msgstr "שפות אלה יהיו זמינות לשימוש בכל החנויות"
 
 #: src/app/routes/_authenticated/_option-groups/components/option-group-bulk-actions.tsx
 msgid "option groups"
@@ -7923,8 +7932,8 @@ msgid "Excludes tax, as the Market’s prices do."
 msgstr "לא כולל מס, כמו המחירים של השוק."
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Select Available Languages"
-msgstr "בחר שפות זמינות"
+#~ msgid "Select Available Languages"
+#~ msgstr "בחר שפות זמינות"
 
 #: src/app/common/prices/edit-prices-bulk-action.tsx
 #: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
@@ -8142,8 +8151,8 @@ msgid "Another price in this save failed."
 msgstr "שמירת מחיר אחר בשמירה זו נכשלה."
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Select from globally available languages for this Market"
-msgstr "בחר עבור שוק זה שפות מתוך השפות הזמינות לכל החנויות"
+#~ msgid "Select from globally available languages for this Market"
+#~ msgstr "בחר עבור שוק זה שפות מתוך השפות הזמינות לכל החנויות"
 
 #: src/app/routes/_authenticated/_profile/profile.tsx
 msgid "Your image is cropped to fit wherever it appears."
@@ -9289,6 +9298,10 @@ msgstr "ערוך פריסה"
 msgid "This link is invalid or has expired"
 msgstr "קישור זה אינו תקף או שפג תוקפו"
 
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+msgid "This customer will belong to the default Store's customer pool."
+msgstr "לקוח זה ישתייך למאגר הלקוחות של חנות ברירת המחדל."
+
 #: src/lib/components/shared/custom-fields-form.tsx
 msgid "Each Store has its own value. You can set it after you save."
 msgstr "לכל חנות יש ערך משלה. אפשר להגדיר אותו אחרי השמירה."
@@ -9538,8 +9551,8 @@ msgid "Search Markets..."
 msgstr "חיפוש שווקים..."
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Available Languages"
-msgstr "שפות זמינות"
+#~ msgid "Available Languages"
+#~ msgstr "שפות זמינות"
 
 #: src/lib/components/shared/history-timeline/history-note-entry.tsx
 msgid "Note actions"
@@ -9832,6 +9845,10 @@ msgstr "מוצגות {shownStores} מתוך {totalStores} חנויות."
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
 msgid "New option group"
 msgstr "קבוצת אפשרויות חדשה"
+
+#: src/lib/components/shared/custom-fields-form.tsx
+msgid "Each Store has its own value. You can't edit it on this page."
+msgstr "לכל חנות יש ערך משלה. אי אפשר לערוך אותו בדף הזה."
 
 #~ msgid "Last updated {0}"
 #~ msgstr "עודכן לאחרונה {0}"
@@ -10183,6 +10200,10 @@ msgstr "המחיר של {variantName} במחירון {listName}"
 #: src/app/routes/_authenticated/_customer-pools/hooks/use-customer-pool-detail.ts
 msgid "Successfully updated customer pool"
 msgstr "מאגר הלקוחות עודכן בהצלחה"
+
+#: src/lib/components/layout/scope-switcher.tsx
+msgid "Working as"
+msgstr "עבודה בתור"
 
 #: src/app/routes/_authenticated/_stock-locations/components/delete-stock-locations-dialog.tsx
 msgid "Delete stock locations"
@@ -11127,8 +11148,8 @@ msgid "Connect a web shop, app or till that shares this Store's orders and team.
 msgstr "חברו חנות אינטרנט, אפליקציה או קופה שחולקת את ההזמנות והצוות של החנות הזו."
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Failed to load global settings"
-msgstr "טעינת ההגדרות הגלובליות נכשלה"
+#~ msgid "Failed to load global settings"
+#~ msgstr "טעינת ההגדרות הגלובליות נכשלה"
 
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
@@ -11279,8 +11300,8 @@ msgstr "עדכון הצעת החנות נכשל: {0}"
 #~ msgstr ""
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Default Language"
-msgstr "שפת ברירת מחדל"
+#~ msgid "Default Language"
+#~ msgstr "שפת ברירת מחדל"
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
@@ -11331,8 +11352,8 @@ msgid "Search collections..."
 msgstr "חיפוש אוספים..."
 
 #: src/lib/components/shared/store-colors-dialog.tsx
-msgid "Use a shared color marker to make Stores easier to recognize."
-msgstr "השתמש בסימון צבע משותף כדי להקל על זיהוי החנויות."
+#~ msgid "Use a shared color marker to make Stores easier to recognize."
+#~ msgstr "השתמש בסימון צבע משותף כדי להקל על זיהוי החנויות."
 
 #: src/lib/components/login/accept-invite-form.tsx
 msgid "This invite link is invalid or has expired"
@@ -12367,8 +12388,8 @@ msgid "Roles and role assignments of a deleted Seller are also deleted."
 msgstr "התפקידים והקצאות התפקידים של מוכר שנמחק נמחקים גם הם."
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Global Languages"
-msgstr "שפות גלובליות"
+#~ msgid "Global Languages"
+#~ msgstr "שפות גלובליות"
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
@@ -12683,6 +12704,10 @@ msgstr "הערכה עודכנה"
 msgid "Add filters to preview the collection contents."
 msgstr "הוסף מסננים לתצוגה מקדימה של תכני האוסף."
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "Pick a Store to see it"
+msgstr "בחר חנות כדי לראות זאת"
+
 #~ msgid "Product Option Group"
 #~ msgstr "קבוצת אפשרויות מוצר"
 
@@ -12855,6 +12880,10 @@ msgstr "מבצעים"
 msgid "Add quantity tier"
 msgstr "הוספת מדרגת כמות"
 
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+msgid "This customer will belong to the default Store's customer pool. To create a customer for another storefront, pick its Store under \"Working as\" in the sidebar first."
+msgstr "לקוח זה ישתייך למאגר הלקוחות של חנות ברירת המחדל. כדי ליצור לקוח עבור אתר של חנות אחרת, בחר תחילה את החנות שלו תחת „עבודה בתור” בסרגל הצד."
+
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 #: src/app/routes/_authenticated/_products/components/product-variants-table.tsx
 #~ msgid "Pick a Store to see stock"
@@ -13023,8 +13052,8 @@ msgid "greater than or equal"
 msgstr "גדול או שווה ל"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-msgid "Pick a Store to see purchasable status"
-msgstr "בחרו חנות כדי לראות את מצב הזמינות לרכישה"
+#~ msgid "Pick a Store to see purchasable status"
+#~ msgstr "בחרו חנות כדי לראות את מצב הזמינות לרכישה"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #~ msgid "Sets the stock level at which this variant is considered to be out of stock. Using a negative value enables backorder support."
@@ -13058,7 +13087,6 @@ msgstr "בקשו ממנהל החנות לבדוק מחירים חסרים."
 #~ msgstr "{count, plural, one {ערוץ אחד} two {# ערוצים} other {# ערוצים}}"
 
 #: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
-#: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Saving..."
 msgstr "שומר..."
 
@@ -13299,8 +13327,8 @@ msgid "A Seller"
 msgstr "מוכר"
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "You don't have permission to view global language settings"
-msgstr "אין לך הרשאה לצפות בהגדרות השפה הגלובליות"
+#~ msgid "You don't have permission to view global language settings"
+#~ msgstr "אין לך הרשאה לצפות בהגדרות השפה הגלובליות"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "Return to the previous scope to finish your price changes."
@@ -13624,8 +13652,8 @@ msgstr "יצירת מפתח ה-API נכשלה"
 
 #: src/lib/components/layout/scope-switcher.tsx
 #: src/lib/components/shared/store-colors-dialog.tsx
-msgid "Customize Store colors"
-msgstr "התאם את צבעי החנות"
+#~ msgid "Customize Store colors"
+#~ msgstr "התאם את צבעי החנות"
 
 #: src/app/routes/_authenticated/_product-variants/components/store-custom-fields.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
@@ -13800,8 +13828,8 @@ msgid "Successfully updated global settings"
 msgstr "ההגדרות הגלובליות עודכנו בהצלחה"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-msgid "In a Seller scope, switch to a Store to see where this variant sells."
-msgstr "בהיקף מוכר, עברו לחנות כדי לראות איפה הגרסה הזו נמכרת."
+#~ msgid "In a Seller scope, switch to a Store to see where this variant sells."
+#~ msgstr "בהיקף מוכר, עברו לחנות כדי לראות איפה הגרסה הזו נמכרת."
 
 #: src/app/routes/_authenticated/_api-keys/api-keys_.$id.tsx
 msgid "Successfully updated API key"

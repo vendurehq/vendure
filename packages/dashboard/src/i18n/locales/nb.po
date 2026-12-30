@@ -321,8 +321,8 @@ msgstr "Forkasting fjerner også lager som er tildelt åpne bestillinger."
 
 #: src/lib/components/layout/content-language-menu.tsx
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Manage Languages"
-msgstr "Administrer språk"
+#~ msgid "Manage Languages"
+#~ msgstr "Administrer språk"
 
 #. placeholder {0}: progress.completed
 #. placeholder {1}: progress.total
@@ -1015,8 +1015,8 @@ msgid "Choose a password to finish setting up your administrator account."
 msgstr "Velg et passord for å fullføre oppsettet av administratorkontoen din."
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "You don't have permission to view Market settings"
-msgstr "Du har ikke tillatelse til å se markedsinnstillingene"
+#~ msgid "You don't have permission to view Market settings"
+#~ msgstr "Du har ikke tillatelse til å se markedsinnstillingene"
 
 #: src/lib/framework/dashboard-widget/latest-orders-widget/index.tsx
 msgid "Could not load orders"
@@ -1188,13 +1188,11 @@ msgid "Default billing"
 msgstr "Standard fakturaadresse"
 
 #: src/app/common/role-assignment/scope-picker.tsx
-#: src/app/common/store-filter/store-faceted-filter.tsx
 #: src/app/common/store-filter/use-stores-column.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 #: src/lib/components/shared/owner-label.tsx
 #: src/lib/components/shared/store-selector.tsx
 #: src/lib/hooks/use-scope-labels.ts
-#: src/lib/hooks/use-scope-switcher.ts
 #: src/lib/hooks/use-scope-switcher.ts
 msgid "All Stores"
 msgstr "Alle butikker"
@@ -1943,6 +1941,11 @@ msgstr "Offentlig"
 msgid "No listings"
 msgstr "Ingen oppføringer"
 
+#: src/app/routes/_authenticated/_profile/profile.tsx
+#: src/app/routes/_authenticated/_profile/profile.tsx
+msgid "Content language"
+msgstr "Innholdsspråk"
+
 #. placeholder {0}: formatCurrency(refund.totalRefundableAmount, order.currencyCode)
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "(max: {0})"
@@ -2047,8 +2050,8 @@ msgstr "Ikke i dette markedet"
 #~ msgstr "Samme som i <0/>"
 
 #: src/lib/components/layout/content-language-menu.tsx
-msgid "Content:"
-msgstr "Innhold:"
+#~ msgid "Content:"
+#~ msgstr "Innhold:"
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
@@ -2394,8 +2397,8 @@ msgid "No products found"
 msgstr "Ingen produkter funnet"
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Configure available languages for your Stores"
-msgstr "Konfigurer tilgjengelige språk for butikkene dine"
+#~ msgid "Configure available languages for your Stores"
+#~ msgstr "Konfigurer tilgjengelige språk for butikkene dine"
 
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-column-header.tsx
 msgid "{markets, plural, one {# Market} other {# Markets}} in {stores, plural, one {# Store} other {# Stores}}"
@@ -2883,8 +2886,8 @@ msgid "incl. {rate}% tax ({country})"
 msgstr "inkl. {rate}% avgift ({country})"
 
 #: src/lib/components/layout/scope-switcher.tsx
-msgid "Add Store"
-msgstr "Legg til butikk"
+#~ msgid "Add Store"
+#~ msgstr "Legg til butikk"
 
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 msgid "Off"
@@ -3687,8 +3690,8 @@ msgid "The deletion applies to every Store."
 msgstr "Slettingen gjelder alle butikker."
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Loading global settings..."
-msgstr "Laster globale innstillinger..."
+#~ msgid "Loading global settings..."
+#~ msgstr "Laster globale innstillinger..."
 
 #: src/lib/components/layout/nav-projects.tsx
 msgid "Share Project"
@@ -3850,7 +3853,6 @@ msgstr "Søk i prislister…"
 #: src/lib/components/data-table/data-table-filter-dialog.tsx
 #: src/lib/components/data-table/views-sheet.tsx
 #: src/lib/components/data-table/views-sheet.tsx
-#: src/lib/components/layout/manage-languages-dialog.tsx
 #: src/lib/components/shared/asset/asset-focal-point-editor.tsx
 #: src/lib/components/shared/asset/asset-picker-dialog.tsx
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
@@ -5589,8 +5591,8 @@ msgid "Global Settings"
 msgstr "Globale innstillinger"
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Market Languages"
-msgstr "Markedets språk"
+#~ msgid "Market Languages"
+#~ msgstr "Markedets språk"
 
 #: src/lib/components/login/forgot-password-form.tsx
 msgid "Forgot your password?"
@@ -5875,6 +5877,10 @@ msgstr "Legg til fasettverdier"
 #: src/app/common/prices/market-price/market-price-preview.tsx
 msgid "New Market price"
 msgstr "Ny markedspris"
+
+#: src/app/routes/_authenticated/_profile/profile.tsx
+msgid "Lists and pages show names and descriptions in this language. You can pick another one on a page."
+msgstr "Lister og sider viser navn og beskrivelser på dette språket. Du kan velge et annet på en side."
 
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #~ msgid "The sales channel offers only these products and variants."
@@ -6272,8 +6278,8 @@ msgid "Failed to remove countries from zone"
 msgstr "Kunne ikke fjerne land fra sonen"
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
-msgid "This customer will belong to the default Store's customer pool. To create a customer for another storefront, switch to that Store first."
-msgstr "Denne kunden vil tilhøre standardbutikkens kundeutvalg. Bytt først til en annen butikk hvis du vil opprette en kunde for den nettbutikken."
+#~ msgid "This customer will belong to the default Store's customer pool. To create a customer for another storefront, switch to that Store first."
+#~ msgstr "Denne kunden vil tilhøre standardbutikkens kundeutvalg. Bytt først til en annen butikk hvis du vil opprette en kunde for den nettbutikken."
 
 #: src/app/routes/_authenticated/_promotions/components/promotion-bulk-actions.tsx
 msgid "promotions"
@@ -6296,6 +6302,10 @@ msgstr "I går"
 
 #~ msgid "Option name"
 #~ msgstr "Opsjonsnavn"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "A Seller can't see where this variant sells."
+msgstr "En selger kan ikke se hvor denne varianten selges."
 
 #: src/app/routes/_authenticated/_roles/components/role-bulk-actions.tsx
 msgid "roles"
@@ -6563,7 +6573,6 @@ msgid "Preview for a guest"
 msgstr "Forhåndsvis for en gjest"
 
 #: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
-#: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Save Changes"
 msgstr "Lagre endringer"
 
@@ -6662,8 +6671,8 @@ msgstr "Velg én eller flere butikker der du vil aktivere {count, plural, one {#
 #~ msgstr ""
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "No global languages configured"
-msgstr "Ingen globale språk konfigurert"
+#~ msgid "No global languages configured"
+#~ msgstr "Ingen globale språk konfigurert"
 
 #: src/lib/components/data-table/data-table-views-tabs.tsx
 msgid "View options"
@@ -6702,8 +6711,8 @@ msgid "Password reset verified"
 msgstr "Tilbakestilling av passord verifisert"
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "These languages will be available for all Stores to use"
-msgstr "Disse språkene blir tilgjengelige for alle butikkene"
+#~ msgid "These languages will be available for all Stores to use"
+#~ msgstr "Disse språkene blir tilgjengelige for alle butikkene"
 
 #: src/app/routes/_authenticated/_option-groups/components/option-group-bulk-actions.tsx
 msgid "option groups"
@@ -7923,8 +7932,8 @@ msgid "Excludes tax, as the Market’s prices do."
 msgstr "Ekskludert avgift, slik markedets priser er."
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Select Available Languages"
-msgstr "Velg tilgjengelige språk"
+#~ msgid "Select Available Languages"
+#~ msgstr "Velg tilgjengelige språk"
 
 #: src/app/common/prices/edit-prices-bulk-action.tsx
 #: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
@@ -8142,8 +8151,8 @@ msgid "Another price in this save failed."
 msgstr "En annen pris i denne lagringen ble ikke lagret."
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Select from globally available languages for this Market"
-msgstr "Velg språk for dette markedet blant de globalt tilgjengelige språkene"
+#~ msgid "Select from globally available languages for this Market"
+#~ msgstr "Velg språk for dette markedet blant de globalt tilgjengelige språkene"
 
 #: src/app/routes/_authenticated/_profile/profile.tsx
 msgid "Your image is cropped to fit wherever it appears."
@@ -9289,6 +9298,10 @@ msgstr "Rediger oppsett"
 msgid "This link is invalid or has expired"
 msgstr "Denne lenken er ugyldig eller har utløpt"
 
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+msgid "This customer will belong to the default Store's customer pool."
+msgstr "Denne kunden vil tilhøre standardbutikkens kundeutvalg."
+
 #: src/lib/components/shared/custom-fields-form.tsx
 msgid "Each Store has its own value. You can set it after you save."
 msgstr "Hver butikk har sin egen verdi. Du kan angi den etter at du har lagret."
@@ -9538,8 +9551,8 @@ msgid "Search Markets..."
 msgstr "Søk etter markeder..."
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Available Languages"
-msgstr "Tilgjengelige språk"
+#~ msgid "Available Languages"
+#~ msgstr "Tilgjengelige språk"
 
 #: src/lib/components/shared/history-timeline/history-note-entry.tsx
 msgid "Note actions"
@@ -9832,6 +9845,10 @@ msgstr "Viser {shownStores} av {totalStores} butikker."
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
 msgid "New option group"
 msgstr "Ny opsjonsgruppe"
+
+#: src/lib/components/shared/custom-fields-form.tsx
+msgid "Each Store has its own value. You can't edit it on this page."
+msgstr "Hver butikk har sin egen verdi. Du kan ikke redigere den på denne siden."
 
 #~ msgid "Last updated {0}"
 #~ msgstr "Sist oppdatert {0}"
@@ -10183,6 +10200,10 @@ msgstr "Pris for {variantName} i {listName}"
 #: src/app/routes/_authenticated/_customer-pools/hooks/use-customer-pool-detail.ts
 msgid "Successfully updated customer pool"
 msgstr "Kundeutvalget er oppdatert"
+
+#: src/lib/components/layout/scope-switcher.tsx
+msgid "Working as"
+msgstr "Arbeider som"
 
 #: src/app/routes/_authenticated/_stock-locations/components/delete-stock-locations-dialog.tsx
 msgid "Delete stock locations"
@@ -11127,8 +11148,8 @@ msgid "Connect a web shop, app or till that shares this Store's orders and team.
 msgstr "Koble til en nettbutikk, app eller kasse som deler butikkens bestillinger og team."
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Failed to load global settings"
-msgstr "Kunne ikke laste globale innstillinger"
+#~ msgid "Failed to load global settings"
+#~ msgstr "Kunne ikke laste globale innstillinger"
 
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
@@ -11279,8 +11300,8 @@ msgstr "Kunne ikke oppdatere butikkoppføringen: {0}"
 #~ msgstr ""
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Default Language"
-msgstr "Standardspråk"
+#~ msgid "Default Language"
+#~ msgstr "Standardspråk"
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
@@ -11331,8 +11352,8 @@ msgid "Search collections..."
 msgstr "Søk etter samlinger..."
 
 #: src/lib/components/shared/store-colors-dialog.tsx
-msgid "Use a shared color marker to make Stores easier to recognize."
-msgstr "Bruk en felles fargemarkering for å gjøre butikkene lettere å kjenne igjen."
+#~ msgid "Use a shared color marker to make Stores easier to recognize."
+#~ msgstr "Bruk en felles fargemarkering for å gjøre butikkene lettere å kjenne igjen."
 
 #: src/lib/components/login/accept-invite-form.tsx
 msgid "This invite link is invalid or has expired"
@@ -12367,8 +12388,8 @@ msgid "Roles and role assignments of a deleted Seller are also deleted."
 msgstr "Roller og rolletildelinger for en slettet selger slettes også."
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Global Languages"
-msgstr "Globale språk"
+#~ msgid "Global Languages"
+#~ msgstr "Globale språk"
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
@@ -12683,6 +12704,10 @@ msgstr "Settet er oppdatert"
 msgid "Add filters to preview the collection contents."
 msgstr "Legg til filtre for å forhåndsvise samlingens innhold."
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "Pick a Store to see it"
+msgstr "Velg en butikk for å se det"
+
 #~ msgid "Product Option Group"
 #~ msgstr "Produktopsjonsgruppe"
 
@@ -12855,6 +12880,10 @@ msgstr "kampanjer"
 msgid "Add quantity tier"
 msgstr "Legg til pristrinn"
 
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+msgid "This customer will belong to the default Store's customer pool. To create a customer for another storefront, pick its Store under \"Working as\" in the sidebar first."
+msgstr "Denne kunden vil tilhøre standardbutikkens kundeutvalg. Hvis du vil opprette en kunde for en annen nettbutikk, velger du først butikken under «Arbeider som» i sidefeltet."
+
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 #: src/app/routes/_authenticated/_products/components/product-variants-table.tsx
 #~ msgid "Pick a Store to see stock"
@@ -13023,8 +13052,8 @@ msgid "greater than or equal"
 msgstr "større enn eller lik"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-msgid "Pick a Store to see purchasable status"
-msgstr "Velg en butikk for å se kjøpsstatus"
+#~ msgid "Pick a Store to see purchasable status"
+#~ msgstr "Velg en butikk for å se kjøpsstatus"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #~ msgid "Sets the stock level at which this variant is considered to be out of stock. Using a negative value enables backorder support."
@@ -13058,7 +13087,6 @@ msgstr "Be en butikkadministrator se etter manglende priser."
 #~ msgstr "{count, plural, one {# kanal} other {# kanaler}}"
 
 #: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
-#: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Saving..."
 msgstr "Lagrer..."
 
@@ -13299,8 +13327,8 @@ msgid "A Seller"
 msgstr "En selger"
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "You don't have permission to view global language settings"
-msgstr "Du har ikke tillatelse til å se globale språkinnstillinger"
+#~ msgid "You don't have permission to view global language settings"
+#~ msgstr "Du har ikke tillatelse til å se globale språkinnstillinger"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "Return to the previous scope to finish your price changes."
@@ -13624,8 +13652,8 @@ msgstr "Kunne ikke opprette API-nøkkelen"
 
 #: src/lib/components/layout/scope-switcher.tsx
 #: src/lib/components/shared/store-colors-dialog.tsx
-msgid "Customize Store colors"
-msgstr "Tilpass butikkfarger"
+#~ msgid "Customize Store colors"
+#~ msgstr "Tilpass butikkfarger"
 
 #: src/app/routes/_authenticated/_product-variants/components/store-custom-fields.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
@@ -13800,8 +13828,8 @@ msgid "Successfully updated global settings"
 msgstr "Globale innstillinger oppdatert"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-msgid "In a Seller scope, switch to a Store to see where this variant sells."
-msgstr "I et selgeromfang bytter du til en butikk for å se hvor denne varianten selges."
+#~ msgid "In a Seller scope, switch to a Store to see where this variant sells."
+#~ msgstr "I et selgeromfang bytter du til en butikk for å se hvor denne varianten selges."
 
 #: src/app/routes/_authenticated/_api-keys/api-keys_.$id.tsx
 msgid "Successfully updated API key"

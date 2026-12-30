@@ -321,8 +321,8 @@ msgstr "Az elvetés a nyitott megrendelésekhez lefoglalt készletet is eltávol
 
 #: src/lib/components/layout/content-language-menu.tsx
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Manage Languages"
-msgstr "Nyelvek kezelése"
+#~ msgid "Manage Languages"
+#~ msgstr "Nyelvek kezelése"
 
 #. placeholder {0}: progress.completed
 #. placeholder {1}: progress.total
@@ -1015,8 +1015,8 @@ msgid "Choose a password to finish setting up your administrator account."
 msgstr "Válasszon jelszót az adminisztrátori fiók beállításának befejezéséhez."
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "You don't have permission to view Market settings"
-msgstr "Nincs jogosultsága a piac beállításainak megtekintéséhez"
+#~ msgid "You don't have permission to view Market settings"
+#~ msgstr "Nincs jogosultsága a piac beállításainak megtekintéséhez"
 
 #: src/lib/framework/dashboard-widget/latest-orders-widget/index.tsx
 msgid "Could not load orders"
@@ -1188,13 +1188,11 @@ msgid "Default billing"
 msgstr "Alapértelmezett számlázási cím"
 
 #: src/app/common/role-assignment/scope-picker.tsx
-#: src/app/common/store-filter/store-faceted-filter.tsx
 #: src/app/common/store-filter/use-stores-column.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 #: src/lib/components/shared/owner-label.tsx
 #: src/lib/components/shared/store-selector.tsx
 #: src/lib/hooks/use-scope-labels.ts
-#: src/lib/hooks/use-scope-switcher.ts
 #: src/lib/hooks/use-scope-switcher.ts
 msgid "All Stores"
 msgstr "Összes áruház"
@@ -1943,6 +1941,11 @@ msgstr "Nyilvános"
 msgid "No listings"
 msgstr "Nincsenek listázások"
 
+#: src/app/routes/_authenticated/_profile/profile.tsx
+#: src/app/routes/_authenticated/_profile/profile.tsx
+msgid "Content language"
+msgstr "Tartalom nyelve"
+
 #. placeholder {0}: formatCurrency(refund.totalRefundableAmount, order.currencyCode)
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "(max: {0})"
@@ -2047,8 +2050,8 @@ msgstr "Nem érhető el ezen a piacon"
 #~ msgstr "Ugyanaz, mint itt: <0/>"
 
 #: src/lib/components/layout/content-language-menu.tsx
-msgid "Content:"
-msgstr "Tartalom:"
+#~ msgid "Content:"
+#~ msgstr "Tartalom:"
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
@@ -2394,8 +2397,8 @@ msgid "No products found"
 msgstr "Nem található termék"
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Configure available languages for your Stores"
-msgstr "Az áruházakban elérhető nyelvek beállítása"
+#~ msgid "Configure available languages for your Stores"
+#~ msgstr "Az áruházakban elérhető nyelvek beállítása"
 
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-column-header.tsx
 msgid "{markets, plural, one {# Market} other {# Markets}} in {stores, plural, one {# Store} other {# Stores}}"
@@ -2883,8 +2886,8 @@ msgid "incl. {rate}% tax ({country})"
 msgstr "{rate}% adóval ({country})"
 
 #: src/lib/components/layout/scope-switcher.tsx
-msgid "Add Store"
-msgstr "Áruház hozzáadása"
+#~ msgid "Add Store"
+#~ msgstr "Áruház hozzáadása"
 
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 msgid "Off"
@@ -3687,8 +3690,8 @@ msgid "The deletion applies to every Store."
 msgstr "A törlés minden áruházra vonatkozik."
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Loading global settings..."
-msgstr "Globális beállítások betöltése..."
+#~ msgid "Loading global settings..."
+#~ msgstr "Globális beállítások betöltése..."
 
 #: src/lib/components/layout/nav-projects.tsx
 msgid "Share Project"
@@ -3850,7 +3853,6 @@ msgstr "Árlisták keresése…"
 #: src/lib/components/data-table/data-table-filter-dialog.tsx
 #: src/lib/components/data-table/views-sheet.tsx
 #: src/lib/components/data-table/views-sheet.tsx
-#: src/lib/components/layout/manage-languages-dialog.tsx
 #: src/lib/components/shared/asset/asset-focal-point-editor.tsx
 #: src/lib/components/shared/asset/asset-picker-dialog.tsx
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
@@ -5579,8 +5581,8 @@ msgid "Global Settings"
 msgstr "Általános beállítások"
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Market Languages"
-msgstr "A piac nyelvei"
+#~ msgid "Market Languages"
+#~ msgstr "A piac nyelvei"
 
 #: src/lib/components/login/forgot-password-form.tsx
 msgid "Forgot your password?"
@@ -5865,6 +5867,10 @@ msgstr "Tulajdonságértékek hozzáadása"
 #: src/app/common/prices/market-price/market-price-preview.tsx
 msgid "New Market price"
 msgstr "Új piaci ár"
+
+#: src/app/routes/_authenticated/_profile/profile.tsx
+msgid "Lists and pages show names and descriptions in this language. You can pick another one on a page."
+msgstr "A listák és az oldalak ezen a nyelven jelenítik meg a neveket és a leírásokat. Az oldalon másikat is választhat."
 
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #~ msgid "The sales channel offers only these products and variants."
@@ -6262,8 +6268,8 @@ msgid "Failed to remove countries from zone"
 msgstr "Országok eltávolítása a zónából sikertelen"
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
-msgid "This customer will belong to the default Store's customer pool. To create a customer for another storefront, switch to that Store first."
-msgstr "Ez a vásárló az alapértelmezett áruház vásárlói adatbázisába kerül. Ha másik webáruházhoz szeretne vásárlót létrehozni, előbb váltson át arra az áruházra."
+#~ msgid "This customer will belong to the default Store's customer pool. To create a customer for another storefront, switch to that Store first."
+#~ msgstr "Ez a vásárló az alapértelmezett áruház vásárlói adatbázisába kerül. Ha másik webáruházhoz szeretne vásárlót létrehozni, előbb váltson át arra az áruházra."
 
 #: src/app/routes/_authenticated/_promotions/components/promotion-bulk-actions.tsx
 msgid "promotions"
@@ -6286,6 +6292,10 @@ msgstr "Tegnap"
 
 #~ msgid "Option name"
 #~ msgstr "Opció neve"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "A Seller can't see where this variant sells."
+msgstr "Az eladó nem láthatja, hol értékesítik ezt a termékváltozatot."
 
 #: src/app/routes/_authenticated/_roles/components/role-bulk-actions.tsx
 msgid "roles"
@@ -6553,7 +6563,6 @@ msgid "Preview for a guest"
 msgstr "Előnézet vendégként"
 
 #: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
-#: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Save Changes"
 msgstr "Változtatások mentése"
 
@@ -6652,8 +6661,8 @@ msgstr "Válasszon ki egy vagy több áruházat, ahol újra aktiválni szeretne 
 #~ msgstr ""
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "No global languages configured"
-msgstr "Nincsenek globális nyelvek beállítva"
+#~ msgid "No global languages configured"
+#~ msgstr "Nincsenek globális nyelvek beállítva"
 
 #: src/lib/components/data-table/data-table-views-tabs.tsx
 msgid "View options"
@@ -6692,8 +6701,8 @@ msgid "Password reset verified"
 msgstr "Jelszó-visszaállítás megerősítve"
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "These languages will be available for all Stores to use"
-msgstr "Ezek a nyelvek minden áruházban elérhetők lesznek"
+#~ msgid "These languages will be available for all Stores to use"
+#~ msgstr "Ezek a nyelvek minden áruházban elérhetők lesznek"
 
 #: src/app/routes/_authenticated/_option-groups/components/option-group-bulk-actions.tsx
 msgid "option groups"
@@ -7913,8 +7922,8 @@ msgid "Excludes tax, as the Market’s prices do."
 msgstr "Adó nélkül, ahogy a piac árai is."
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Select Available Languages"
-msgstr "Válasszon elérhető nyelveket"
+#~ msgid "Select Available Languages"
+#~ msgstr "Válasszon elérhető nyelveket"
 
 #: src/app/common/prices/edit-prices-bulk-action.tsx
 #: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
@@ -8132,8 +8141,8 @@ msgid "Another price in this save failed."
 msgstr "Egy másik árat ebben a mentésben nem sikerült menteni."
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Select from globally available languages for this Market"
-msgstr "Válassza ki a piac nyelveit a globálisan elérhető nyelvek közül"
+#~ msgid "Select from globally available languages for this Market"
+#~ msgstr "Válassza ki a piac nyelveit a globálisan elérhető nyelvek közül"
 
 #: src/app/routes/_authenticated/_profile/profile.tsx
 msgid "Your image is cropped to fit wherever it appears."
@@ -9279,6 +9288,10 @@ msgstr "Elrendezés szerkesztése"
 msgid "This link is invalid or has expired"
 msgstr "A link érvénytelen vagy lejárt"
 
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+msgid "This customer will belong to the default Store's customer pool."
+msgstr "Ez a vásárló az alapértelmezett áruház vásárlói adatbázisába kerül."
+
 #: src/lib/components/shared/custom-fields-form.tsx
 msgid "Each Store has its own value. You can set it after you save."
 msgstr "Minden áruháznak saját értéke van. Mentés után állíthatja be."
@@ -9528,8 +9541,8 @@ msgid "Search Markets..."
 msgstr "Piacok keresése..."
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Available Languages"
-msgstr "Elérhető nyelvek"
+#~ msgid "Available Languages"
+#~ msgstr "Elérhető nyelvek"
 
 #: src/lib/components/shared/history-timeline/history-note-entry.tsx
 msgid "Note actions"
@@ -9822,6 +9835,10 @@ msgstr "{totalStores} áruházból {shownStores} látható."
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
 msgid "New option group"
 msgstr "Új opciócsoport"
+
+#: src/lib/components/shared/custom-fields-form.tsx
+msgid "Each Store has its own value. You can't edit it on this page."
+msgstr "Minden áruháznak saját értéke van. Ezen az oldalon nem szerkesztheti."
 
 #~ msgid "Last updated {0}"
 #~ msgstr "Utoljára frissítve: {0}"
@@ -10173,6 +10190,10 @@ msgstr "{variantName} ára itt: {listName}"
 #: src/app/routes/_authenticated/_customer-pools/hooks/use-customer-pool-detail.ts
 msgid "Successfully updated customer pool"
 msgstr "A vásárlói adatbázis frissítése sikerült"
+
+#: src/lib/components/layout/scope-switcher.tsx
+msgid "Working as"
+msgstr "Munkavégzés mint"
 
 #: src/app/routes/_authenticated/_stock-locations/components/delete-stock-locations-dialog.tsx
 msgid "Delete stock locations"
@@ -11117,8 +11138,8 @@ msgid "Connect a web shop, app or till that shares this Store's orders and team.
 msgstr "Csatlakoztasson webshopot, alkalmazást vagy pénztárat, amely ennek az áruháznak a rendeléseit és csapatát használja."
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Failed to load global settings"
-msgstr "Globális beállítások betöltése sikertelen"
+#~ msgid "Failed to load global settings"
+#~ msgstr "Globális beállítások betöltése sikertelen"
 
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
@@ -11269,8 +11290,8 @@ msgstr "Az áruházi listázás frissítése sikertelen: {0}"
 #~ msgstr ""
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Default Language"
-msgstr "Alapértelmezett nyelv"
+#~ msgid "Default Language"
+#~ msgstr "Alapértelmezett nyelv"
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
@@ -11321,8 +11342,8 @@ msgid "Search collections..."
 msgstr "Gyűjtemények keresése..."
 
 #: src/lib/components/shared/store-colors-dialog.tsx
-msgid "Use a shared color marker to make Stores easier to recognize."
-msgstr "Használjon közös színjelölést az áruházak könnyebb azonosításához."
+#~ msgid "Use a shared color marker to make Stores easier to recognize."
+#~ msgstr "Használjon közös színjelölést az áruházak könnyebb azonosításához."
 
 #: src/lib/components/login/accept-invite-form.tsx
 msgid "This invite link is invalid or has expired"
@@ -12357,8 +12378,8 @@ msgid "Roles and role assignments of a deleted Seller are also deleted."
 msgstr "A törölt eladó szerepkörei és szerepkör-hozzárendelései is törlődnek."
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Global Languages"
-msgstr "Globális nyelvek"
+#~ msgid "Global Languages"
+#~ msgstr "Globális nyelvek"
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
@@ -12673,6 +12694,10 @@ msgstr "Termékcsomag frissítve"
 msgid "Add filters to preview the collection contents."
 msgstr "Adjon meg szűrőket a gyűjtemény tartalmának előnézetéhez."
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "Pick a Store to see it"
+msgstr "A megtekintéséhez válasszon áruházat"
+
 #~ msgid "Product Option Group"
 #~ msgstr "Termékopció-csoport"
 
@@ -12845,6 +12870,10 @@ msgstr "promóció"
 msgid "Add quantity tier"
 msgstr "Mennyiségi sáv hozzáadása"
 
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+msgid "This customer will belong to the default Store's customer pool. To create a customer for another storefront, pick its Store under \"Working as\" in the sidebar first."
+msgstr "Ez a vásárló az alapértelmezett áruház vásárlói adatbázisába kerül. Ha másik webáruházhoz szeretne vásárlót létrehozni, előbb válassza ki az áruházát az oldalsávon, a „Munkavégzés mint” alatt."
+
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 #: src/app/routes/_authenticated/_products/components/product-variants-table.tsx
 #~ msgid "Pick a Store to see stock"
@@ -13013,8 +13042,8 @@ msgid "greater than or equal"
 msgstr "nagyobb vagy egyenlő"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-msgid "Pick a Store to see purchasable status"
-msgstr "Válasszon áruházat a megvásárolhatósági állapot megtekintéséhez"
+#~ msgid "Pick a Store to see purchasable status"
+#~ msgstr "Válasszon áruházat a megvásárolhatósági állapot megtekintéséhez"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #~ msgid "Sets the stock level at which this variant is considered to be out of stock. Using a negative value enables backorder support."
@@ -13048,7 +13077,6 @@ msgstr "Kérje meg egy áruház-adminisztrátort, hogy ellenőrizze a hiányzó 
 #~ msgstr "{count, plural, one {# csatorna} other {# csatorna}}"
 
 #: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
-#: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Saving..."
 msgstr "Mentés..."
 
@@ -13286,8 +13314,8 @@ msgid "A Seller"
 msgstr "Egy eladó"
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "You don't have permission to view global language settings"
-msgstr "Nincs jogosultsága a globális nyelvbeállítások megtekintéséhez"
+#~ msgid "You don't have permission to view global language settings"
+#~ msgstr "Nincs jogosultsága a globális nyelvbeállítások megtekintéséhez"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "Return to the previous scope to finish your price changes."
@@ -13611,8 +13639,8 @@ msgstr "Nem sikerült létrehozni az API key-t"
 
 #: src/lib/components/layout/scope-switcher.tsx
 #: src/lib/components/shared/store-colors-dialog.tsx
-msgid "Customize Store colors"
-msgstr "Áruház színeinek testreszabása"
+#~ msgid "Customize Store colors"
+#~ msgstr "Áruház színeinek testreszabása"
 
 #: src/app/routes/_authenticated/_product-variants/components/store-custom-fields.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
@@ -13787,8 +13815,8 @@ msgid "Successfully updated global settings"
 msgstr "Általános beállítások sikeresen frissítve"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-msgid "In a Seller scope, switch to a Store to see where this variant sells."
-msgstr "Eladói hatókörben váltson egy áruházra, hogy lássa, hol értékesítik ezt a termékváltozatot."
+#~ msgid "In a Seller scope, switch to a Store to see where this variant sells."
+#~ msgstr "Eladói hatókörben váltson egy áruházra, hogy lássa, hol értékesítik ezt a termékváltozatot."
 
 #: src/app/routes/_authenticated/_api-keys/api-keys_.$id.tsx
 msgid "Successfully updated API key"

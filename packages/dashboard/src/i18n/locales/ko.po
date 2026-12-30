@@ -321,8 +321,8 @@ msgstr "폐기하면 미완료 주문에 할당된 재고도 제거됩니다."
 
 #: src/lib/components/layout/content-language-menu.tsx
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Manage Languages"
-msgstr "언어 관리"
+#~ msgid "Manage Languages"
+#~ msgstr "언어 관리"
 
 #. placeholder {0}: progress.completed
 #. placeholder {1}: progress.total
@@ -1012,8 +1012,8 @@ msgid "Choose a password to finish setting up your administrator account."
 msgstr "비밀번호를 지정하여 관리자 계정 설정을 완료하세요."
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "You don't have permission to view Market settings"
-msgstr "마켓 설정을 볼 권한이 없습니다"
+#~ msgid "You don't have permission to view Market settings"
+#~ msgstr "마켓 설정을 볼 권한이 없습니다"
 
 #: src/lib/framework/dashboard-widget/latest-orders-widget/index.tsx
 msgid "Could not load orders"
@@ -1179,13 +1179,11 @@ msgid "Default billing"
 msgstr "기본 청구지"
 
 #: src/app/common/role-assignment/scope-picker.tsx
-#: src/app/common/store-filter/store-faceted-filter.tsx
 #: src/app/common/store-filter/use-stores-column.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 #: src/lib/components/shared/owner-label.tsx
 #: src/lib/components/shared/store-selector.tsx
 #: src/lib/hooks/use-scope-labels.ts
-#: src/lib/hooks/use-scope-switcher.ts
 #: src/lib/hooks/use-scope-switcher.ts
 msgid "All Stores"
 msgstr "모든 스토어"
@@ -1934,6 +1932,11 @@ msgstr "공개"
 msgid "No listings"
 msgstr "등록 내역 없음"
 
+#: src/app/routes/_authenticated/_profile/profile.tsx
+#: src/app/routes/_authenticated/_profile/profile.tsx
+msgid "Content language"
+msgstr "콘텐츠 언어"
+
 #. placeholder {0}: formatCurrency(refund.totalRefundableAmount, order.currencyCode)
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "(max: {0})"
@@ -2038,8 +2041,8 @@ msgstr "이 마켓에 없음"
 #~ msgstr "<0/>와(과) 동일"
 
 #: src/lib/components/layout/content-language-menu.tsx
-msgid "Content:"
-msgstr "내용:"
+#~ msgid "Content:"
+#~ msgstr "내용:"
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
@@ -2388,8 +2391,8 @@ msgid "No products found"
 msgstr "상품을 찾을 수 없습니다"
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Configure available languages for your Stores"
-msgstr "스토어에서 사용할 수 있는 언어 설정"
+#~ msgid "Configure available languages for your Stores"
+#~ msgstr "스토어에서 사용할 수 있는 언어 설정"
 
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-column-header.tsx
 msgid "{markets, plural, one {# Market} other {# Markets}} in {stores, plural, one {# Store} other {# Stores}}"
@@ -2877,8 +2880,8 @@ msgid "incl. {rate}% tax ({country})"
 msgstr "세금 {rate}% 포함 ({country})"
 
 #: src/lib/components/layout/scope-switcher.tsx
-msgid "Add Store"
-msgstr "스토어 추가"
+#~ msgid "Add Store"
+#~ msgstr "스토어 추가"
 
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 msgid "Off"
@@ -3681,8 +3684,8 @@ msgid "The deletion applies to every Store."
 msgstr "삭제는 모든 스토어에 적용됩니다."
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Loading global settings..."
-msgstr "전역 설정 로딩 중..."
+#~ msgid "Loading global settings..."
+#~ msgstr "전역 설정 로딩 중..."
 
 #: src/lib/components/layout/nav-projects.tsx
 msgid "Share Project"
@@ -3844,7 +3847,6 @@ msgstr "가격표 검색…"
 #: src/lib/components/data-table/data-table-filter-dialog.tsx
 #: src/lib/components/data-table/views-sheet.tsx
 #: src/lib/components/data-table/views-sheet.tsx
-#: src/lib/components/layout/manage-languages-dialog.tsx
 #: src/lib/components/shared/asset/asset-focal-point-editor.tsx
 #: src/lib/components/shared/asset/asset-picker-dialog.tsx
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
@@ -5573,8 +5575,8 @@ msgid "Global Settings"
 msgstr "전역 설정"
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Market Languages"
-msgstr "마켓 언어"
+#~ msgid "Market Languages"
+#~ msgstr "마켓 언어"
 
 #: src/lib/components/login/forgot-password-form.tsx
 msgid "Forgot your password?"
@@ -5859,6 +5861,10 @@ msgstr "속성 값 추가"
 #: src/app/common/prices/market-price/market-price-preview.tsx
 msgid "New Market price"
 msgstr "새 마켓 가격"
+
+#: src/app/routes/_authenticated/_profile/profile.tsx
+msgid "Lists and pages show names and descriptions in this language. You can pick another one on a page."
+msgstr "목록과 페이지의 이름과 설명이 이 언어로 표시됩니다. 페이지에서 다른 언어를 선택할 수 있습니다."
 
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #~ msgid "The sales channel offers only these products and variants."
@@ -6256,8 +6262,8 @@ msgid "Failed to remove countries from zone"
 msgstr "지역에서 국가 제거 실패"
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
-msgid "This customer will belong to the default Store's customer pool. To create a customer for another storefront, switch to that Store first."
-msgstr "이 고객은 기본 스토어의 고객 풀에 속하게 됩니다. 다른 스토어프런트의 고객을 만들려면 먼저 해당 스토어로 전환하세요."
+#~ msgid "This customer will belong to the default Store's customer pool. To create a customer for another storefront, switch to that Store first."
+#~ msgstr "이 고객은 기본 스토어의 고객 풀에 속하게 됩니다. 다른 스토어프런트의 고객을 만들려면 먼저 해당 스토어로 전환하세요."
 
 #: src/app/routes/_authenticated/_promotions/components/promotion-bulk-actions.tsx
 msgid "promotions"
@@ -6280,6 +6286,10 @@ msgstr "어제"
 
 #~ msgid "Option name"
 #~ msgstr "옵션 이름"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "A Seller can't see where this variant sells."
+msgstr "판매자는 이 변형이 판매되는 곳을 볼 수 없습니다."
 
 #: src/app/routes/_authenticated/_roles/components/role-bulk-actions.tsx
 msgid "roles"
@@ -6547,7 +6557,6 @@ msgid "Preview for a guest"
 msgstr "게스트로 미리보기"
 
 #: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
-#: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Save Changes"
 msgstr "변경사항 저장"
 
@@ -6646,8 +6655,8 @@ msgstr "{count, plural, one {선택한 상품 #개} other {선택한 상품 #개
 #~ msgstr ""
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "No global languages configured"
-msgstr "전역 언어가 구성되지 않았습니다"
+#~ msgid "No global languages configured"
+#~ msgstr "전역 언어가 구성되지 않았습니다"
 
 #: src/lib/components/data-table/data-table-views-tabs.tsx
 msgid "View options"
@@ -6686,8 +6695,8 @@ msgid "Password reset verified"
 msgstr "비밀번호 재설정이 확인되었습니다"
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "These languages will be available for all Stores to use"
-msgstr "모든 스토어에서 이 언어를 사용할 수 있습니다"
+#~ msgid "These languages will be available for all Stores to use"
+#~ msgstr "모든 스토어에서 이 언어를 사용할 수 있습니다"
 
 #: src/app/routes/_authenticated/_option-groups/components/option-group-bulk-actions.tsx
 msgid "option groups"
@@ -7904,8 +7913,8 @@ msgid "Excludes tax, as the Market’s prices do."
 msgstr "마켓의 가격과 마찬가지로 세금 별도입니다."
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Select Available Languages"
-msgstr "사용 가능한 언어 선택"
+#~ msgid "Select Available Languages"
+#~ msgstr "사용 가능한 언어 선택"
 
 #: src/app/common/prices/edit-prices-bulk-action.tsx
 #: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
@@ -8123,8 +8132,8 @@ msgid "Another price in this save failed."
 msgstr "이 저장에 포함된 다른 가격을 저장하지 못했습니다."
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Select from globally available languages for this Market"
-msgstr "전역에서 사용 가능한 언어 중 이 마켓에서 사용할 언어 선택"
+#~ msgid "Select from globally available languages for this Market"
+#~ msgstr "전역에서 사용 가능한 언어 중 이 마켓에서 사용할 언어 선택"
 
 #: src/app/routes/_authenticated/_profile/profile.tsx
 msgid "Your image is cropped to fit wherever it appears."
@@ -9258,6 +9267,10 @@ msgstr "레이아웃 편집"
 msgid "This link is invalid or has expired"
 msgstr "이 링크는 유효하지 않거나 만료되었습니다"
 
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+msgid "This customer will belong to the default Store's customer pool."
+msgstr "이 고객은 기본 스토어의 고객 풀에 속하게 됩니다."
+
 #: src/lib/components/shared/custom-fields-form.tsx
 msgid "Each Store has its own value. You can set it after you save."
 msgstr "스토어마다 값이 따로 있습니다. 저장한 후에 설정할 수 있습니다."
@@ -9504,8 +9517,8 @@ msgid "Search Markets..."
 msgstr "마켓 검색..."
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Available Languages"
-msgstr "사용 가능한 언어"
+#~ msgid "Available Languages"
+#~ msgstr "사용 가능한 언어"
 
 #: src/lib/components/shared/history-timeline/history-note-entry.tsx
 msgid "Note actions"
@@ -9795,6 +9808,10 @@ msgstr "스토어 {totalStores}개 중 {shownStores}개를 표시합니다."
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
 msgid "New option group"
 msgstr "새 옵션 그룹"
+
+#: src/lib/components/shared/custom-fields-form.tsx
+msgid "Each Store has its own value. You can't edit it on this page."
+msgstr "스토어마다 값이 따로 있습니다. 이 페이지에서는 편집할 수 없습니다."
 
 #~ msgid "Last updated {0}"
 #~ msgstr "마지막 업데이트 {0}"
@@ -10146,6 +10163,10 @@ msgstr "{listName}의 {variantName} 가격"
 #: src/app/routes/_authenticated/_customer-pools/hooks/use-customer-pool-detail.ts
 msgid "Successfully updated customer pool"
 msgstr "고객 풀이 업데이트되었습니다"
+
+#: src/lib/components/layout/scope-switcher.tsx
+msgid "Working as"
+msgstr "작업 범위"
 
 #: src/app/routes/_authenticated/_stock-locations/components/delete-stock-locations-dialog.tsx
 msgid "Delete stock locations"
@@ -11084,8 +11105,8 @@ msgid "Connect a web shop, app or till that shares this Store's orders and team.
 msgstr "이 스토어의 주문과 팀을 공유하는 웹 쇼핑몰, 앱 또는 POS를 연결하세요."
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Failed to load global settings"
-msgstr "전역 설정 로딩 실패"
+#~ msgid "Failed to load global settings"
+#~ msgstr "전역 설정 로딩 실패"
 
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
@@ -11227,8 +11248,8 @@ msgstr "스토어 등록 정보를 업데이트하지 못했습니다: {0}"
 #~ msgstr ""
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Default Language"
-msgstr "기본 언어"
+#~ msgid "Default Language"
+#~ msgstr "기본 언어"
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
@@ -11279,8 +11300,8 @@ msgid "Search collections..."
 msgstr "컬렉션 검색..."
 
 #: src/lib/components/shared/store-colors-dialog.tsx
-msgid "Use a shared color marker to make Stores easier to recognize."
-msgstr "공통 색상 표시를 사용하면 스토어를 쉽게 구분할 수 있습니다."
+#~ msgid "Use a shared color marker to make Stores easier to recognize."
+#~ msgstr "공통 색상 표시를 사용하면 스토어를 쉽게 구분할 수 있습니다."
 
 #: src/lib/components/login/accept-invite-form.tsx
 msgid "This invite link is invalid or has expired"
@@ -12309,8 +12330,8 @@ msgid "Roles and role assignments of a deleted Seller are also deleted."
 msgstr "삭제된 판매자의 역할과 역할 할당도 삭제됩니다."
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Global Languages"
-msgstr "전역 언어"
+#~ msgid "Global Languages"
+#~ msgstr "전역 언어"
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
@@ -12622,6 +12643,10 @@ msgstr "키트가 업데이트되었습니다"
 msgid "Add filters to preview the collection contents."
 msgstr "컬렉션 내용을 미리 보려면 필터를 추가하세요."
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "Pick a Store to see it"
+msgstr "보려면 스토어를 선택하세요"
+
 #~ msgid "Product Option Group"
 #~ msgstr "상품 옵션 그룹"
 
@@ -12794,6 +12819,10 @@ msgstr "프로모션"
 msgid "Add quantity tier"
 msgstr "수량 구간 추가"
 
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+msgid "This customer will belong to the default Store's customer pool. To create a customer for another storefront, pick its Store under \"Working as\" in the sidebar first."
+msgstr "이 고객은 기본 스토어의 고객 풀에 속하게 됩니다. 다른 스토어프런트의 고객을 만들려면 먼저 사이드바의 ‘작업 범위’에서 해당 스토어를 선택하세요."
+
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 #: src/app/routes/_authenticated/_products/components/product-variants-table.tsx
 #~ msgid "Pick a Store to see stock"
@@ -12962,8 +12991,8 @@ msgid "greater than or equal"
 msgstr "이상"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-msgid "Pick a Store to see purchasable status"
-msgstr "구매 가능 상태를 보려면 스토어를 선택하세요"
+#~ msgid "Pick a Store to see purchasable status"
+#~ msgstr "구매 가능 상태를 보려면 스토어를 선택하세요"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #~ msgid "Sets the stock level at which this variant is considered to be out of stock. Using a negative value enables backorder support."
@@ -12997,7 +13026,6 @@ msgstr "스토어 관리자에게 누락된 가격을 확인해 달라고 요청
 #~ msgstr "{count, plural, other {채널 #개}}"
 
 #: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
-#: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Saving..."
 msgstr "저장 중..."
 
@@ -13238,8 +13266,8 @@ msgid "A Seller"
 msgstr "특정 판매자"
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "You don't have permission to view global language settings"
-msgstr "전역 언어 설정을 볼 수 있는 권한이 없습니다"
+#~ msgid "You don't have permission to view global language settings"
+#~ msgstr "전역 언어 설정을 볼 수 있는 권한이 없습니다"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "Return to the previous scope to finish your price changes."
@@ -13560,8 +13588,8 @@ msgstr "API 키 생성 실패"
 
 #: src/lib/components/layout/scope-switcher.tsx
 #: src/lib/components/shared/store-colors-dialog.tsx
-msgid "Customize Store colors"
-msgstr "스토어 색상 사용자 지정"
+#~ msgid "Customize Store colors"
+#~ msgstr "스토어 색상 사용자 지정"
 
 #: src/app/routes/_authenticated/_product-variants/components/store-custom-fields.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
@@ -13736,8 +13764,8 @@ msgid "Successfully updated global settings"
 msgstr "전역 설정이 업데이트되었습니다"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-msgid "In a Seller scope, switch to a Store to see where this variant sells."
-msgstr "판매자 범위에서는 스토어로 전환해야 이 변형이 판매되는 곳을 볼 수 있습니다."
+#~ msgid "In a Seller scope, switch to a Store to see where this variant sells."
+#~ msgstr "판매자 범위에서는 스토어로 전환해야 이 변형이 판매되는 곳을 볼 수 있습니다."
 
 #: src/app/routes/_authenticated/_api-keys/api-keys_.$id.tsx
 msgid "Successfully updated API key"

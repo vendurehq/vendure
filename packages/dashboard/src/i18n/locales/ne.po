@@ -321,8 +321,8 @@ msgstr "स्टक हटाउँदा खुला अर्डरहरू
 
 #: src/lib/components/layout/content-language-menu.tsx
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Manage Languages"
-msgstr "भाषाहरू व्यवस्थापन गर्नुहोस्"
+#~ msgid "Manage Languages"
+#~ msgstr "भाषाहरू व्यवस्थापन गर्नुहोस्"
 
 #. placeholder {0}: progress.completed
 #. placeholder {1}: progress.total
@@ -1015,8 +1015,8 @@ msgid "Choose a password to finish setting up your administrator account."
 msgstr "प्रशासक खाता सेटअप पूरा गर्न पासवर्ड छान्नुहोस्।"
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "You don't have permission to view Market settings"
-msgstr "तपाईंसँग बजारका सेटिङहरू हेर्ने अनुमति छैन"
+#~ msgid "You don't have permission to view Market settings"
+#~ msgstr "तपाईंसँग बजारका सेटिङहरू हेर्ने अनुमति छैन"
 
 #: src/lib/framework/dashboard-widget/latest-orders-widget/index.tsx
 msgid "Could not load orders"
@@ -1188,13 +1188,11 @@ msgid "Default billing"
 msgstr "पूर्वनिर्धारित बिलिङ ठेगाना"
 
 #: src/app/common/role-assignment/scope-picker.tsx
-#: src/app/common/store-filter/store-faceted-filter.tsx
 #: src/app/common/store-filter/use-stores-column.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 #: src/lib/components/shared/owner-label.tsx
 #: src/lib/components/shared/store-selector.tsx
 #: src/lib/hooks/use-scope-labels.ts
-#: src/lib/hooks/use-scope-switcher.ts
 #: src/lib/hooks/use-scope-switcher.ts
 msgid "All Stores"
 msgstr "सबै स्टोरहरू"
@@ -1943,6 +1941,11 @@ msgstr "सार्वजनिक"
 msgid "No listings"
 msgstr "कुनै सूचीकरण छैन"
 
+#: src/app/routes/_authenticated/_profile/profile.tsx
+#: src/app/routes/_authenticated/_profile/profile.tsx
+msgid "Content language"
+msgstr "सामग्रीको भाषा"
+
 #. placeholder {0}: formatCurrency(refund.totalRefundableAmount, order.currencyCode)
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "(max: {0})"
@@ -2047,8 +2050,8 @@ msgstr "यस बजारमा छैन"
 #~ msgstr "<0/> मा जस्तै"
 
 #: src/lib/components/layout/content-language-menu.tsx
-msgid "Content:"
-msgstr "सामग्री:"
+#~ msgid "Content:"
+#~ msgstr "सामग्री:"
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
@@ -2394,8 +2397,8 @@ msgid "No products found"
 msgstr "कुनै उत्पादन भेटिएन"
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Configure available languages for your Stores"
-msgstr "आफ्ना स्टोरहरूमा उपलब्ध भाषाहरूको सेटिङ मिलाउनुहोस्"
+#~ msgid "Configure available languages for your Stores"
+#~ msgstr "आफ्ना स्टोरहरूमा उपलब्ध भाषाहरूको सेटिङ मिलाउनुहोस्"
 
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-column-header.tsx
 msgid "{markets, plural, one {# Market} other {# Markets}} in {stores, plural, one {# Store} other {# Stores}}"
@@ -2883,8 +2886,8 @@ msgid "incl. {rate}% tax ({country})"
 msgstr "{rate}% करसहित ({country})"
 
 #: src/lib/components/layout/scope-switcher.tsx
-msgid "Add Store"
-msgstr "स्टोर थप्नुहोस्"
+#~ msgid "Add Store"
+#~ msgstr "स्टोर थप्नुहोस्"
 
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 msgid "Off"
@@ -3687,8 +3690,8 @@ msgid "The deletion applies to every Store."
 msgstr "मेटाइ सबै स्टोरहरूमा लागू हुन्छ।"
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Loading global settings..."
-msgstr "ग्लोबल सेटिङहरू लोड गर्दै..."
+#~ msgid "Loading global settings..."
+#~ msgstr "ग्लोबल सेटिङहरू लोड गर्दै..."
 
 #: src/lib/components/layout/nav-projects.tsx
 msgid "Share Project"
@@ -3850,7 +3853,6 @@ msgstr "मूल्यसूची खोज्नुहोस्…"
 #: src/lib/components/data-table/data-table-filter-dialog.tsx
 #: src/lib/components/data-table/views-sheet.tsx
 #: src/lib/components/data-table/views-sheet.tsx
-#: src/lib/components/layout/manage-languages-dialog.tsx
 #: src/lib/components/shared/asset/asset-focal-point-editor.tsx
 #: src/lib/components/shared/asset/asset-picker-dialog.tsx
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
@@ -5589,8 +5591,8 @@ msgid "Global Settings"
 msgstr "ग्लोबल सेटिङहरू"
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Market Languages"
-msgstr "बजारका भाषाहरू"
+#~ msgid "Market Languages"
+#~ msgstr "बजारका भाषाहरू"
 
 #: src/lib/components/login/forgot-password-form.tsx
 msgid "Forgot your password?"
@@ -5875,6 +5877,10 @@ msgstr "विशेषता मानहरू थप्नुहोस्"
 #: src/app/common/prices/market-price/market-price-preview.tsx
 msgid "New Market price"
 msgstr "नयाँ बजार मूल्य"
+
+#: src/app/routes/_authenticated/_profile/profile.tsx
+msgid "Lists and pages show names and descriptions in this language. You can pick another one on a page."
+msgstr "सूची र पृष्ठहरूले नाम र विवरण यस भाषामा देखाउँछन्। तपाईं पृष्ठमा अर्को भाषा छान्न सक्नुहुन्छ।"
 
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #~ msgid "The sales channel offers only these products and variants."
@@ -6272,8 +6278,8 @@ msgid "Failed to remove countries from zone"
 msgstr "क्षेत्रबाट देशहरू हटाउन असफल"
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
-msgid "This customer will belong to the default Store's customer pool. To create a customer for another storefront, switch to that Store first."
-msgstr "यो ग्राहक पूर्वनिर्धारित स्टोरको ग्राहक पूलमा समावेश हुनेछ। अर्को स्टोरफ्रन्टका लागि ग्राहक सिर्जना गर्न पहिले त्यस स्टोरमा जानुहोस्।"
+#~ msgid "This customer will belong to the default Store's customer pool. To create a customer for another storefront, switch to that Store first."
+#~ msgstr "यो ग्राहक पूर्वनिर्धारित स्टोरको ग्राहक पूलमा समावेश हुनेछ। अर्को स्टोरफ्रन्टका लागि ग्राहक सिर्जना गर्न पहिले त्यस स्टोरमा जानुहोस्।"
 
 #: src/app/routes/_authenticated/_promotions/components/promotion-bulk-actions.tsx
 msgid "promotions"
@@ -6296,6 +6302,10 @@ msgstr "हिजो"
 
 #~ msgid "Option name"
 #~ msgstr "विकल्प नाम"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "A Seller can't see where this variant sells."
+msgstr "विक्रेताले यो भेरियन्ट कहाँ बिक्री हुन्छ हेर्न सक्दैन।"
 
 #: src/app/routes/_authenticated/_roles/components/role-bulk-actions.tsx
 msgid "roles"
@@ -6563,7 +6573,6 @@ msgid "Preview for a guest"
 msgstr "अतिथिका लागि पूर्वावलोकन"
 
 #: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
-#: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Save Changes"
 msgstr "परिवर्तनहरू सुरक्षित गर्नुहोस्"
 
@@ -6662,8 +6671,8 @@ msgstr "{count, plural, one {चयन गरिएको # वटा उत्�
 #~ msgstr ""
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "No global languages configured"
-msgstr "कुनै ग्लोबल भाषाहरू कन्फिगर गरिएको छैन"
+#~ msgid "No global languages configured"
+#~ msgstr "कुनै ग्लोबल भाषाहरू कन्फिगर गरिएको छैन"
 
 #: src/lib/components/data-table/data-table-views-tabs.tsx
 msgid "View options"
@@ -6702,8 +6711,8 @@ msgid "Password reset verified"
 msgstr "पासवर्ड रिसेट प्रमाणित गरियो"
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "These languages will be available for all Stores to use"
-msgstr "यी भाषाहरू सबै स्टोरले प्रयोग गर्न सक्नेछन्"
+#~ msgid "These languages will be available for all Stores to use"
+#~ msgstr "यी भाषाहरू सबै स्टोरले प्रयोग गर्न सक्नेछन्"
 
 #: src/app/routes/_authenticated/_option-groups/components/option-group-bulk-actions.tsx
 msgid "option groups"
@@ -7923,8 +7932,8 @@ msgid "Excludes tax, as the Market’s prices do."
 msgstr "बजारका मूल्यहरूझैँ करबाहेक।"
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Select Available Languages"
-msgstr "उपलब्ध भाषाहरू चयन गर्नुहोस्"
+#~ msgid "Select Available Languages"
+#~ msgstr "उपलब्ध भाषाहरू चयन गर्नुहोस्"
 
 #: src/app/common/prices/edit-prices-bulk-action.tsx
 #: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
@@ -8142,8 +8151,8 @@ msgid "Another price in this save failed."
 msgstr "यस सेभको अर्को मूल्य सुरक्षित हुन सकेन।"
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Select from globally available languages for this Market"
-msgstr "यस बजारका लागि ग्लोबल रूपमा उपलब्ध भाषाहरूमध्ये चयन गर्नुहोस्"
+#~ msgid "Select from globally available languages for this Market"
+#~ msgstr "यस बजारका लागि ग्लोबल रूपमा उपलब्ध भाषाहरूमध्ये चयन गर्नुहोस्"
 
 #: src/app/routes/_authenticated/_profile/profile.tsx
 msgid "Your image is cropped to fit wherever it appears."
@@ -9289,6 +9298,10 @@ msgstr "लेआउट सम्पादन गर्नुहोस्"
 msgid "This link is invalid or has expired"
 msgstr "यो लिङ्क अमान्य छ वा म्याद सकिएको छ"
 
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+msgid "This customer will belong to the default Store's customer pool."
+msgstr "यो ग्राहक पूर्वनिर्धारित स्टोरको ग्राहक पूलमा समावेश हुनेछ।"
+
 #: src/lib/components/shared/custom-fields-form.tsx
 msgid "Each Store has its own value. You can set it after you save."
 msgstr "प्रत्येक स्टोरको आफ्नै मान हुन्छ। सुरक्षित गरेपछि तपाईं यसलाई सेट गर्न सक्नुहुन्छ।"
@@ -9538,8 +9551,8 @@ msgid "Search Markets..."
 msgstr "बजारहरू खोज्नुहोस्..."
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Available Languages"
-msgstr "उपलब्ध भाषाहरू"
+#~ msgid "Available Languages"
+#~ msgstr "उपलब्ध भाषाहरू"
 
 #: src/lib/components/shared/history-timeline/history-note-entry.tsx
 msgid "Note actions"
@@ -9832,6 +9845,10 @@ msgstr "{totalStores} मध्ये {shownStores} स्टोरहरू द
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
 msgid "New option group"
 msgstr "नयाँ विकल्प समूह"
+
+#: src/lib/components/shared/custom-fields-form.tsx
+msgid "Each Store has its own value. You can't edit it on this page."
+msgstr "प्रत्येक स्टोरको आफ्नै मान हुन्छ। तपाईं यसलाई यस पृष्ठमा सम्पादन गर्न सक्नुहुन्न।"
 
 #~ msgid "Last updated {0}"
 #~ msgstr "अन्तिम अपडेट {0}"
@@ -10183,6 +10200,10 @@ msgstr "{listName} मा {variantName} को मूल्य"
 #: src/app/routes/_authenticated/_customer-pools/hooks/use-customer-pool-detail.ts
 msgid "Successfully updated customer pool"
 msgstr "ग्राहक पूल अपडेट गरियो"
+
+#: src/lib/components/layout/scope-switcher.tsx
+msgid "Working as"
+msgstr "यस रूपमा काम गर्दै"
 
 #: src/app/routes/_authenticated/_stock-locations/components/delete-stock-locations-dialog.tsx
 msgid "Delete stock locations"
@@ -11127,8 +11148,8 @@ msgid "Connect a web shop, app or till that shares this Store's orders and team.
 msgstr "यो स्टोरका अर्डर र टोली साझा गर्ने वेब पसल, एप वा क्यास काउन्टर जोड्नुहोस्।"
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Failed to load global settings"
-msgstr "ग्लोबल सेटिङहरू लोड गर्न असफल"
+#~ msgid "Failed to load global settings"
+#~ msgstr "ग्लोबल सेटिङहरू लोड गर्न असफल"
 
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
@@ -11279,8 +11300,8 @@ msgstr "स्टोरको सूचीकरण अपडेट गर्न
 #~ msgstr ""
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Default Language"
-msgstr "पूर्वनिर्धारित भाषा"
+#~ msgid "Default Language"
+#~ msgstr "पूर्वनिर्धारित भाषा"
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
@@ -11331,8 +11352,8 @@ msgid "Search collections..."
 msgstr "संग्रहहरू खोज्नुहोस्..."
 
 #: src/lib/components/shared/store-colors-dialog.tsx
-msgid "Use a shared color marker to make Stores easier to recognize."
-msgstr "स्टोरहरू सजिलै चिन्न साझा रङको चिन्ह प्रयोग गर्नुहोस्।"
+#~ msgid "Use a shared color marker to make Stores easier to recognize."
+#~ msgstr "स्टोरहरू सजिलै चिन्न साझा रङको चिन्ह प्रयोग गर्नुहोस्।"
 
 #: src/lib/components/login/accept-invite-form.tsx
 msgid "This invite link is invalid or has expired"
@@ -12367,8 +12388,8 @@ msgid "Roles and role assignments of a deleted Seller are also deleted."
 msgstr "मेटिएको विक्रेताका भूमिका र भूमिका असाइनमेन्टहरू पनि मेटिन्छन्।"
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Global Languages"
-msgstr "ग्लोबल भाषाहरू"
+#~ msgid "Global Languages"
+#~ msgstr "ग्लोबल भाषाहरू"
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
@@ -12683,6 +12704,10 @@ msgstr "किट अपडेट गरियो"
 msgid "Add filters to preview the collection contents."
 msgstr "सङ्ग्रह सामग्रीहरूको पूर्वावलोकन गर्न फिल्टरहरू थप्नुहोस्।"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "Pick a Store to see it"
+msgstr "यो हेर्न स्टोर चयन गर्नुहोस्"
+
 #~ msgid "Product Option Group"
 #~ msgstr "उत्पादन विकल्प समूह"
 
@@ -12855,6 +12880,10 @@ msgstr "प्रमोशनहरू"
 msgid "Add quantity tier"
 msgstr "परिमाण तह थप्नुहोस्"
 
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+msgid "This customer will belong to the default Store's customer pool. To create a customer for another storefront, pick its Store under \"Working as\" in the sidebar first."
+msgstr "यो ग्राहक पूर्वनिर्धारित स्टोरको ग्राहक पूलमा समावेश हुनेछ। अर्को स्टोरफ्रन्टका लागि ग्राहक सिर्जना गर्न पहिले साइडबारको \"यस रूपमा काम गर्दै\" मा त्यसको स्टोर छान्नुहोस्।"
+
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 #: src/app/routes/_authenticated/_products/components/product-variants-table.tsx
 #~ msgid "Pick a Store to see stock"
@@ -13023,8 +13052,8 @@ msgid "greater than or equal"
 msgstr "बराबर वा बढी"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-msgid "Pick a Store to see purchasable status"
-msgstr "खरिद स्थिति हेर्न स्टोर छान्नुहोस्"
+#~ msgid "Pick a Store to see purchasable status"
+#~ msgstr "खरिद स्थिति हेर्न स्टोर छान्नुहोस्"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #~ msgid "Sets the stock level at which this variant is considered to be out of stock. Using a negative value enables backorder support."
@@ -13058,7 +13087,6 @@ msgstr "छुटेका मूल्यहरू जाँच गर्न �
 #~ msgstr "{count, plural, one {# च्यानल} other {# च्यानलहरू}}"
 
 #: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
-#: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Saving..."
 msgstr "सुरक्षित गर्दै..."
 
@@ -13299,8 +13327,8 @@ msgid "A Seller"
 msgstr "एक विक्रेता"
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "You don't have permission to view global language settings"
-msgstr "तपाईंसँग ग्लोबल भाषा सेटिङहरू हेर्ने अनुमति छैन"
+#~ msgid "You don't have permission to view global language settings"
+#~ msgstr "तपाईंसँग ग्लोबल भाषा सेटिङहरू हेर्ने अनुमति छैन"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "Return to the previous scope to finish your price changes."
@@ -13624,8 +13652,8 @@ msgstr "API Key सिर्जना गर्न असफल भयो"
 
 #: src/lib/components/layout/scope-switcher.tsx
 #: src/lib/components/shared/store-colors-dialog.tsx
-msgid "Customize Store colors"
-msgstr "स्टोरका रङहरू अनुकूलित गर्नुहोस्"
+#~ msgid "Customize Store colors"
+#~ msgstr "स्टोरका रङहरू अनुकूलित गर्नुहोस्"
 
 #: src/app/routes/_authenticated/_product-variants/components/store-custom-fields.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
@@ -13800,8 +13828,8 @@ msgid "Successfully updated global settings"
 msgstr "ग्लोबल सेटिङहरू सफलतापूर्वक अपडेट गरियो"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-msgid "In a Seller scope, switch to a Store to see where this variant sells."
-msgstr "विक्रेता दायरामा, यो भेरियन्ट कहाँ बिक्री हुन्छ हेर्न स्टोरमा स्विच गर्नुहोस्।"
+#~ msgid "In a Seller scope, switch to a Store to see where this variant sells."
+#~ msgstr "विक्रेता दायरामा, यो भेरियन्ट कहाँ बिक्री हुन्छ हेर्न स्टोरमा स्विच गर्नुहोस्।"
 
 #: src/app/routes/_authenticated/_api-keys/api-keys_.$id.tsx
 msgid "Successfully updated API key"

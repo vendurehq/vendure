@@ -321,8 +321,8 @@ msgstr "破棄すると、未完了の注文に割り当てられた在庫も削
 
 #: src/lib/components/layout/content-language-menu.tsx
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Manage Languages"
-msgstr "言語を管理"
+#~ msgid "Manage Languages"
+#~ msgstr "言語を管理"
 
 #. placeholder {0}: progress.completed
 #. placeholder {1}: progress.total
@@ -1015,8 +1015,8 @@ msgid "Choose a password to finish setting up your administrator account."
 msgstr "パスワードを設定して管理者アカウントの設定を完了してください。"
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "You don't have permission to view Market settings"
-msgstr "マーケット設定を表示する権限がありません"
+#~ msgid "You don't have permission to view Market settings"
+#~ msgstr "マーケット設定を表示する権限がありません"
 
 #: src/lib/framework/dashboard-widget/latest-orders-widget/index.tsx
 msgid "Could not load orders"
@@ -1188,13 +1188,11 @@ msgid "Default billing"
 msgstr "デフォルトの請求先"
 
 #: src/app/common/role-assignment/scope-picker.tsx
-#: src/app/common/store-filter/store-faceted-filter.tsx
 #: src/app/common/store-filter/use-stores-column.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 #: src/lib/components/shared/owner-label.tsx
 #: src/lib/components/shared/store-selector.tsx
 #: src/lib/hooks/use-scope-labels.ts
-#: src/lib/hooks/use-scope-switcher.ts
 #: src/lib/hooks/use-scope-switcher.ts
 msgid "All Stores"
 msgstr "すべてのストア"
@@ -1943,6 +1941,11 @@ msgstr "公開"
 msgid "No listings"
 msgstr "掲載情報がありません"
 
+#: src/app/routes/_authenticated/_profile/profile.tsx
+#: src/app/routes/_authenticated/_profile/profile.tsx
+msgid "Content language"
+msgstr "コンテンツの言語"
+
 #. placeholder {0}: formatCurrency(refund.totalRefundableAmount, order.currencyCode)
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "(max: {0})"
@@ -2047,8 +2050,8 @@ msgstr "このマーケットの対象外"
 #~ msgstr "<0/>と同じ"
 
 #: src/lib/components/layout/content-language-menu.tsx
-msgid "Content:"
-msgstr "内容:"
+#~ msgid "Content:"
+#~ msgstr "内容:"
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
@@ -2394,8 +2397,8 @@ msgid "No products found"
 msgstr "商品が見つかりません"
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Configure available languages for your Stores"
-msgstr "ストアで使用できる言語を設定"
+#~ msgid "Configure available languages for your Stores"
+#~ msgstr "ストアで使用できる言語を設定"
 
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-column-header.tsx
 msgid "{markets, plural, one {# Market} other {# Markets}} in {stores, plural, one {# Store} other {# Stores}}"
@@ -2883,8 +2886,8 @@ msgid "incl. {rate}% tax ({country})"
 msgstr "税込（税率 {rate}%、{country}）"
 
 #: src/lib/components/layout/scope-switcher.tsx
-msgid "Add Store"
-msgstr "ストアを追加"
+#~ msgid "Add Store"
+#~ msgstr "ストアを追加"
 
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 msgid "Off"
@@ -3687,8 +3690,8 @@ msgid "The deletion applies to every Store."
 msgstr "削除はすべてのストアに適用されます。"
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Loading global settings..."
-msgstr "グローバル設定を読み込み中..."
+#~ msgid "Loading global settings..."
+#~ msgstr "グローバル設定を読み込み中..."
 
 #: src/lib/components/layout/nav-projects.tsx
 msgid "Share Project"
@@ -3850,7 +3853,6 @@ msgstr "価格表を検索…"
 #: src/lib/components/data-table/data-table-filter-dialog.tsx
 #: src/lib/components/data-table/views-sheet.tsx
 #: src/lib/components/data-table/views-sheet.tsx
-#: src/lib/components/layout/manage-languages-dialog.tsx
 #: src/lib/components/shared/asset/asset-focal-point-editor.tsx
 #: src/lib/components/shared/asset/asset-picker-dialog.tsx
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
@@ -5589,8 +5591,8 @@ msgid "Global Settings"
 msgstr "グローバル設定"
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Market Languages"
-msgstr "マーケットの言語"
+#~ msgid "Market Languages"
+#~ msgstr "マーケットの言語"
 
 #: src/lib/components/login/forgot-password-form.tsx
 msgid "Forgot your password?"
@@ -5875,6 +5877,10 @@ msgstr "ファセット値を追加"
 #: src/app/common/prices/market-price/market-price-preview.tsx
 msgid "New Market price"
 msgstr "新しいマーケット価格"
+
+#: src/app/routes/_authenticated/_profile/profile.tsx
+msgid "Lists and pages show names and descriptions in this language. You can pick another one on a page."
+msgstr "一覧とページの名前と説明は、この言語で表示されます。ページごとに別の言語を選択できます。"
 
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #~ msgid "The sales channel offers only these products and variants."
@@ -6272,8 +6278,8 @@ msgid "Failed to remove countries from zone"
 msgstr "ゾーンから国を削除できませんでした"
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
-msgid "This customer will belong to the default Store's customer pool. To create a customer for another storefront, switch to that Store first."
-msgstr "この顧客はデフォルトストアの顧客プールに所属します。別のストアフロントの顧客を作成する場合は、先に対象のストアに切り替えてください。"
+#~ msgid "This customer will belong to the default Store's customer pool. To create a customer for another storefront, switch to that Store first."
+#~ msgstr "この顧客はデフォルトストアの顧客プールに所属します。別のストアフロントの顧客を作成する場合は、先に対象のストアに切り替えてください。"
 
 #: src/app/routes/_authenticated/_promotions/components/promotion-bulk-actions.tsx
 msgid "promotions"
@@ -6296,6 +6302,10 @@ msgstr "昨日"
 
 #~ msgid "Option name"
 #~ msgstr "オプション名"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "A Seller can't see where this variant sells."
+msgstr "販売者は、このバリエーションの販売先を確認できません。"
 
 #: src/app/routes/_authenticated/_roles/components/role-bulk-actions.tsx
 msgid "roles"
@@ -6563,7 +6573,6 @@ msgid "Preview for a guest"
 msgstr "ゲストとしてプレビュー"
 
 #: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
-#: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Save Changes"
 msgstr "変更を保存"
 
@@ -6662,8 +6671,8 @@ msgstr "{count, plural, one {選択した#件の商品} other {選択した#件�
 #~ msgstr ""
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "No global languages configured"
-msgstr "グローバル言語が設定されていません"
+#~ msgid "No global languages configured"
+#~ msgstr "グローバル言語が設定されていません"
 
 #: src/lib/components/data-table/data-table-views-tabs.tsx
 msgid "View options"
@@ -6702,8 +6711,8 @@ msgid "Password reset verified"
 msgstr "パスワードリセットを確認しました"
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "These languages will be available for all Stores to use"
-msgstr "これらの言語はすべてのストアで使用できるようになります"
+#~ msgid "These languages will be available for all Stores to use"
+#~ msgstr "これらの言語はすべてのストアで使用できるようになります"
 
 #: src/app/routes/_authenticated/_option-groups/components/option-group-bulk-actions.tsx
 msgid "option groups"
@@ -7923,8 +7932,8 @@ msgid "Excludes tax, as the Market’s prices do."
 msgstr "マーケットの価格と同じく税抜です。"
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Select Available Languages"
-msgstr "利用可能な言語を選択"
+#~ msgid "Select Available Languages"
+#~ msgstr "利用可能な言語を選択"
 
 #: src/app/common/prices/edit-prices-bulk-action.tsx
 #: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
@@ -8142,8 +8151,8 @@ msgid "Another price in this save failed."
 msgstr "この保存に含まれる別の価格を保存できませんでした。"
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Select from globally available languages for this Market"
-msgstr "グローバルで使用できる言語からこのマーケットの言語を選択"
+#~ msgid "Select from globally available languages for this Market"
+#~ msgstr "グローバルで使用できる言語からこのマーケットの言語を選択"
 
 #: src/app/routes/_authenticated/_profile/profile.tsx
 msgid "Your image is cropped to fit wherever it appears."
@@ -9289,6 +9298,10 @@ msgstr "レイアウトを編集"
 msgid "This link is invalid or has expired"
 msgstr "このリンクは無効か、有効期限が切れています"
 
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+msgid "This customer will belong to the default Store's customer pool."
+msgstr "この顧客はデフォルトストアの顧客プールに所属します。"
+
 #: src/lib/components/shared/custom-fields-form.tsx
 msgid "Each Store has its own value. You can set it after you save."
 msgstr "値はストアごとに異なります。保存後に設定できます。"
@@ -9538,8 +9551,8 @@ msgid "Search Markets..."
 msgstr "マーケットを検索..."
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Available Languages"
-msgstr "利用可能な言語"
+#~ msgid "Available Languages"
+#~ msgstr "利用可能な言語"
 
 #: src/lib/components/shared/history-timeline/history-note-entry.tsx
 msgid "Note actions"
@@ -9832,6 +9845,10 @@ msgstr "{totalStores} 件中 {shownStores} 件のストアを表示していま�
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
 msgid "New option group"
 msgstr "新しいオプショングループ"
+
+#: src/lib/components/shared/custom-fields-form.tsx
+msgid "Each Store has its own value. You can't edit it on this page."
+msgstr "値はストアごとに異なります。このページでは編集できません。"
 
 #~ msgid "Last updated {0}"
 #~ msgstr "最終更新{0}"
@@ -10183,6 +10200,10 @@ msgstr "{listName} の {variantName} の価格"
 #: src/app/routes/_authenticated/_customer-pools/hooks/use-customer-pool-detail.ts
 msgid "Successfully updated customer pool"
 msgstr "顧客プールを更新しました"
+
+#: src/lib/components/layout/scope-switcher.tsx
+msgid "Working as"
+msgstr "作業対象"
 
 #: src/app/routes/_authenticated/_stock-locations/components/delete-stock-locations-dialog.tsx
 msgid "Delete stock locations"
@@ -11127,8 +11148,8 @@ msgid "Connect a web shop, app or till that shares this Store's orders and team.
 msgstr "このストアの注文とチームを共有するWebショップ、アプリ、レジを接続します。"
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Failed to load global settings"
-msgstr "グローバル設定の読み込みに失敗しました"
+#~ msgid "Failed to load global settings"
+#~ msgstr "グローバル設定の読み込みに失敗しました"
 
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
@@ -11279,8 +11300,8 @@ msgstr "ストアの掲載情報の更新に失敗しました：{0}"
 #~ msgstr ""
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Default Language"
-msgstr "デフォルト言語"
+#~ msgid "Default Language"
+#~ msgstr "デフォルト言語"
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
@@ -11331,8 +11352,8 @@ msgid "Search collections..."
 msgstr "コレクションを検索..."
 
 #: src/lib/components/shared/store-colors-dialog.tsx
-msgid "Use a shared color marker to make Stores easier to recognize."
-msgstr "共通のカラーマーカーを使用すると、ストアを見分けやすくなります。"
+#~ msgid "Use a shared color marker to make Stores easier to recognize."
+#~ msgstr "共通のカラーマーカーを使用すると、ストアを見分けやすくなります。"
 
 #: src/lib/components/login/accept-invite-form.tsx
 msgid "This invite link is invalid or has expired"
@@ -12367,8 +12388,8 @@ msgid "Roles and role assignments of a deleted Seller are also deleted."
 msgstr "削除した販売者のロールとロールの割り当ても削除されます。"
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Global Languages"
-msgstr "グローバル言語"
+#~ msgid "Global Languages"
+#~ msgstr "グローバル言語"
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
@@ -12683,6 +12704,10 @@ msgstr "キットを更新しました"
 msgid "Add filters to preview the collection contents."
 msgstr "コレクションの内容をプレビューするにはフィルタを追加してください。"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "Pick a Store to see it"
+msgstr "ストアを選択して表示"
+
 #~ msgid "Product Option Group"
 #~ msgstr "商品オプショングループ"
 
@@ -12855,6 +12880,10 @@ msgstr "プロモーション"
 msgid "Add quantity tier"
 msgstr "数量別の価格を追加"
 
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+msgid "This customer will belong to the default Store's customer pool. To create a customer for another storefront, pick its Store under \"Working as\" in the sidebar first."
+msgstr "この顧客はデフォルトストアの顧客プールに所属します。別のストアフロントの顧客を作成する場合は、先にサイドバーの「作業対象」で対象のストアを選択してください。"
+
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 #: src/app/routes/_authenticated/_products/components/product-variants-table.tsx
 #~ msgid "Pick a Store to see stock"
@@ -13023,8 +13052,8 @@ msgid "greater than or equal"
 msgstr "以上"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-msgid "Pick a Store to see purchasable status"
-msgstr "ストアを選択すると購入可否を確認できます"
+#~ msgid "Pick a Store to see purchasable status"
+#~ msgstr "ストアを選択すると購入可否を確認できます"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #~ msgid "Sets the stock level at which this variant is considered to be out of stock. Using a negative value enables backorder support."
@@ -13058,7 +13087,6 @@ msgstr "不足している価格を確認するよう、ストア管理者に依
 #~ msgstr "{count, plural, other {# 件のチャネル}}"
 
 #: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
-#: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Saving..."
 msgstr "保存中..."
 
@@ -13299,8 +13327,8 @@ msgid "A Seller"
 msgstr "特定の販売者"
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "You don't have permission to view global language settings"
-msgstr "グローバル言語設定を表示する権限がありません"
+#~ msgid "You don't have permission to view global language settings"
+#~ msgstr "グローバル言語設定を表示する権限がありません"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "Return to the previous scope to finish your price changes."
@@ -13624,8 +13652,8 @@ msgstr "API Key の作成に失敗しました"
 
 #: src/lib/components/layout/scope-switcher.tsx
 #: src/lib/components/shared/store-colors-dialog.tsx
-msgid "Customize Store colors"
-msgstr "ストアの色をカスタマイズ"
+#~ msgid "Customize Store colors"
+#~ msgstr "ストアの色をカスタマイズ"
 
 #: src/app/routes/_authenticated/_product-variants/components/store-custom-fields.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
@@ -13800,8 +13828,8 @@ msgid "Successfully updated global settings"
 msgstr "グローバル設定を更新しました"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-msgid "In a Seller scope, switch to a Store to see where this variant sells."
-msgstr "販売者スコープでは、ストアに切り替えると、このバリエーションの販売先を確認できます。"
+#~ msgid "In a Seller scope, switch to a Store to see where this variant sells."
+#~ msgstr "販売者スコープでは、ストアに切り替えると、このバリエーションの販売先を確認できます。"
 
 #: src/app/routes/_authenticated/_api-keys/api-keys_.$id.tsx
 msgid "Successfully updated API key"
