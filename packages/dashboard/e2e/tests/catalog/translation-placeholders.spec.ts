@@ -3,7 +3,7 @@ import { type Page, expect, test } from '@playwright/test';
 import { DEFAULT_STORE_ID } from '../../constants.js';
 import { BaseDetailPage } from '../../page-objects/detail-page.base.js';
 import { BaseListPage } from '../../page-objects/list-page.base.js';
-import { ScopeFixtures, showOnlyDefaultStore, startInAllStores } from '../../utils/scope-fixtures.js';
+import { ScopeFixtures, showOnlyDefaultStore } from '../../utils/scope-fixtures.js';
 import { saveScreenshot } from '../../utils/screenshot.js';
 import { VendureAdminClient } from '../../utils/vendure-admin-client.js';
 
@@ -188,7 +188,6 @@ test.describe('Translation fallback placeholders', () => {
         try {
             // With a single Store, the server gives All Stores the default language of that Store
             await fixtures.createStore(`e2e-fallback-${Date.now()}`);
-            await startInAllStores(page);
             await goToLaptopProduct(page);
             await switchContentLanguage(page, 'de');
 

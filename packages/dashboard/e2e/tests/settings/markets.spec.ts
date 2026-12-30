@@ -3,7 +3,7 @@ import { type Page, expect, test } from '@playwright/test';
 import { BaseDetailPage } from '../../page-objects/detail-page.base.js';
 import { createCrudTestSuite } from '../../utils/crud-test-factory.js';
 import { withOwnSession } from '../../utils/own-session.js';
-import { ScopeFixtures, startInAllStores } from '../../utils/scope-fixtures.js';
+import { ScopeFixtures } from '../../utils/scope-fixtures.js';
 import { saveScreenshot } from '../../utils/screenshot.js';
 import { addStoreFilter, changeStoreFilter, storeFilterChip } from '../../utils/store-filter.js';
 
@@ -45,7 +45,7 @@ test.describe('Markets', () => {
         updateFields: [{ label: 'Code', value: 'e2e-test-market-updated' }],
         hasBulkDelete: true,
         search: () => `?store=${crudStoreId}`,
-        ownSession: { preparePage: startInAllStores },
+        ownSession: true,
     });
 });
 
@@ -86,7 +86,6 @@ test.describe('Market settings', () => {
     test('should add a second market to a store from the store page', async ({ browser }) => {
         await withOwnSession(browser, async page => {
             // "Add Market" shows where it creates in this Store: in All Stores or the Store's own scope
-            await startInAllStores(page);
             await page.goto(`/stores/${storeId}`);
             const markets = page.getByTestId('store-markets');
             await expect(markets.getByRole('link', { name: storeCode })).toBeVisible({ timeout: 10_000 });
@@ -119,7 +118,6 @@ test.describe('Market settings', () => {
     test('should exclude a product from the market and include it again', async ({ browser }) => {
         await withOwnSession(browser, async page => {
             // The catalog is global, so its items are listed in All Stores
-            await startInAllStores(page);
             await page.goto(`/markets/${marketId}`);
             const products = page.getByTestId('catalog-item-list-product');
             await expect(products.getByText('None')).toBeVisible({ timeout: 10_000 });
@@ -156,7 +154,6 @@ test.describe('Market settings', () => {
 
     test('should set the countries of the market and clear its tax country', async ({ browser }) => {
         await withOwnSession(browser, async page => {
-            await startInAllStores(page);
             const dp = detailPage(page);
             await dp.gotoExisting(marketId);
             await expect(page.getByTestId('page-heading')).toContainText(marketCode, { timeout: 10_000 });
@@ -200,7 +197,6 @@ test.describe('Markets of all Stores', () => {
             await fixtures.createMarket(storeCode, `${name}-${term}`, 'USD');
         }
         await withOwnSession(browser, async page => {
-            await startInAllStores(page);
             await page.goto('/markets?perPage=10');
             await expect(groupHeadings(page).first()).toBeVisible({ timeout: 10_000 });
             await expect(page.getByTestId('store-picker')).toHaveCount(0);
@@ -226,7 +222,6 @@ test.describe('Markets of all Stores', () => {
 
     test('should create a Market in the Store by which the list is filtered', async ({ browser }) => {
         await withOwnSession(browser, async page => {
-            await startInAllStores(page);
             await page.goto('/markets');
             await addStoreFilter(page, storeCode);
             // The default Market of a Store has the Store's code
@@ -256,7 +251,6 @@ test.describe('Markets of all Stores', () => {
 
     test('should ask for the Store of a new Market, and keep what is filled in', async ({ browser }) => {
         await withOwnSession(browser, async page => {
-            await startInAllStores(page);
             const dp = newMarketPage(page);
             await dp.gotoNew();
             await dp.expectNewPageLoaded();
@@ -297,7 +291,6 @@ test.describe('Markets of another Store', () => {
     // A link with a Store opens the list filtered by it
     test("should list and open another Store's Markets", async ({ browser }) => {
         await withOwnSession(browser, async page => {
-            await startInAllStores(page);
             await page.goto(`/markets?store=${crudStoreId}`);
             await expect(storeFilterChip(page)).toContainText(crudStoreCode, { timeout: 10_000 });
 

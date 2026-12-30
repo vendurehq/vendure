@@ -119,6 +119,8 @@ test.describe('Facet values', () => {
 
         // Should navigate to the created facet value detail page
         await expect(page).toHaveURL(new RegExp(`/facets/${seededFacetId}/values/[^/]+`));
+        // The URL changes before the page does
+        await expect(page.getByTestId('page-heading')).toContainText('E2E Test Value');
     });
 
     test('should navigate to facet value detail', async ({ page }) => {
@@ -136,6 +138,8 @@ test.describe('Facet values', () => {
         await testValueLink.scrollIntoViewIfNeeded();
         await testValueLink.click();
         await expect(page).toHaveURL(new RegExp(`/facets/${seededFacetId}/values/[^/]+`));
+        // The URL changes before the page does
+        await expect(page.getByTestId('page-heading')).toContainText('E2E Test Value');
 
         // Verify the name field shows the correct value
         const nameField = page.locator('[data-slot="field"]').filter({
@@ -156,6 +160,8 @@ test.describe('Facet values', () => {
         await testValueLink.scrollIntoViewIfNeeded();
         await testValueLink.click();
         await expect(page).toHaveURL(new RegExp(`/facets/${seededFacetId}/values/[^/]+`));
+        // The URL changes before the page does
+        await expect(page.getByTestId('page-heading')).toContainText('E2E Test Value');
 
         // Wait for form data to fully load before editing
         await page.waitForLoadState('networkidle');

@@ -9,7 +9,7 @@ import { createBackToListSuite } from '../../utils/back-to-list-suite.js';
 import { closePopup, expectPopupClosed } from '../../utils/base-ui-popups.js';
 import { withOwnSession } from '../../utils/own-session.js';
 import { expectNoOverlap, serveSettingsStore, type SettingsStore } from '../../utils/saved-views.js';
-import { ScopeFixtures, startInAllStores } from '../../utils/scope-fixtures.js';
+import { ScopeFixtures } from '../../utils/scope-fixtures.js';
 import { saveScreenshot } from '../../utils/screenshot.js';
 import {
     addStoreFilter,
@@ -2968,7 +2968,6 @@ test.describe('Orders', () => {
                     const defaultStoreRow = lp.getRows().filter({ hasText: defaultStoreOrder.code });
 
                     await test.step('Without the filter it lists the orders of every Store, with their Store', async () => {
-                        await startInAllStores(page);
                         await lp.goto();
                         await lp.expectLoaded();
                         await expect(storeFilterChip(page)).toHaveCount(0);

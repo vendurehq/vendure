@@ -341,21 +341,24 @@ export class ScopeFixtures {
 }
 
 /**
- * Makes every page load of the page start in the Store scope of the Store, for an administrator who
- * works in that Store. To show a page of the shared admin in a Store, open it with the `store` search
- * param instead. Call it before the first navigation. The session becomes active in the Store, so use
- * it with withOwnSession for a Store which is deleted afterwards.
+ * Makes every page load of the page start in the Store, for an administrator of several Stores who
+ * works in that one. A global administrator always works in all Stores: open a page in a Store with
+ * the `store` search param instead. Call it before the first navigation. The session becomes active
+ * in the Store, so use it with withOwnSession for a Store which is deleted afterwards.
  */
 export async function startInStore(page: Page, storeId: string) {
-    await startInScope(page, { kind: 'STORE', storeId });
-}
-
-/**
- * Makes every page load of the page start in the All Stores scope, as a switch to it would. Call
- * it before the first navigation.
- */
-export async function startInAllStores(page: Page) {
-    await startInScope(page, { kind: 'GLOBAL' });
+    await page.addInitScript(
+        ({ key, settingsKey, activeScope }) => {
+            localStorage.setItem(key, JSON.stringify(activeScope));
+            const settings = JSON.parse(localStorage.getItem(settingsKey) ?? '{}');
+            localStorage.setItem(settingsKey, JSON.stringify({ ...settings, activeScope }));
+        },
+        {
+            key: LS_KEY_ACTIVE_SCOPE,
+            settingsKey: LS_KEY_USER_SETTINGS,
+            activeScope: { kind: 'STORE', storeId },
+        },
+    );
 }
 
 /**
@@ -380,34 +383,4 @@ export async function showOnlyDefaultStore(page: Page) {
         }
         return route.fallback({ headers: { 'vendure-store': DEFAULT_STORE_ID, ...request.headers() } });
     });
-}
-
-async function startInScope(page: Page, scope: { kind: 'GLOBAL' } | { kind: 'STORE'; storeId: string }) {
-    await page.addInitScript(
-        ({ key, settingsKey, activeScope }) => {
-            localStorage.setItem(key, JSON.stringify(activeScope));
-            const settings = JSON.parse(localStorage.getItem(settingsKey) ?? '{}');
-            localStorage.setItem(settingsKey, JSON.stringify({ ...settings, activeScope }));
-        },
-        { key: LS_KEY_ACTIVE_SCOPE, settingsKey: LS_KEY_USER_SETTINGS, activeScope: scope },
-    );
-}
-
-/**
- * Makes `scope` the active scope of the Dashboard in the page, as the scope switcher saves it,
- * and reloads the page.
- */
-export async function setDashboardScope(
-    page: Page,
-    scope: { kind: 'GLOBAL' | 'STORE' | 'SELLER'; storeId?: string; sellerId?: string },
-) {
-    await page.evaluate(
-        ({ key, settingsKey, value }) => {
-            localStorage.setItem(key, JSON.stringify(value));
-            const settings = JSON.parse(localStorage.getItem(settingsKey) ?? '{}');
-            localStorage.setItem(settingsKey, JSON.stringify({ ...settings, activeScope: value }));
-        },
-        { key: LS_KEY_ACTIVE_SCOPE, settingsKey: LS_KEY_USER_SETTINGS, value: scope },
-    );
-    await page.reload();
 }

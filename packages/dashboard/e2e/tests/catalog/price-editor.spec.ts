@@ -3,7 +3,7 @@ import { type BrowserContextOptions, expect, type Page, test } from '@playwright
 import { LoginPage } from '../../page-objects/login-page.js';
 import { chooseOption, expectPopupClosed } from '../../utils/base-ui-popups.js';
 import { serveSettingsStore } from '../../utils/saved-views.js';
-import { ScopeFixtures, startInAllStores } from '../../utils/scope-fixtures.js';
+import { ScopeFixtures } from '../../utils/scope-fixtures.js';
 import { saveScreenshot } from '../../utils/screenshot.js';
 
 /**
@@ -114,10 +114,6 @@ test.describe('price editor', () => {
             ids: [contractId, ...extraIds],
         });
         await fixtures.cleanUp();
-    });
-
-    test.beforeEach(async ({ page }) => {
-        await startInAllStores(page);
     });
 
     const grid = (page: Page) => page.getByRole('grid', { name: 'Prices' });

@@ -66,9 +66,9 @@ test('a set-up that fails deletes what it made and reports the cause', async ({ 
 });
 
 test('the clean-up tries every step, and restores the languages', async ({ browser }) => {
-    const calls = fakeAdminApi(({ field }) => field === 'createStore' || field.startsWith('delete'));
+    const calls = fakeAdminApi(({ field }) => field === 'updateGlobalSettings' || field.startsWith('delete'));
     const data = await createNavigationData(browser, 'Nav fake');
-    await expect(data.addGermanStore()).rejects.toThrow('createStore failed');
+    await expect(data.addGermanScope()).rejects.toThrow('updateGlobalSettings failed');
 
     await expect(data.cleanUp()).rejects.toThrow('deleteCollection failed');
 

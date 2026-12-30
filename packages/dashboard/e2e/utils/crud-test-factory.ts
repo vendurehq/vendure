@@ -47,10 +47,10 @@ export interface CrudTestConfig {
     /** Runs after fillFields in the update flow. Falls back to afterFillCreate if not provided. */
     afterFillUpdate?: (page: Page, detail: BaseDetailPage) => Promise<void>;
     /**
-     * Runs each test in a superadmin session of its own, after `preparePage`, for example to work
-     * in a Store which is deleted afterwards. See withOwnSession.
+     * Runs each test in a superadmin session of its own, for example to work in a Store which is
+     * deleted afterwards. See withOwnSession.
      */
-    ownSession?: { preparePage?: (page: Page) => Promise<void> };
+    ownSession?: boolean;
 }
 
 /**
@@ -111,10 +111,7 @@ export function createCrudTestSuite(config: CrudTestConfig) {
             if (!config.ownSession) {
                 return run(page);
             }
-            await withOwnSession(browser, async ownPage => {
-                await config.ownSession?.preparePage?.(ownPage);
-                await run(ownPage);
-            });
+            await withOwnSession(browser, run);
         };
     }
 

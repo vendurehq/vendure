@@ -4,7 +4,7 @@ import { DEFAULT_STORE_ID } from '../../constants.js';
 import { BaseDetailPage } from '../../page-objects/detail-page.base.js';
 import { BaseListPage } from '../../page-objects/list-page.base.js';
 import { withOwnSession } from '../../utils/own-session.js';
-import { ScopeFixtures, startInAllStores } from '../../utils/scope-fixtures.js';
+import { ScopeFixtures } from '../../utils/scope-fixtures.js';
 import { saveScreenshot } from '../../utils/screenshot.js';
 
 // Payment Methods require ConfigurableOperation handler selectors.
@@ -300,7 +300,6 @@ test.describe('The Store of a new payment method', () => {
     // The page ends in the Store, which is deleted afterwards, so it runs in a session of its own
     test('creates a payment method in the Store picked', async ({ browser }) => {
         await withOwnSession(browser, async page => {
-            await startInAllStores(page);
             const dp = new BaseDetailPage(page, {
                 newPath: '/payment-methods/new',
                 pathPrefix: '/payment-methods/',

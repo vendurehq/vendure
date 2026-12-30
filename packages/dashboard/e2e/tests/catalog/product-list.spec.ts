@@ -1,10 +1,11 @@
 import { type Browser, expect, type Page, type Request, test } from '@playwright/test';
 
+import { DEFAULT_STORE_ID } from '../../constants.js';
 import { BaseDetailPage } from '../../page-objects/detail-page.base.js';
 import { BaseListPage } from '../../page-objects/list-page.base.js';
 import { withOwnSession } from '../../utils/own-session.js';
 import { expectNoOverlap, serveSettingsStore } from '../../utils/saved-views.js';
-import { ScopeFixtures, setDashboardScope, startInAllStores } from '../../utils/scope-fixtures.js';
+import { ScopeFixtures } from '../../utils/scope-fixtures.js';
 import { saveScreenshot } from '../../utils/screenshot.js';
 import {
     addStoreFilter,
@@ -13,6 +14,7 @@ import {
     removeStoreFilter,
     storeFilterChip,
 } from '../../utils/store-filter.js';
+import { pickDefaultContentLanguage, workAs } from '../../utils/working-as.js';
 
 test.describe('Product List', () => {
     const listPage = (page: import('@playwright/test').Page) =>
@@ -695,7 +697,6 @@ test.describe('owners in the product list', () => {
                     newButtonLabel: 'New Product',
                 });
                 await lp.goto();
-                await setDashboardScope(page, { kind: 'GLOBAL' });
                 await lp.expectLoaded();
                 await expect(page.getByRole('columnheader', { name: 'Owner', exact: true })).toBeVisible();
                 await saveScreenshot(page, 'b2a-product-list-all-stores');
@@ -819,7 +820,6 @@ test.describe('the Store which sells the products of the list', () => {
             await fixtures.createProduct(productName, { salesChannelToken: storeCode });
 
             await withOwnSession(browser, async page => {
-                await startInAllStores(page);
                 const lp = new BaseListPage(page, {
                     path: `/products?store=${defaultStoreId}`,
                     title: 'Products',
@@ -843,7 +843,6 @@ test.describe('the Store which sells the products of the list', () => {
                 await listRequest;
                 await expect(page).toHaveURL(new RegExp(`[?&]store=${storeId}\\b`));
                 await expect(rows).toHaveCount(1, { timeout: 15_000 });
-                await expect(page.getByTestId('scope-switcher')).not.toContainText(storeCode);
                 await saveScreenshot(page, 'oss-2005-8-products-sold-in-store');
 
                 // Without the filter the list has every product, with the Stores that sell it
@@ -867,7 +866,6 @@ test.describe('the Store which sells the products of the list', () => {
             const { productId } = await fixtures.createProduct(productName, { salesChannelToken: storeCode });
 
             await withOwnSession(browser, async page => {
-                await startInAllStores(page);
                 const lp = new BaseListPage(page, {
                     path: `/products?store=${storeId}`,
                     title: 'Products',
@@ -883,7 +881,6 @@ test.describe('the Store which sells the products of the list', () => {
                 );
                 const enabledSwitch = page.getByTestId('product-enabled-switch').getByRole('switch');
                 await expect(enabledSwitch).toBeChecked({ timeout: 15_000 });
-                await expect(page.getByTestId('scope-switcher')).not.toContainText(storeCode);
 
                 await enabledSwitch.click();
                 const [response] = await Promise.all([
@@ -923,7 +920,6 @@ test.describe('the Store which sells the products of the list', () => {
             const productName = `Sold In Teapot ${suffix}`;
 
             await withOwnSession(browser, async page => {
-                await startInAllStores(page);
                 const lp = new BaseListPage(page, {
                     path: '/products',
                     title: 'Products',
@@ -984,11 +980,9 @@ test.describe('the Store which sells the products of the list', () => {
             const { productId } = await fixtures.createProduct(productName, { salesChannelToken: storeCode });
 
             await withOwnSession(browser, async page => {
-                await startInAllStores(page);
                 await page.goto(`/products/${productId}?store=${storeId}`);
                 const label = page.getByTestId('page-store-label');
                 await expect(label).toContainText(storeCode, { timeout: 15_000 });
-                await expect(page.getByTestId('scope-switcher')).not.toContainText(storeCode);
                 await saveScreenshot(page, 'oss-2005-9-product-page-store-label');
                 await expect(page.getByRole('link', { name: 'Edit prices' })).toHaveAttribute(
                     'href',
@@ -1073,7 +1067,6 @@ test.describe('the Store which sells the products of the list', () => {
             );
 
             await withOwnSession(browser, async page => {
-                await startInAllStores(page);
                 const lp = new BaseListPage(page, {
                     path: `/products?store=${storeId}`,
                     title: 'Products',
@@ -1138,7 +1131,6 @@ test.describe('the Store which sells the products of the list', () => {
             await fixtures.createProduct(productName, { salesChannelToken: storeCode });
 
             await withOwnSession(browser, async page => {
-                await startInAllStores(page);
                 const lp = new BaseListPage(page, {
                     path: `/products?store=${storeId}`,
                     title: 'Products',
@@ -1220,7 +1212,6 @@ test.describe('Back from a product to the list', () => {
                 await fixtures.createProduct(name(n));
             }
             await withOwnSession(browser, async page => {
-                await startInAllStores(page);
                 await run({ page, fixtures, prefix, name });
             });
         } finally {
@@ -1395,7 +1386,34 @@ test.describe('Back from a product to the list', () => {
         });
     });
 
-    test('shows no rows of the Store or the language that was active before', async ({ browser }) => {
+    /** Runs a test as an administrator of the default Store and of a new Store, which has no products. */
+    async function withStaffOfTwoStores(
+        browser: Browser,
+        { fixtures, prefix }: { fixtures: ScopeFixtures; prefix: string },
+        run: (page: Page, storeCode: string) => Promise<void>,
+    ) {
+        const key = prefix.toLowerCase().replace(' ', '-');
+        const storeCode = `${key}-store`;
+        const storeId = await fixtures.createStore(storeCode);
+        const roleId = await fixtures.createRole({
+            code: `${key}-role`,
+            description: 'Products of two Stores',
+            permissions: ['ReadCatalog', 'ReadProduct'],
+        });
+        await fixtures.createAdministrator(`${key}-staff`, [
+            { roleId, scope: { kind: 'STORE', storeId: DEFAULT_STORE_ID } },
+            { roleId, scope: { kind: 'STORE', storeId } },
+        ]);
+        const { page, close } = await fixtures.signIn(browser, `${key}-staff@test.com`);
+        try {
+            await workAs(page, 'default-store');
+            await run(page, storeCode);
+        } finally {
+            await close();
+        }
+    }
+
+    test('shows no rows of the language that was the default before', async ({ browser }) => {
         await withProducts(browser, async ({ page, fixtures, prefix, name }) => {
             const { globalSettings } = await fixtures.gql(`query { globalSettings { availableLanguages } }`);
             const languages: string[] = globalSettings.availableLanguages;
@@ -1406,78 +1424,59 @@ test.describe('Back from a product to the list', () => {
                     }`,
                     { input: { availableLanguages } },
                 );
-            const storeCode = `${prefix.toLowerCase().replace(' ', '-')}-store`;
-            await fixtures.createStore(storeCode);
-            await setLanguages([...new Set([...languages, 'de', 'fr'])]);
-
-            const language = page.getByTestId('content-language-menu');
-            const switchLanguage = async (code: string, label: string) => {
-                await language.click();
-                await page.getByRole('menuitem', { name: new RegExp(`^${code}`) }).click();
-                await expect(language).toContainText(label);
-            };
-            const switcher = page.getByTestId('scope-switcher');
-            const switchToStore = async () => {
-                await switcher.getByRole('button').first().click();
-                await page.getByRole('textbox', { name: 'Search Stores and Sellers' }).fill(storeCode);
-                await page.getByRole('menuitem', { name: storeCode }).first().click();
-                await expect(switcher).toContainText(storeCode);
-            };
+            await setLanguages([...new Set([...languages, 'de'])]);
             const skeletons = page.locator('tbody [data-slot="skeleton"]');
-            const languageOf = (request: Request) => new URL(request.url()).searchParams.get('languageCode');
-            const storeOf = (request: Request) => request.headers()['vendure-store'];
 
             try {
-                // On Back, after a switch on the product page
                 await page.goto(listUrl(prefix));
-                await openProduct(page, name(1));
-                await switchLanguage('DE', 'German');
-                let release = await holdProductList(page);
+                await expect(rowLink(page, name(1))).toBeVisible();
+                await pickDefaultContentLanguage(page, 'German');
+                const release = await holdProductList(page);
                 await page.goBack();
                 await expect(skeletons.first()).toBeVisible();
                 await expect(rowLinks(page)).toHaveCount(0);
                 const reply = page.waitForResponse(response => isProductList(response.request()));
                 release();
-                expect(languageOf((await reply).request())).toBe('de');
+                const url = new URL((await reply).request().url());
+                expect(url.searchParams.get('languageCode')).toBe('de');
+                await expect(rowLink(page, name(1))).toBeVisible();
+            } finally {
+                await setLanguages(languages);
+            }
+        });
+    });
+
+    test('shows no rows of the Store that was active before', async ({ browser }) => {
+        await withProducts(browser, async ({ fixtures, prefix, name }) => {
+            await withStaffOfTwoStores(browser, { fixtures, prefix }, async (page, storeCode) => {
+                const storeOf = (request: Request) => request.headers()['vendure-store'];
+                await page.goto(listUrl(prefix));
                 await expect(rowLink(page, name(1))).toBeVisible();
 
-                // While the list is open
-                release = await holdProductList(page, request => languageOf(request) === 'fr');
-                const inFrench = await watchRowsUnder(
-                    page,
-                    '[data-testid="content-language-menu"]',
-                    'French',
-                );
-                await switchLanguage('FR', 'French');
-                await expect(skeletons.first()).toBeVisible();
-                expect(await inFrench()).toEqual({ switched: true, rows: false });
-                release();
-                await expect(rowLink(page, name(1))).toBeVisible();
-
-                // A late reply for All Stores comes after the switch to the Store, which has no products
-                release = await holdProductList(page, request => !storeOf(request));
+                // A late reply for the default Store comes after the switch to the Store without products
+                const release = await holdProductList(page, request => storeOf(request) === DEFAULT_STORE_ID);
                 const late = page.waitForResponse(
-                    response => isProductList(response.request()) && !storeOf(response.request()),
+                    response =>
+                        isProductList(response.request()) && storeOf(response.request()) === DEFAULT_STORE_ID,
                 );
                 await refresh(page);
                 const inStore = await watchRowsUnder(page, '[data-testid="scope-switcher"]', storeCode);
-                await switchToStore();
-                await expect(skeletons).toHaveCount(0);
+                await workAs(page, storeCode);
+                await expect(page.locator('tbody [data-slot="skeleton"]')).toHaveCount(0);
                 await expect(rowLinks(page)).toHaveCount(0);
                 release();
                 await (await late).finished();
                 // The page handles the late reply before the reply of a request that it sends now
                 const refreshed = page.waitForResponse(
-                    response => isProductList(response.request()) && !!storeOf(response.request()),
+                    response =>
+                        isProductList(response.request()) && storeOf(response.request()) !== DEFAULT_STORE_ID,
                 );
                 await refresh(page);
                 await (await refreshed).finished();
                 await expect(page.locator('tbody[aria-busy="true"]')).toHaveCount(0);
                 await expect(rowLinks(page)).toHaveCount(0);
                 expect(await inStore()).toEqual({ switched: true, rows: false });
-            } finally {
-                await setLanguages(languages);
-            }
+            });
         });
     });
 
@@ -1510,37 +1509,31 @@ test.describe('Back from a product to the list', () => {
         });
     });
 
-    test('shows no rows of all Stores after a Store is picked on the product page', async ({ browser }) => {
-        await withProducts(browser, async ({ page, fixtures, prefix, name }) => {
-            const storeCode = `${prefix.toLowerCase().replace(' ', '-')}-store`;
-            await fixtures.createStore(storeCode);
-            await page.goto(listUrl(prefix));
-            await expect(rowLinks(page)).toHaveCount(10);
-            const allStoresUrl = page.url();
-            await openProduct(page, name(1));
+    test('shows no rows of a Store after another one is picked on the product page', async ({ browser }) => {
+        await withProducts(browser, async ({ fixtures, prefix, name }) => {
+            await withStaffOfTwoStores(browser, { fixtures, prefix }, async (page, storeCode) => {
+                await page.goto(listUrl(prefix));
+                await expect(rowLinks(page)).toHaveCount(10);
+                const firstUrl = page.url();
+                await openProduct(page, name(1));
 
-            const busy = page.locator('tbody[aria-busy="true"]');
-            const expectNoRowsWhileHeld = async (open: () => Promise<unknown>, url: string | RegExp) => {
-                const release = await holdProductList(page);
-                await open();
-                await expect(page).toHaveURL(url);
-                await expect(busy).toHaveCount(1);
-                await expect(rowLinks(page)).toHaveCount(0);
-                release();
-                await expect(busy).toHaveCount(0);
-                await expect(rowLinks(page)).toHaveCount(0);
-            };
+                const busy = page.locator('tbody[aria-busy="true"]');
+                const expectNoRowsWhileHeld = async (open: () => Promise<unknown>, url: string | RegExp) => {
+                    const release = await holdProductList(page);
+                    await open();
+                    await expect(page).toHaveURL(url);
+                    await expect(busy).toHaveCount(1);
+                    await expect(rowLinks(page)).toHaveCount(0);
+                    release();
+                    await expect(busy).toHaveCount(0);
+                    await expect(rowLinks(page)).toHaveCount(0);
+                };
 
-            // The switch leaves the product page and opens the list
-            await expectNoRowsWhileHeld(async () => {
-                const switcher = page.getByTestId('scope-switcher');
-                await switcher.getByRole('button').first().click();
-                await page.getByRole('textbox', { name: 'Search Stores and Sellers' }).fill(storeCode);
-                await page.getByRole('menuitem', { name: storeCode }).first().click();
-                await expect(switcher).toContainText(storeCode);
-            }, /\/products\?/);
-            // Back past the product, to the list whose rows of all Stores are in the cache
-            await expectNoRowsWhileHeld(() => page.evaluate(() => history.go(-2)), allStoresUrl);
+                // The switch leaves the product page and opens the list
+                await expectNoRowsWhileHeld(() => workAs(page, storeCode), /\/products\?/);
+                // Back past the product, to the list whose rows of the other Store are in the cache
+                await expectNoRowsWhileHeld(() => page.evaluate(() => history.go(-2)), firstUrl);
+            });
         });
     });
 });

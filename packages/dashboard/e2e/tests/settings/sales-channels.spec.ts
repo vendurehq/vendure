@@ -3,7 +3,7 @@ import { expect, type Page, test } from '@playwright/test';
 import { BaseDetailPage } from '../../page-objects/detail-page.base.js';
 import { createCrudTestSuite } from '../../utils/crud-test-factory.js';
 import { withOwnSession } from '../../utils/own-session.js';
-import { ScopeFixtures, startInAllStores } from '../../utils/scope-fixtures.js';
+import { ScopeFixtures } from '../../utils/scope-fixtures.js';
 import { saveScreenshot } from '../../utils/screenshot.js';
 import { addStoreFilter, changeStoreFilter, storeFilterChip } from '../../utils/store-filter.js';
 
@@ -44,7 +44,7 @@ test.describe('Sales Channels', () => {
         updateFields: [{ label: 'Code', value: 'e2e-test-sales-channel-updated' }],
         hasBulkDelete: true,
         search: () => `?store=${crudStoreId}`,
-        ownSession: { preparePage: startInAllStores },
+        ownSession: true,
     });
 });
 
@@ -53,7 +53,6 @@ test.describe('Sales Channel assortment', () => {
 
     test('should offer only the listed products under an ONLY assortment', async ({ browser }) => {
         await withOwnSession(browser, async page => {
-            await startInAllStores(page);
             const code = `e2e-only-${suffix}`;
             const { createSalesChannel } = await fixtures.gql(
                 `mutation ($input: CreateSalesChannelInput!) { createSalesChannel(input: $input) { id } }`,
@@ -120,7 +119,6 @@ test.describe('Sales Channels of all Stores', () => {
         await createSalesChannel(storeId, `b-${term}`);
         await createSalesChannel(storeId, `a-${term}`);
         await withOwnSession(browser, async page => {
-            await startInAllStores(page);
             await page.goto('/sales-channels');
             const headings = page.locator('[data-slot="data-table-group-heading"]');
             await expect(headings.first()).toBeVisible({ timeout: 10_000 });
@@ -149,7 +147,6 @@ test.describe('Sales Channels of all Stores', () => {
     // The Markets which a SalesChannel sells belong to its Store
     test('should offer the Markets of the Store picked for a new SalesChannel', async ({ browser }) => {
         await withOwnSession(browser, async page => {
-            await startInAllStores(page);
             const dp = newSalesChannelPage(page);
             await dp.gotoNew();
             await dp.expectNewPageLoaded();
@@ -189,7 +186,6 @@ test.describe('Sales Channels of all Stores', () => {
 test.describe('Sales Channels of another Store', () => {
     test("should list and open another Store's SalesChannels", async ({ browser }) => {
         await withOwnSession(browser, async page => {
-            await startInAllStores(page);
             await page.goto(`/sales-channels?store=${crudStoreId}`);
             await expect(storeFilterChip(page)).toContainText(crudStoreCode, { timeout: 10_000 });
 

@@ -4,7 +4,7 @@ import { DEFAULT_STORE_ID } from '../../constants.js';
 import { BaseDetailPage } from '../../page-objects/detail-page.base.js';
 import { BaseListPage } from '../../page-objects/list-page.base.js';
 import { createCrudTestSuite } from '../../utils/crud-test-factory.js';
-import { ScopeFixtures, setDashboardScope } from '../../utils/scope-fixtures.js';
+import { ScopeFixtures, showOnlyDefaultStore } from '../../utils/scope-fixtures.js';
 import { saveScreenshot } from '../../utils/screenshot.js';
 import { VendureAdminClient } from '../../utils/vendure-admin-client.js';
 
@@ -787,6 +787,99 @@ test.describe('collection update sends only changed fields (OSS-567)', () => {
     });
 });
 
+// All Stores works in the Store of an installation with one Store, and in no Store once there are several.
+// A collection has the "Store Note", a required value of a Store, which All Stores can't save then.
+test.describe('collections when a second Store is created while a page is open', () => {
+    let client: VendureAdminClient;
+    let id: string;
+    let name: string;
+
+    /** Opens the list as in an installation with one Store, and then creates the second Store. */
+    async function openListBeforeSecondStore(page: Page) {
+        await page.clock.install();
+        await showOnlyDefaultStore(page);
+        const lp = new BaseListPage(page, {
+            path: '/collections',
+            title: 'Collections',
+            newButtonLabel: 'New Collection',
+        });
+        await lp.goto();
+        await lp.expectLoaded();
+        await lp.search(name);
+        await lp.expectOnlyRows(name);
+        // The server has several Stores: from here on, the page gets its own answers
+        await page.unrouteAll({ behavior: 'wait' });
+        return lp;
+    }
+
+    async function openCollection(page: Page, lp: BaseListPage) {
+        const dp = new BaseDetailPage(page, {
+            newPath: '/collections/new',
+            pathPrefix: '/collections/',
+            newTitle: 'New collection',
+        });
+        await lp.clickEntity(name);
+        await expect(dp.formItem('Name').getByRole('textbox')).toHaveValue(name, { timeout: 10_000 });
+        return dp;
+    }
+
+    async function expectSavedName(expected: string) {
+        const { collection } = await client.gql(`query ($id: ID!) { collection(id: $id) { name } }`, { id });
+        expect(collection.name).toBe(expected);
+    }
+
+    test.beforeEach(async ({ page }) => {
+        client = new VendureAdminClient(page);
+        await client.login();
+        const suffix = `${Date.now()}-${Math.round(Math.random() * 1000)}`;
+        name = `Second Store ${suffix}`;
+        const { createCollection } = await client.gql(
+            `mutation ($input: CreateCollectionInput!) { createCollection(input: $input) { id } }`,
+            {
+                input: {
+                    filters: [],
+                    translations: [
+                        { languageCode: 'en', name, slug: `second-store-${suffix}`, description: '' },
+                    ],
+                },
+            },
+        );
+        id = createCollection.id;
+    });
+
+    test.afterEach(async () => {
+        await client.gql(`mutation ($id: ID!) { deleteCollection(id: $id) { result } }`, { id });
+    });
+
+    test('a page that opens a minute later saves', async ({ page }) => {
+        const lp = await openListBeforeSecondStore(page);
+        await page.clock.fastForward(60_000);
+        const dp = await openCollection(page, lp);
+
+        await dp.fillInput('Name', `${name} renamed`);
+        await dp.clickUpdate();
+        await dp.expectSuccessToast(/updated/i);
+        await expectSavedName(`${name} renamed`);
+    });
+
+    test('a page that opens before that saves at the second try', async ({ page }) => {
+        const lp = await openListBeforeSecondStore(page);
+        const dp = await openCollection(page, lp);
+        const note = dp.formItem('Store Note').getByRole('textbox');
+
+        await dp.fillInput('Name', `${name} renamed`);
+        await note.fill('A note without a Store');
+        await dp.clickUpdate();
+        await expect(page.getByText('Failed to update collection')).toBeVisible();
+        await expect(note).toBeDisabled();
+        await expect(dp.formItem('Name').getByRole('textbox')).toHaveValue(`${name} renamed`);
+
+        await dp.clickUpdate();
+        await dp.expectSuccessToast(/updated/i);
+        await expectSavedName(`${name} renamed`);
+    });
+});
+
 // #5393 — the Move-collections dialog's filter input did not accept any keystrokes.
 test.describe('Issue #5393: Collections Move dialog filter input', () => {
     let collectionAId: string;
@@ -976,10 +1069,6 @@ test.describe('Collection product picker search across scopes', () => {
             const { page, close } = await fixtures.signIn(browser, email);
             try {
                 await page.goto('/collections/new');
-                await setDashboardScope(page, { kind: 'GLOBAL' });
-                await expect(page.getByRole('button', { name: /All Stores/i })).toBeVisible({
-                    timeout: 10_000,
-                });
                 await expect(page.getByRole('heading', { name: 'New collection' })).toBeVisible({
                     timeout: 10_000,
                 });
@@ -1129,9 +1218,9 @@ test.describe('Collection reorder in a Store with hidden siblings', () => {
         const { page, close } = await fixtures.signIn(browser, email);
         try {
             await page.goto(treeUrl());
-            await setDashboardScope(page, { kind: 'STORE', storeId });
+            // In all Stores the list has the collections of both
             await expect(shownRows(page)).toHaveText(['shown-a', 'shown-b', 'shown-c']);
-            await expect(page.getByRole('link', { name: /^hidden-\d/ })).toHaveCount(0);
+            await expect(page.getByRole('link', { name: /^hidden-\d/ })).toHaveCount(2);
             await dropBelow(page, page.getByRole('button', { name: 'Reorder shown-a' }), 1);
             await expect(page.getByText('Collection position updated')).toBeVisible();
             expect(await children()).toEqual(['hidden-1', 'hidden-2', 'shown-b', 'shown-a', 'shown-c']);
@@ -1145,7 +1234,7 @@ test.describe('Collection reorder in a Store with hidden siblings', () => {
         const email = await fixtures.createAdministratorWithRole(
             `e2e-hidden-stale-${stamp}`,
             ['ReadCatalog', 'UpdateCatalog', 'ReadSettings', 'ReadStore'],
-            { kind: 'GLOBAL' },
+            { kind: 'STORE', storeId },
         );
         const move = (collectionId: string, parent: string, index: number) =>
             fixtures.gql(`mutation ($input: MoveCollectionInput!) { moveCollection(input: $input) { id } }`, {
@@ -1161,7 +1250,6 @@ test.describe('Collection reorder in a Store with hidden siblings', () => {
         const { page, close } = await fixtures.signIn(browser, email);
         try {
             await page.goto(treeUrl());
-            await setDashboardScope(page, { kind: 'STORE', storeId });
             await expect(shownRows(page)).toHaveText([first, second, third]);
             // Another administrator moves the neighbor, and the page does not know it
             await move(idOf(second), idOf(third), 0);

@@ -1,7 +1,7 @@
 import { expect, type Page, test } from '@playwright/test';
 
 import { withOwnSession } from '../../utils/own-session.js';
-import { ScopeFixtures, startInAllStores } from '../../utils/scope-fixtures.js';
+import { ScopeFixtures } from '../../utils/scope-fixtures.js';
 import { saveScreenshot } from '../../utils/screenshot.js';
 
 const translations = (name: string) => [{ languageCode: 'en', name, description: '' }];
@@ -112,7 +112,6 @@ test.describe('The money arguments of a record which a Store owns', () => {
         test(`show the currency of the Store in All Stores: ${record.path}`, async ({ browser }) => {
             const id = await createRecord(record);
             await withOwnSession(browser, async page => {
-                await startInAllStores(page);
                 await page.goto(`/${record.path}/${id}`);
                 await expect(blockOf(page, record.label)).toContainText('€50.00', { timeout: 15_000 });
                 await saveScreenshot(page, `oss-2005-9e-${record.path}`);
@@ -125,7 +124,6 @@ test.describe('The money arguments of a record which a Store owns', () => {
         await fixtures.createProduct(productName, { salesChannelToken: storeCode });
         const id = await createRecord(RECORDS[0]);
         await withOwnSession(browser, async page => {
-            await startInAllStores(page);
             await page.goto(`/promotions/${id}`);
             await expect(blockOf(page, RECORDS[0].label)).toBeVisible({ timeout: 15_000 });
             await page.getByRole('button', { name: 'Add condition' }).click();
@@ -146,7 +144,6 @@ test.describe('The money arguments of a record which a Store owns', () => {
 
     test('show the currency of the Store which a new record is created in', async ({ browser }) => {
         await withOwnSession(browser, async page => {
-            await startInAllStores(page);
             await page.goto(`/promotions/new?store=${storeId}`);
             await page.getByRole('button', { name: 'Add condition' }).click();
             await page.getByRole('menuitem', { name: /order total is greater than/ }).click();

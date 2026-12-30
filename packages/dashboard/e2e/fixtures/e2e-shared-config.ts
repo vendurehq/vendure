@@ -248,6 +248,11 @@ export const e2eCustomFields: CustomFields = {
         },
     ],
     StockLocation: [storeNoteField],
+    Asset: [storeNoteField],
+    Facet: [storeNoteField],
+    FacetValue: [storeNoteField],
+    ProductOptionGroup: [storeNoteField],
+    ProductOption: [storeNoteField],
     OrderLine: [{ name: 'giftFrom', type: 'relation', entity: Customer, nullable: true }],
     Order: [
         {

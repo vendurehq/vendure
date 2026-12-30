@@ -478,59 +478,49 @@ test('the message comes above a control that has the focus', async ({ page }) =>
     await expect(page.getByTestId('setup-checklist')).toHaveCount(1);
 });
 
-const LANGUAGES_READ = 'GlobalSettingsLanguages';
-const LANGUAGE_SAVE = 'UpdateGlobalSettingsLanguages';
-
 /**
- * Holds the save of the language settings until `release`, then answers it here: the server keeps
- * its settings. `saves` counts the saves that were held. The settings are read as English only, as
- * another suite adds German to those of the server.
+ * Holds the save of the global settings until `release`, then answers it here: the server keeps its
+ * settings. `saves` counts the saves that were held.
  */
-async function holdLanguageSave(page: Page) {
+async function holdSettingsSave(page: Page) {
     let release!: () => void;
     const released = new Promise<void>(resolve => (release = resolve));
     let saves = 0;
     await page.route('**/admin-api**', async route => {
-        const operation = operationOf(route.request());
-        const globalSettings = { __typename: 'GlobalSettings', id: '1' };
-        if (operation === LANGUAGES_READ) {
-            return route.fulfill({
-                json: { data: { globalSettings: { ...globalSettings, availableLanguages: ['en'] } } },
-            });
-        }
-        if (operation !== LANGUAGE_SAVE) {
+        if (operationOf(route.request()) !== 'UpdateGlobalSettings') {
             return route.fallback();
         }
         saves++;
         await released;
         await route.fulfill({
-            json: {
-                data: { updateGlobalSettings: { ...globalSettings, availableLanguages: ['en', 'de'] } },
-            },
+            json: { data: { updateGlobalSettings: { __typename: 'GlobalSettings', id: '1' } } },
         });
     });
     return { release, saves: () => saves };
 }
 
-/** Saves one more language in the small-screen language dialog: its message comes when the save is released. */
-async function saveLanguage(page: Page) {
+/** Saves the global settings and goes to Home meanwhile: the message comes when the save is released. */
+async function saveSettingsAndGoHome(page: Page, saves: () => number) {
+    await page.goto('/global-settings');
+    const languages = page.getByRole('combobox', { name: 'Available languages', exact: true });
+    await languages.fill('Fren');
+    await page.getByRole('option', { name: 'French', exact: true }).click();
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'Update', exact: true }).click();
+    await expect.poll(saves).toBe(1);
+    const sidebar = page.locator('[data-sidebar="sidebar"][data-mobile="true"]');
     await page.locator('button[data-sidebar="trigger"]').first().click();
-    await page.getByRole('button', { name: /^Content:/ }).click();
-    await page.getByRole('menuitem', { name: 'Manage Languages' }).click();
-    const dialog = page.getByRole('dialog', { name: 'Manage Languages' });
-    // The Global Languages field, by its label. It comes only once the global settings load, and
-    // the Market Languages field can come first.
-    const globalLanguages = dialog.getByRole('combobox', { name: 'Select Available Languages', exact: true });
-    await globalLanguages.fill('Germ');
-    await page.getByRole('option', { name: 'German', exact: true }).click();
-    await expect(dialog.getByRole('button', { name: 'Remove German' })).toBeVisible();
-    // Closes the list of languages, then the dialog while the save waits
+    // The way out of Settings leads to Home, as no other page was open before
+    await sidebar.getByRole('link', { name: 'Settings, back', exact: true }).click();
+    // The settings are not saved yet
+    await page
+        .getByRole('dialog', { name: 'Confirm navigation' })
+        .getByRole('button', { name: 'Confirm' })
+        .click();
+    // The sidebar stays open to show the entries outside Settings
+    await expect(sidebar.getByRole('link', { name: 'Home', exact: true })).toBeVisible();
     await page.keyboard.press('Escape');
-    await dialog.getByRole('button', { name: 'Save Changes' }).click();
-    await page.keyboard.press('Escape');
-    await expect(dialog).toHaveCount(0);
-    await page.keyboard.press('Escape');
-    await expect(page.locator('[data-sidebar="sidebar"][data-mobile="true"]')).toHaveCount(0);
+    await expect(sidebar).toHaveCount(0);
     // A pointer over the messages would hold them on screen
     await page.mouse.move(0, 0);
 }
@@ -581,23 +571,21 @@ for (const order of ['the other message first', 'the late message first'] as con
     test(`the message comes above the focused control once it is alone, ${order}`, async ({ page }) => {
         await page.setViewportSize({ width: 767, height: 900 });
         const releaseCheck = await holdStoreReadiness(page);
-        const languageSave = await holdLanguageSave(page);
-        await page.goto('/');
+        const settingsSave = await holdSettingsSave(page);
+        await saveSettingsAndGoHome(page, settingsSave.saves);
         const tableSettings = widgetCards(page)
             .filter({ hasText: 'Latest Orders' })
             .getByRole('button', { name: 'Table settings' });
         await expect(tableSettings).toBeInViewport();
-        await saveLanguage(page);
-        await expect.poll(() => languageSave.saves()).toBe(1);
         await tableSettings.focus();
         await expect(tableSettings).toBeFocused();
 
         const notice = lateNotice(page);
         const other = page
             .locator('[data-sonner-toast]')
-            .filter({ hasText: 'Global language settings updated' });
+            .filter({ hasText: 'Successfully updated global settings' });
         if (order === 'the other message first') {
-            languageSave.release();
+            settingsSave.release();
             await expect(other).toBeVisible();
             releaseCheck();
             await expect(notice).toContainText('Fix these before this Store can take orders.');
@@ -607,11 +595,12 @@ for (const order of ['the other message first', 'the late message first'] as con
             await expect
                 .poll(async () => (await isSettled(notice)) && (await isAbove(notice, tableSettings)))
                 .toBe(true);
-            languageSave.release();
+            settingsSave.release();
             await expect(other).toBeVisible();
         }
 
-        // The two stack as usual: the newer one at the bottom, the older one just above it
+        // The two stack as usual: the newer one at the bottom, the older one just above it. The late
+        // message may be a few pixels higher, to clear the control
         const [newer, older] = order === 'the other message first' ? [notice, other] : [other, notice];
         await expect
             .poll(async () => {
@@ -619,7 +608,7 @@ for (const order of ['the other message first', 'the late message first'] as con
                     return 'moving';
                 }
                 const [a, b] = await Promise.all([box(older), box(newer)]);
-                return !!a && !!b && a.y + a.height <= b.y && b.y - (a.y + a.height) < 16;
+                return !!a && !!b && a.y + a.height <= b.y && b.y - (a.y + a.height) < 24;
             })
             .toBe(true);
 
