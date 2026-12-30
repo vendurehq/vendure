@@ -137,7 +137,7 @@ Most generated-style detail pages use `blockId: 'main-form'` for their main form
 
 For data table extensions, `blockId` targets the table block. For page block extensions, `location.position.blockId` targets the block you want to place your block before, after, or in place of.
 
-Some blocks show only when the page has a use for them. The `stores` block of Insights needs several Stores. The Store detail page of a shop with one Store, one Market and one Sales Channel has no `sales-channels` block until the administrator opens its tables, so target `markets`, which is always there. The pages of an existing Market and Sales Channel always have a `store` block. On the page of a new one, the Store is a field of `main-form`, so target `main-form` there.
+Some blocks show only when the page has a use for them. The `stores` block of Insights needs several Stores. The Store detail page of a shop with one Store, one Market and one Sales Channel has no `sales-channels` block until the administrator opens its tables, so target `markets`, which is always there. The pages of an existing Market and Sales Channel always have a `store` block. On the page of a new one, an administrator of all Stores picks the Store in a field of `main-form`, when there are several Stores. Staff whose Store is fixed get no such field, and the page of a new Market names the Store in a `store` block.
 
 ## Common Action Bar Item IDs
 
