@@ -26,15 +26,25 @@ function initialParam(name: string) {
     return new URLSearchParams(window.location.search).get(name) ?? undefined;
 }
 
+/** The scope of the `store` search param: the id of a Store, or `all` for all Stores. */
+function getPageScope(store: unknown): DashboardScope | undefined {
+    if (!store) {
+        return undefined;
+    }
+    return store === 'all' ? { kind: 'GLOBAL' } : { kind: 'STORE', storeId: String(store) };
+}
+
 /** The page works in the Store of its `store` search param, or where the administrator works. */
 function EmailsPageScope({ route }: Readonly<{ route: AnyRoute }>) {
     const search = route.useSearch();
     const navigate = route.useNavigate();
     return (
         <LocalScopeProvider
-            scope={search.store ? { kind: 'STORE', storeId: String(search.store) } : undefined}
+            scope={getPageScope(search.store)}
             onScopeChange={(scope: DashboardScope) =>
-                void navigate({ search: { ...search, store: scope.storeId } })
+                void navigate({
+                    search: { ...search, store: scope.kind === 'GLOBAL' ? 'all' : scope.storeId },
+                })
             }
         >
             <EmailsPage />

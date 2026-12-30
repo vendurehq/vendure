@@ -224,12 +224,18 @@ function useStableScope(scope: DashboardScope | undefined): DashboardScope | und
  *
  * @example
  * ```tsx
+ * // The id of a Store, or "all" for all Stores
  * const { store } = Route.useSearch();
  * const navigate = Route.useNavigate();
+ * const scope = store === 'all' ? { kind: 'GLOBAL' } : { kind: 'STORE', storeId: store };
  *
  * <LocalScopeProvider
- *     scope={store ? { kind: 'STORE', storeId: store } : undefined}
- *     onScopeChange={next => navigate({ search: prev => ({ ...prev, store: next.storeId }) })}
+ *     scope={store ? scope : undefined}
+ *     onScopeChange={next =>
+ *         navigate({
+ *             search: prev => ({ ...prev, store: next.kind === 'GLOBAL' ? 'all' : next.storeId }),
+ *         })
+ *     }
  * >
  *     <OrderList />
  * </LocalScopeProvider>
