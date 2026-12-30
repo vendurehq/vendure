@@ -137,7 +137,7 @@ type TrackedQuery = { isPending: boolean; isFetching: boolean; isError: boolean;
 
 /**
  * The scope that receives the prices and stock. A Store's or Seller's product always uses its
- * owner. A global product uses the Store chosen in the form, or else the sidebar scope.
+ * owner. A global product uses the Store chosen in the form, or else the active scope.
  */
 function resolveTarget(
     scope: DashboardScope | undefined,
@@ -146,15 +146,15 @@ function resolveTarget(
 ): DashboardScope {
     if (owner?.kind === 'SELLER') return { kind: 'SELLER', sellerId: owner.sellerId ?? undefined };
     if (owner?.kind === 'STORE') {
-        // The sidebar's own Store keeps its Market.
-        const sidebarStore = scope?.kind === 'STORE' && scope.storeId === owner.storeId;
-        return sidebarStore ? scope : { kind: 'STORE', storeId: owner.storeId ?? undefined };
+        // The active Store keeps its Market.
+        const isActiveStore = scope?.kind === 'STORE' && scope.storeId === owner.storeId;
+        return isActiveStore ? scope : { kind: 'STORE', storeId: owner.storeId ?? undefined };
     }
     if (chosenStore) return { kind: 'STORE', storeId: chosenStore.storeId };
     return scope ?? { kind: 'GLOBAL' };
 }
 
-// The form's write scope can differ from the sidebar, including for a fixed owner.
+// The form's write scope can differ from the active scope, including for a fixed owner.
 function getTargetAccess(
     target: DashboardScope,
     scopes: Parameters<typeof hasAllowedPermissionInScope>[0],
@@ -193,16 +193,16 @@ function pickCurrency<T extends string>(
     return codes.find(code => code === preferred);
 }
 
-/** The sidebar Market's currency, when the prices go to the Store that the sidebar shows. */
-function getSidebarCurrency(
+/** The currency of the active Market, when the prices go to the active Store. */
+function getActiveCurrency(
     scope: DashboardScope | undefined,
     target: DashboardScope,
-    sidebar: Pick<ReturnType<typeof useScope>, 'market' | 'store'>,
+    active: Pick<ReturnType<typeof useScope>, 'market' | 'store'>,
 ) {
-    const sidebarStore =
+    const isActiveStore =
         scope?.kind === 'STORE' && target.kind === 'STORE' && scope.storeId === target.storeId;
-    if (!sidebarStore) return undefined;
-    return sidebar.market?.currencyCode ?? sidebar.store?.defaultMarket?.currencyCode;
+    if (!isActiveStore) return undefined;
+    return active.market?.currencyCode ?? active.store?.defaultMarket?.currencyCode;
 }
 
 function isLoading(queries: ReadonlyArray<readonly [enabled: boolean, query: TrackedQuery]>) {
@@ -230,7 +230,7 @@ export function useVariantPricing(productId: string) {
     });
     const owner = product.data?.product?.owner;
     const active = product.data?.activeScope;
-    // The product can be missing or outside the sidebar scope. That is not a permission problem.
+    // The product can be missing or outside the active scope. That is not a permission problem.
     const missingProduct = product.isSuccess && !product.data.product;
     const { isEditable } = useEditableBaseData(owner, ['CreateCatalog', 'CreateProduct']);
     const allowed = canUpdate && isEditable;
@@ -255,7 +255,7 @@ export function useVariantPricing(productId: string) {
     });
     const currencyCodes = hasTarget && prices.isSuccess && !prices.isFetching ? prices.data : [];
     const [picked, setPicked] = useState<CurrencyPick>();
-    const preferredCurrency = getSidebarCurrency(scope, target, { market, store });
+    const preferredCurrency = getActiveCurrency(scope, target, { market, store });
     const currencyCode = pickCurrency(currencyCodes, picked, identity, targetKey, preferredCurrency);
     const storeId = target.kind === 'GLOBAL' ? active?.store?.id : target.storeId;
     const checkStock = hasTarget && canSetStock && !!(storeId || target.sellerId);

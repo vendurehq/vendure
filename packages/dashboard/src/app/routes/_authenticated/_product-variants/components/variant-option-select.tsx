@@ -29,6 +29,8 @@ interface VariantOptionSelectProps {
     onValueChange: (value: string) => void;
     /** Fires only when an existing option row is picked, with its option id. */
     onSelectOption: (optionId: string) => void;
+    /** The search of the link to the option group: the Store of the link to this page. */
+    linkSearch: { store?: string };
     invalid?: boolean;
     disabled?: boolean;
 }
@@ -44,6 +46,7 @@ export function VariantOptionSelect({
     value,
     onValueChange,
     onSelectOption,
+    linkSearch,
     invalid,
     disabled,
 }: Readonly<VariantOptionSelectProps>) {
@@ -61,6 +64,7 @@ export function VariantOptionSelect({
             <FieldLabel htmlFor={fieldId}>
                 <Link
                     to={`/option-groups/${group.id}`}
+                    search={linkSearch}
                     className="inline-flex items-center gap-1 hover:underline"
                     title={t`Go to option group`}
                 >
