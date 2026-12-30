@@ -2826,7 +2826,7 @@
                   "title": "SqlJobQueueStrategy",
                   "slug": "sql-job-queue-strategy",
                   "file": "docs/reference/typescript-api/job-queue/sql-job-queue-strategy.mdx",
-                  "lastModified": "2026-11-20T16:12:11Z"
+                  "lastModified": "2026-12-30T10:00:13+01:00"
                 },
                 {
                   "title": "SubscribableJob",
@@ -4352,7 +4352,7 @@
                   "title": "Relations Decorator",
                   "slug": "relations-decorator",
                   "file": "docs/reference/typescript-api/request/relations-decorator.mdx",
-                  "lastModified": "2026-05-22T15:43:04+02:00"
+                  "lastModified": "2026-12-22T16:51:19Z"
                 },
                 {
                   "title": "RequestContext",
@@ -5144,7 +5144,7 @@
                   "title": "FSM",
                   "slug": "fsm",
                   "file": "docs/reference/typescript-api/state-machine/fsm.mdx",
-                  "lastModified": "2026-04-20T16:08:16+02:00"
+                  "lastModified": "2026-12-21T06:59:01+01:00"
                 },
                 {
                   "title": "StateMachineConfig",
