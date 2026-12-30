@@ -19,6 +19,7 @@ import {
     isGraphQlErrorResult,
     normalizeStructCustomFieldValue,
     Order,
+    OrderService,
     Payment,
     Product,
     ProductOptionGroup,
@@ -38,7 +39,10 @@ const LIST_ITEM_DESCRIPTION_LENGTH = 200;
 // configured decimal places, which only ConfigService can provide.
 @Injectable()
 export class McpToolSerializerService {
-    constructor(private readonly configService: ConfigService) {}
+    constructor(
+        private readonly configService: ConfigService,
+        private readonly orderService: OrderService,
+    ) {}
 
     // Tool results carry the raw whole-number amount as well as this formatted string, so a
     // language model can quote a price without doing the division itself.
@@ -297,7 +301,7 @@ export class McpToolSerializerService {
         };
     }
 
-    order(ctx: RequestContext, order: Order | undefined | null) {
+    async order(ctx: RequestContext, order: Order | undefined | null) {
         if (!order) return null;
         return {
             id: order.id,
@@ -346,7 +350,7 @@ export class McpToolSerializerService {
                       this.fulfillment(fulfillment, fulfillment.lines ?? []),
                   )
                 : undefined,
-            customer: this.orderCustomer(order.customer),
+            customer: await this.orderCustomer(ctx, order),
             shippingAddress: this.orderAddress(order.shippingAddress),
             billingAddress: this.orderAddress(order.billingAddress),
             shippingWithTax: order.shippingWithTax,
@@ -363,9 +367,12 @@ export class McpToolSerializerService {
         };
     }
 
-    private orderCustomer(customer: Order['customer']) {
-        if (customer === undefined) return undefined;
-        if (customer === null) return null;
+    // Core decides what the caller reads: a guest gets the details entered in the checkout.
+    private async orderCustomer(ctx: RequestContext, order: Order) {
+        // The relation was not loaded
+        if (order.customer === undefined) return undefined;
+        const customer = await this.orderService.getOrderCustomer(ctx, order);
+        if (!customer) return null;
         return {
             id: customer.id,
             emailAddress: customer.emailAddress,
@@ -375,13 +382,13 @@ export class McpToolSerializerService {
     }
 
     // Errors are returned directly so the registry can report them as failed tool calls.
-    orderOrError(ctx: RequestContext, result: Order | GraphQLErrorResult) {
+    async orderOrError(ctx: RequestContext, result: Order | GraphQLErrorResult) {
         if (!isGraphQlErrorResult(result)) {
-            return { order: this.order(ctx, result) };
+            return { order: await this.order(ctx, result) };
         }
         const errorResult: Record<string, unknown> = { ...result };
         if (errorResult.order instanceof Order) {
-            errorResult.order = this.order(ctx, errorResult.order);
+            errorResult.order = await this.order(ctx, errorResult.order);
         }
         if (
             errorResult.errorCode === 'COUPON_REMOVED_DURING_CHECKOUT_ERROR' &&

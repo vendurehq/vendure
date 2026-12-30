@@ -1,5 +1,5 @@
 import { REDACTED_SECRET_PLACEHOLDER } from '@vendure/common/lib/shared-constants';
-import { InsufficientStockError, Order, RequestContext } from '@vendure/core';
+import { InsufficientStockError, Order, OrderService, RequestContext } from '@vendure/core';
 import { describe, expect, it } from 'vitest';
 
 import { McpToolSerializerService } from './serializer.service';
@@ -7,6 +7,11 @@ import { McpToolSerializerService } from './serializer.service';
 /** Callers for the custom field rules: an administrator with every permission, and a shopper. */
 const adminCtx = { apiType: 'admin', userHasPermissions: () => true } as unknown as RequestContext;
 const shopCtx = { apiType: 'shop', userHasPermissions: () => false } as unknown as RequestContext;
+
+/** An OrderService which returns the loaded customer of the order, as it does for an admin tool */
+const customerReader = {
+    getOrderCustomer: (_ctx: RequestContext, order: Order) => Promise.resolve(order.customer),
+} as unknown as OrderService;
 
 /** A stand-in for Vendure's ConfigService carrying only what the serializer reads. */
 function configWithPrecision(precision: number | undefined) {
@@ -31,7 +36,7 @@ function configWithQuoteCustomFields() {
 }
 
 describe('McpToolSerializerService', () => {
-    const service = new McpToolSerializerService(configWithPrecision(2));
+    const service = new McpToolSerializerService(configWithPrecision(2), customerReader);
 
     it('serializes a variant with the same fields the old function returned', () => {
         expect(
@@ -103,12 +108,12 @@ describe('McpToolSerializerService', () => {
         });
     });
 
-    it('returns null for a missing variant or order', () => {
+    it('returns null for a missing variant or order', async () => {
         expect(service.variant(adminCtx, null)).toBeNull();
-        expect(service.order(adminCtx, undefined)).toBeNull();
+        expect(await service.order(adminCtx, undefined)).toBeNull();
     });
 
-    it('passes a Vendure error result straight through instead of serializing it', () => {
+    it('passes a Vendure error result straight through instead of serializing it', async () => {
         const errorResult = {
             __typename: 'OrderLimitError',
             errorCode: 'ORDER_LIMIT_ERROR',
@@ -116,7 +121,7 @@ describe('McpToolSerializerService', () => {
         };
         // Returned bare, not wrapped: the registry recognises a Vendure error result at the top
         // level of a tool's output and reports the call as failed.
-        expect(service.orderOrError(adminCtx, errorResult)).toEqual(errorResult);
+        expect(await service.orderOrError(adminCtx, errorResult)).toEqual(errorResult);
     });
 
     it("serializes an option group with its options, which is where a variant's optionIds come from", () => {
@@ -245,10 +250,13 @@ describe('McpToolSerializerService', () => {
     });
 
     it('serializes a shipping quote without dropping calculator data', () => {
-        const quoteService = new McpToolSerializerService({
-            entityOptions: { moneyStrategy: { precision: 2 } },
-            customFields: { ShippingMethod: [{ name: 'warehouse', type: 'string' }] },
-        } as any);
+        const quoteService = new McpToolSerializerService(
+            {
+                entityOptions: { moneyStrategy: { precision: 2 } },
+                customFields: { ShippingMethod: [{ name: 'warehouse', type: 'string' }] },
+            } as any,
+            customerReader,
+        );
         expect(
             quoteService.shippingQuote(
                 shopCtx,
@@ -279,8 +287,8 @@ describe('McpToolSerializerService', () => {
         });
     });
 
-    it("turns an order's dates into ISO strings", () => {
-        const serialized = service.order(adminCtx, {
+    it("turns an order's dates into ISO strings", async () => {
+        const serialized = await service.order(adminCtx, {
             id: 1,
             code: 'T_1',
             state: 'PaymentSettled',
@@ -298,8 +306,8 @@ describe('McpToolSerializerService', () => {
         });
     });
 
-    it("serializes an order's payments and shows only the public part of their metadata", () => {
-        const serialized = service.order(adminCtx, {
+    it("serializes an order's payments and shows only the public part of their metadata", async () => {
+        const serialized = await service.order(adminCtx, {
             id: 1,
             code: 'T_1',
             state: 'ArrangingPayment',
@@ -334,8 +342,8 @@ describe('McpToolSerializerService', () => {
         expect(serialized?.payments?.[1].publicMetadata).toBeNull();
     });
 
-    it("serializes an order's shipping lines, and omits them when the relation was not loaded", () => {
-        const withLines = service.order(adminCtx, {
+    it("serializes an order's shipping lines, and omits them when the relation was not loaded", async () => {
+        const withLines = await service.order(adminCtx, {
             id: 1,
             code: 'T_1',
             state: 'ArrangingPayment',
@@ -350,7 +358,7 @@ describe('McpToolSerializerService', () => {
             shippingLines: [{ id: 9, shippingMethodId: 2, priceWithTax: 500, priceWithTaxDecimal: '5.00' }],
         });
 
-        const withoutRelation = service.order(adminCtx, {
+        const withoutRelation = await service.order(adminCtx, {
             id: 1,
             code: 'T_1',
             state: 'AddingItems',
@@ -360,8 +368,8 @@ describe('McpToolSerializerService', () => {
         expect(withoutRelation?.shippingLines).toBeUndefined();
     });
 
-    it("names an order's customer, answers null for a cart with nobody on it, and omits the key when the relation was not loaded", () => {
-        const withCustomer = service.order(adminCtx, {
+    it("names an order's customer, answers null for a cart with nobody on it, and omits the key when the relation was not loaded", async () => {
+        const withCustomer = await service.order(adminCtx, {
             id: 1,
             code: 'T_1',
             state: 'AddingItems',
@@ -386,7 +394,7 @@ describe('McpToolSerializerService', () => {
 
         // TypeORM sets the property to null when the relation was asked for and the order has
         // nobody on it, and leaves it undefined when the relation was never loaded.
-        const anonymousCart = service.order(adminCtx, {
+        const anonymousCart = await service.order(adminCtx, {
             id: 1,
             code: 'T_1',
             state: 'AddingItems',
@@ -396,7 +404,7 @@ describe('McpToolSerializerService', () => {
         } as any);
         expect(anonymousCart?.customer).toBeNull();
 
-        const withoutRelation = service.order(adminCtx, {
+        const withoutRelation = await service.order(adminCtx, {
             id: 1,
             code: 'T_1',
             state: 'AddingItems',
@@ -466,18 +474,18 @@ describe('McpToolSerializerService', () => {
         });
     });
 
-    it("gives an order's addresses as null when unset, whether missing or core's empty object", () => {
+    it("gives an order's addresses as null when unset, whether missing or core's empty object", async () => {
         const base = { id: 1, code: 'T_1', state: 'AddingItems', lines: [], discounts: [] };
         expect(
-            service.order(adminCtx, { ...base, shippingAddress: {}, billingAddress: undefined } as any),
+            await service.order(adminCtx, { ...base, shippingAddress: {}, billingAddress: undefined } as any),
         ).toMatchObject({
             shippingAddress: null,
             billingAddress: null,
         });
     });
 
-    it('leaves out the address fields that were not given', () => {
-        const serialized = service.order(adminCtx, {
+    it('leaves out the address fields that were not given', async () => {
+        const serialized = await service.order(adminCtx, {
             id: 1,
             code: 'T_1',
             state: 'ArrangingPayment',
@@ -500,8 +508,8 @@ describe('McpToolSerializerService', () => {
         });
     });
 
-    it('omits payments when the relation was not loaded', () => {
-        const serialized = service.order(adminCtx, {
+    it('omits payments when the relation was not loaded', async () => {
+        const serialized = await service.order(adminCtx, {
             id: 1,
             code: 'T_1',
             state: 'AddingItems',
@@ -513,9 +521,9 @@ describe('McpToolSerializerService', () => {
         expect('payments' in JSON.parse(JSON.stringify(serialized))).toBe(false);
     });
 
-    it('serializes an order and its lines', () => {
+    it('serializes an order and its lines', async () => {
         expect(
-            service.order(adminCtx, {
+            await service.order(adminCtx, {
                 id: 1,
                 code: 'T_1',
                 state: 'AddingItems',
@@ -575,8 +583,8 @@ describe('McpToolSerializerService', () => {
         });
     });
 
-    it("lists an order's coupon codes and the discounts they earned", () => {
-        const serialized = service.order(adminCtx, {
+    it("lists an order's coupon codes and the discounts they earned", async () => {
+        const serialized = await service.order(adminCtx, {
             id: 1,
             code: 'T_1',
             state: 'AddingItems',
@@ -625,7 +633,7 @@ describe('McpToolSerializerService', () => {
         ]);
     });
 
-    it('serializes the order that core attaches to an insufficient-stock error', () => {
+    it('serializes the order that core attaches to an insufficient-stock error', async () => {
         const cart = new Order();
         cart.id = 1;
         cart.code = 'T_1';
@@ -635,7 +643,7 @@ describe('McpToolSerializerService', () => {
         cart.subTotalWithTax = 25199;
         cart.shippingWithTax = 0;
 
-        const serialized: any = service.orderOrError(
+        const serialized: any = await service.orderOrError(
             adminCtx,
             new InsufficientStockError({ order: cart, quantityAvailable: 3 }),
         );
@@ -649,7 +657,7 @@ describe('McpToolSerializerService', () => {
         expect(serialized.order.discounts).toEqual([]);
     });
 
-    it("adds decimal twins to the coupon-removed error's two totals", () => {
+    it("adds decimal twins to the coupon-removed error's two totals", async () => {
         const removed = {
             __typename: 'CouponRemovedDuringCheckoutError',
             errorCode: 'COUPON_REMOVED_DURING_CHECKOUT_ERROR',
@@ -660,7 +668,7 @@ describe('McpToolSerializerService', () => {
             removedCouponCodes: ['SAVE10'],
         };
 
-        expect(service.orderOrError(adminCtx, removed)).toEqual({
+        expect(await service.orderOrError(adminCtx, removed)).toEqual({
             ...removed,
             newTotalWithTaxDecimal: '251.99',
             previousTotalWithTaxDecimal: '226.79',
@@ -670,21 +678,21 @@ describe('McpToolSerializerService', () => {
 
 describe('money scaling', () => {
     it('honours a store configured for three decimal places', () => {
-        const service = new McpToolSerializerService(configWithPrecision(3));
+        const service = new McpToolSerializerService(configWithPrecision(3), customerReader);
         expect(service.variant(adminCtx, { id: 1, price: 25199, priceWithTax: 25199 } as any)).toMatchObject({
             priceDecimal: '25.199',
         });
     });
 
     it('falls back to two decimal places when the store sets none', () => {
-        const service = new McpToolSerializerService(configWithPrecision(undefined));
+        const service = new McpToolSerializerService(configWithPrecision(undefined), customerReader);
         expect(service.variant(adminCtx, { id: 1, price: 25199, priceWithTax: 25199 } as any)).toMatchObject({
             priceDecimal: '251.99',
         });
     });
 
     it('shows a shop caller only the custom fields the Shop API would show', () => {
-        const quoteService = new McpToolSerializerService(configWithQuoteCustomFields());
+        const quoteService = new McpToolSerializerService(configWithQuoteCustomFields(), customerReader);
         const customFields = {
             trackingUrl: 'https://track.example.test',
             internalNote: 'secret',
@@ -708,7 +716,7 @@ describe('money scaling', () => {
     });
 
     it('passes a quote with no custom fields through untouched', () => {
-        const quoteService = new McpToolSerializerService(configWithQuoteCustomFields());
+        const quoteService = new McpToolSerializerService(configWithQuoteCustomFields(), customerReader);
         expect(
             quoteService.shippingQuote(shopCtx, { id: 1, price: 0, priceWithTax: 0 } as any, 'USD' as any)
                 .customFields,
@@ -738,10 +746,17 @@ describe('custom fields', () => {
         { name: 'supplier', type: 'relation', entity: {} },
         { name: 'related', type: 'relation', list: true, entity: {} },
     ];
-    const service = new McpToolSerializerService({
-        entityOptions: { moneyStrategy: { precision: 2 } },
-        customFields: { Product: fields, Order: fields, OrderLine: [{ name: 'engraving', type: 'string' }] },
-    } as any);
+    const service = new McpToolSerializerService(
+        {
+            entityOptions: { moneyStrategy: { precision: 2 } },
+            customFields: {
+                Product: fields,
+                Order: fields,
+                OrderLine: [{ name: 'engraving', type: 'string' }],
+            },
+        } as any,
+        customerReader,
+    );
     const values = {
         material: 'Oak',
         internalCode: 'X-1',
@@ -833,22 +848,30 @@ describe('custom fields', () => {
     });
 
     describe('structs', () => {
-        const structService = new McpToolSerializerService({
-            entityOptions: { moneyStrategy: { precision: 2 } },
-            customFields: {
-                Product: [
-                    {
-                        name: 'dimensions',
-                        type: 'struct',
-                        fields: [
-                            { name: 'width', type: 'int' },
-                            { name: 'labels', type: 'string', list: true },
-                        ],
-                    },
-                    { name: 'parts', type: 'struct', list: true, fields: [{ name: 'width', type: 'int' }] },
-                ],
-            },
-        } as any);
+        const structService = new McpToolSerializerService(
+            {
+                entityOptions: { moneyStrategy: { precision: 2 } },
+                customFields: {
+                    Product: [
+                        {
+                            name: 'dimensions',
+                            type: 'struct',
+                            fields: [
+                                { name: 'width', type: 'int' },
+                                { name: 'labels', type: 'string', list: true },
+                            ],
+                        },
+                        {
+                            name: 'parts',
+                            type: 'struct',
+                            list: true,
+                            fields: [{ name: 'width', type: 'int' }],
+                        },
+                    ],
+                },
+            } as any,
+            customerReader,
+        );
         const serializeStructs = (customFields: Record<string, unknown>) =>
             structService.product(adminCtx, { id: 1, customFields } as any)?.customFields;
 
@@ -890,8 +913,8 @@ describe('custom fields', () => {
         expect(serialized?.customFields).toBeUndefined();
     });
 
-    it('gives a shopper the readable custom fields of an order and of its lines', () => {
-        const serialized = service.order(shopCtx, {
+    it('gives a shopper the readable custom fields of an order and of its lines', async () => {
+        const serialized = await service.order(shopCtx, {
             id: 1,
             discounts: [],
             customFields: values,

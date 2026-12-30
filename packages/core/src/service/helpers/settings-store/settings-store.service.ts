@@ -20,6 +20,7 @@ import {
 } from '../../../config/settings-store/settings-store-types';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { SettingsStoreEntry } from '../../../entity/settings-store-entry/settings-store-entry.entity';
+import { GUEST_CUSTOMER_DETAILS_KEY } from '../guest-customer/guest-customer';
 
 /**
  * @description
@@ -381,6 +382,8 @@ export class SettingsStoreService implements OnModuleInit {
             .getRepository(SettingsStoreEntry)
             .createQueryBuilder('entry')
             .where('entry.updatedAt < :cutoffDate', { cutoffDate })
+            // Not a settings field: these entries stay as long as their Order
+            .andWhere('entry.key != :guestDetailsKey', { guestDetailsKey: GUEST_CUSTOMER_DETAILS_KEY })
             .orderBy('entry.updatedAt', 'ASC')
             .limit(maxDeleteCount);
 
