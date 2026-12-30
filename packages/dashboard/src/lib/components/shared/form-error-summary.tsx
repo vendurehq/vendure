@@ -59,7 +59,7 @@ function humanizeFieldName(name: string, values: Record<string, any> | undefined
     }
     // A field which picks a record holds its id. The id in the name of a custom field can be its own.
     const isCustomField = name.split('.').includes('customFields');
-    const path = isCustomField ? name : name.replace(/(?<=[a-z0-9])Id$/, '');
+    const path = isCustomField ? name : name.replace(/([a-z0-9])Id$/, '$1');
     return (
         path
             .split('.')
