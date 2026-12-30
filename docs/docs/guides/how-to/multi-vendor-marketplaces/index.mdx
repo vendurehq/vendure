@@ -118,7 +118,7 @@ export const multivendorShippingEligibilityChecker = new ShippingEligibilityChec
 ```
 
 In the storefront, when it comes time to assign ShippingMethods to the Order, we need to ensure that
-every OrderLine is covered by a valid ShippingMethod. We pass the eligible ShippingMethods to the `setOrderShippingMethod` mutation, one selection for each. The `seller` of an eligible method, of a ShippingLine and of an OrderLine says who ships what, so the checkout can show the delivery price of each parcel. It is `null` for the shop's own:
+every OrderLine is covered by a valid ShippingMethod. We pass the eligible ShippingMethods to the `setOrderShippingMethod` mutation, one selection for each:
 
 ```graphql
 mutation SetShippingMethod($shippingMethods: [ShippingMethodSelectionInput!]!) {
@@ -131,6 +131,40 @@ mutation SetShippingMethod($shippingMethods: [ShippingMethodSelectionInput!]!) {
     ... on ErrorResult {
       errorCode
       message
+    }
+  }
+}
+```
+
+An eligible method, a ShippingLine and an OrderLine each have a `sellerId` and a `seller`. With them, the checkout can show who ships what, and the delivery price of each parcel. Both are `null` for the shop's own lines and methods.
+
+```graphql
+query GetParcels {
+  eligibleShippingMethods {
+    id
+    name
+    priceWithTax
+    sellerId
+    seller {
+      name
+    }
+  }
+  activeOrder {
+    lines {
+      productVariant {
+        name
+      }
+      sellerId
+      seller {
+        name
+      }
+    }
+    shippingLines {
+      priceWithTax
+      sellerId
+      seller {
+        name
+      }
     }
   }
 }

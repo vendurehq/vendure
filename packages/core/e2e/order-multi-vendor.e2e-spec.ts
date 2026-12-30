@@ -12,6 +12,7 @@ import {
     Permission,
 } from '@vendure/common/lib/generated-types';
 import {
+    Listing,
     manualFulfillmentHandler,
     mergeConfig,
     Order,
@@ -63,7 +64,7 @@ import {
     updatedOrderFragment,
 } from './graphql/shop-definitions';
 import { setListingStatusDocument } from './utils/marketplace-fixture';
-import { globalScope } from './utils/role-scope';
+import { globalScope, storeScope } from './utils/role-scope';
 import { listSellerOffers } from './utils/seller-offers';
 import { sellerInput } from './utils/untyped-input';
 declare module '@vendure/core/dist/entity/custom-entity-fields' {
@@ -149,6 +150,13 @@ const customerOrderTreeDocument = graphql(`
 const shippingLineSellersDocument = graphql(`
     query MultivendorShippingLineSellers($id: ID!) {
         order(id: $id) {
+            lines {
+                sellerId
+                seller {
+                    id
+                    name
+                }
+            }
             shippingLines {
                 sellerId
                 seller {
@@ -531,6 +539,50 @@ describe('Multi-vendor orders', () => {
             "Bob's Parts",
         ]);
         expect(order?.shippingLines.every(line => line.sellerId === line.seller?.id)).toBe(true);
+    });
+
+    it('hides a Seller from a Store administrator who may not see it', async () => {
+        const { createRole } = await adminClient.query(createRoleDocument, {
+            input: { code: 'store-orders', description: '', permissions: [Permission.ReadOrder] },
+        });
+        const emailAddress = 'store-orders@test.com';
+        await adminClient.query(createAdministratorDocument, {
+            input: {
+                emailAddress,
+                firstName: 'Store',
+                lastName: 'Admin',
+                password: 'test',
+                roleAssignments: [{ roleId: createRole.id, scope: storeScope('T_1') }],
+            },
+        });
+        const bob = { sellerId: bobsParts.sellerId, seller: { id: bobsParts.sellerId, name: "Bob's Parts" } };
+        const alice = {
+            sellerId: alicesWares.sellerId,
+            seller: { id: alicesWares.sellerId, name: "Alice's Wares" },
+        };
+        const expectSellers = async (expected: Array<{ sellerId: string; seller: object | null }>) => {
+            const { order } = await adminClient.query(shippingLineSellersDocument, { id: orderId });
+            for (const lines of [order?.lines, order?.shippingLines]) {
+                expect(lines).toHaveLength(expected.length);
+                expect(lines).toEqual(expect.arrayContaining(expected));
+            }
+        };
+
+        // The administrator sees a Seller which has a Listing in the Store
+        const listings = server.app.get(TransactionalConnection).rawConnection.getRepository(Listing);
+        const alicesListings = await listings.find({
+            where: { sellerId: toNumericId(alicesWares.sellerId) },
+        });
+        expect(alicesListings.length).toBeGreaterThan(0);
+        try {
+            await adminClient.asUserWithCredentials(emailAddress, 'test');
+            await expectSellers([bob, alice]);
+            await listings.delete({ sellerId: toNumericId(alicesWares.sellerId) });
+            await expectSellers([bob, { sellerId: alicesWares.sellerId, seller: null }]);
+        } finally {
+            await listings.save(alicesListings);
+            await adminClient.asSuperAdmin();
+        }
     });
 
     it('transitions aggregate Order to PartiallyShipped, Shipped, PartiallyDelivered and Delivered as SellerOrders fulfill', async () => {
