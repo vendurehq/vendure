@@ -366,12 +366,22 @@ export async function startInStore(page: Page, storeId: string) {
  * Store and only the Seller that every server has, and a request in All Stores works in the default
  * Store. The Stores and Sellers which other tests create and delete meanwhile then change nothing for
  * the page. Call it before the first navigation.
+ *
+ * Returns the numbers that decide which pages the sidebar shows. A test can change them, and the page
+ * gets them when it asks for them again.
  */
 export async function showOnlyDefaultStore(page: Page) {
+    const scopeSummary = {
+        storeCount: 1,
+        marketCount: 1,
+        salesChannelCount: 1,
+        sellerCount: 1,
+        priceListCount: 0,
+    };
     await page.route('**/admin-api**', async route => {
         const request = route.request();
         const body = request.postData() ?? '';
-        if (body.includes('query ScopeStores(')) {
+        if (/query (ScopeStores|ScopeStoreOptions)\(/.test(body)) {
             const { query, variables } = JSON.parse(body);
             const options = { ...variables.options, filter: { id: { eq: DEFAULT_STORE_ID } } };
             return route.fallback({ postData: { query, variables: { options } } });
@@ -381,6 +391,26 @@ export async function showOnlyDefaultStore(page: Page) {
             const options = { ...variables.options, filter: { id: { eq: DEFAULT_SELLER_ID } } };
             return route.fallback({ postData: { query, variables: { options } } });
         }
-        return route.fallback({ headers: { 'vendure-store': DEFAULT_STORE_ID, ...request.headers() } });
+        if (body.includes('query ScopeSummary')) {
+            return route.fulfill({ json: { data: { scopeSummary } } });
+        }
+        const headers = { 'vendure-store': DEFAULT_STORE_ID, ...request.headers() };
+        if (body.includes('query ActiveScope') && !request.headers()['vendure-store']) {
+            try {
+                const response = await route.fetch({ headers });
+                const json = await response.json();
+                if (json.data) {
+                    // All Stores, also when there is only one
+                    json.data.activeScope.isGlobal = true;
+                }
+                return await route.fulfill({ response, json });
+            } catch (error) {
+                // The test can end, and close the page, before the answer is here
+                if (/has been closed|Test ended/.test(String(error))) return;
+                throw error;
+            }
+        }
+        return route.fallback({ headers });
     });
+    return scopeSummary;
 }

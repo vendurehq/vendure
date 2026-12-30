@@ -1,8 +1,14 @@
 import { expect, type Page, test } from '@playwright/test';
 
 import { LS_KEY_ACTIVE_SCOPE, LS_KEY_USER_SETTINGS } from '../../../src/lib/storage-keys.js';
+import { DEFAULT_STORE_ID } from '../../constants.js';
 import { withOwnSession } from '../../utils/own-session.js';
-import { E2E_ADMIN_PASSWORD, ScopeFixtures, startInStore } from '../../utils/scope-fixtures.js';
+import {
+    E2E_ADMIN_PASSWORD,
+    ScopeFixtures,
+    showOnlyDefaultStore,
+    startInStore,
+} from '../../utils/scope-fixtures.js';
 import { saveScreenshot } from '../../utils/screenshot.js';
 import { openWorkingAs, workAs, workingAs } from '../../utils/working-as.js';
 
@@ -668,4 +674,107 @@ test.describe('Working as', () => {
             );
         });
     }
+});
+
+test.describe('Pages in the sidebar', () => {
+    const entry = (page: Page, name: string) =>
+        page.locator('[data-slot="sidebar"]').getByRole('link', { name, exact: true });
+
+    test('leaves out what a small shop does not use, and opens it from the command palette', async ({
+        page,
+    }) => {
+        await showOnlyDefaultStore(page);
+        await page.goto('/products');
+        await expect(entry(page, 'Assets')).toBeVisible();
+        await expect(entry(page, 'Price lists')).toHaveCount(0);
+        await expect(entry(page, 'Listings')).toHaveCount(0);
+
+        await entry(page, 'Settings').click();
+        await expect(page).toHaveURL(new RegExp(`/stores/${DEFAULT_STORE_ID}$`));
+        await expect(entry(page, 'Store')).toBeVisible();
+        for (const name of ['Markets', 'Sales Channels', 'Customer pools', 'Sellers']) {
+            await expect(entry(page, name)).toHaveCount(0);
+        }
+        await saveScreenshot(page, 'sidebar-small-shop');
+
+        await page.keyboard.press('ControlOrMeta+k');
+        const palette = page.getByRole('dialog', { name: 'Search the Dashboard' });
+        await palette.getByRole('combobox').fill('Markets');
+        await palette.getByRole('option', { name: /^Markets/ }).click();
+        await expect(page).toHaveURL(url => url.pathname.endsWith('/markets'));
+        // Still in the Settings, with the way back
+        await expect(entry(page, 'Settings, back')).toBeVisible();
+        await expect(entry(page, 'Markets')).toHaveCount(0);
+    });
+
+    test('links to a new price list, Seller and customer pool where a small shop needs one', async ({
+        page,
+    }) => {
+        await showOnlyDefaultStore(page);
+        await page.goto('/product-variants/1');
+        await page.getByRole('button', { name: 'Add price', exact: true }).click();
+        await page.getByRole('dialog').getByRole('link', { name: 'create a price list' }).click();
+        await expect(page).toHaveURL(url => url.pathname.endsWith('/price-lists/new'));
+
+        await page.goto(`/stores/${DEFAULT_STORE_ID}`);
+        await page.getByRole('link', { name: 'Store list' }).click();
+        await page.getByRole('link', { name: 'New Store' }).click();
+        await expect(page.getByRole('link', { name: 'Create a customer pool' })).toHaveAttribute(
+            'href',
+            /\/customer-pools\/new$/,
+        );
+        await expect(page.getByRole('link', { name: 'add a Seller' })).toHaveAttribute(
+            'href',
+            /\/sellers\/new$/,
+        );
+    });
+
+    test('adds the entries as soon as the first Seller is saved', async ({ page, browser }) => {
+        const name = `E2E Sidebar Seller ${Date.now()}`;
+        const shop = await showOnlyDefaultStore(page);
+        await page.goto('/sellers/new');
+        await expect(entry(page, 'Store')).toBeVisible();
+        await expect(entry(page, 'Sellers')).toHaveCount(0);
+        try {
+            await page.getByRole('textbox', { name: 'Name' }).fill(name);
+            shop.sellerCount = 2;
+            await page.getByRole('button', { name: 'Create', exact: true }).click();
+            await expect(entry(page, 'Sellers')).toBeVisible();
+            await expect(entry(page, 'Customer pools')).toBeVisible();
+            await expect(entry(page, 'Markets')).toHaveCount(0);
+        } finally {
+            const fixtures = await ScopeFixtures.open(browser);
+            const { sellers } = await fixtures.gql(
+                `query ($name: String!) { sellers(options: { filter: { name: { eq: $name } } }) { items { id } } }`,
+                { name },
+            );
+            fixtures.sellerIds.push(...sellers.items.map(({ id }: { id: string }) => id));
+            await fixtures.cleanUp();
+        }
+    });
+
+    test('keeps Markets for staff of a small Store who have no other way to add one', async ({ browser }) => {
+        const suffix = Date.now();
+        const fixtures = await ScopeFixtures.open(browser);
+        try {
+            const storeId = await fixtures.createStore(`e2e-sidebar-${suffix}`);
+            for (const [name, permissions, titles] of [
+                ['store', ['ReadStore', 'ReadSettings', 'CreateSettings'], ['Store']],
+                ['markets', ['ReadSettings', 'CreateSettings'], ['Markets', 'Sales Channels']],
+            ] as const) {
+                const email = await fixtures.createAdministratorWithRole(
+                    `e2e-sidebar-${name}-${suffix}`,
+                    [...permissions],
+                    { kind: 'STORE', storeId },
+                );
+                const { page, close } = await fixtures.signIn(browser, email);
+                await entry(page, 'Settings').click();
+                const group = page.getByTestId('settings-group-store');
+                await expect(group.getByRole('link')).toHaveText([...titles]);
+                await close();
+            }
+        } finally {
+            await fixtures.cleanUp();
+        }
+    });
 });
