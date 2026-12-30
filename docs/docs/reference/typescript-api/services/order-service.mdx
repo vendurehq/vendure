@@ -4,7 +4,7 @@ generated: true
 ---
 ## OrderService
 
-<GenerationInfo sourceFile="packages/core/src/service/services/order.service.ts" sourceLine="309" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/service/services/order.service.ts" sourceLine="316" packageName="@vendure/core" />
 
 Contains methods relating to [Order](/reference/typescript-api/entities/order#order) entities.
 
@@ -420,6 +420,11 @@ Without a code, the cheapest option is used.
 Transitions the Order to the given state. When this completes the Order for the first time and
 its Payments cover more than its total, the excess is recorded in the metadata of a Payment. A
 job refunds it once the Order is in `PaymentSettled`.
+
+When the Order reaches `PaymentSettled` and some of its Fulfillments are already shipped or
+delivered, it then moves on to `PartiallyShipped`, `Shipped`, `PartiallyDelivered` or
+`Delivered`, and is returned in that state. If the [OrderProcess](/reference/typescript-api/orders/order-process#orderprocess) does not allow this, the
+Order stays in `PaymentSettled`.
 ### transitionFulfillmentToState
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, fulfillmentId: <a href='/reference/typescript-api/common/id#id'>ID</a>, state: <a href='/reference/typescript-api/fulfillment/fulfillment-state#fulfillmentstate'>FulfillmentState</a>) => Promise<<a href='/reference/typescript-api/entities/fulfillment#fulfillment'>Fulfillment</a> | FulfillmentStateTransitionError>`}   />
@@ -673,7 +678,7 @@ otherwise. Invoked on the active-order read path.
 </div>
 ## RepriceOrderInput
 
-<GenerationInfo sourceFile="packages/core/src/service/services/order.service.ts" sourceLine="267" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/service/services/order.service.ts" sourceLine="274" packageName="@vendure/core" since="4.0.0" />
 
 What `OrderService.repriceOrder` prices, and why.
 
