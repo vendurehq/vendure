@@ -4,6 +4,7 @@ import path from 'path';
 import sharp from 'sharp';
 
 import { loggerCtx } from '../constants';
+import { shouldKeepAnimation } from '../transform-image';
 
 /**
  * @description
@@ -118,8 +119,11 @@ export class SharpAssetPreviewStrategy implements AssetPreviewStrategy {
 
         if (assetType === AssetType.IMAGE) {
             try {
-                const image = sharp(data, { failOn: 'truncated' }).rotate();
-                const metadata = await image.metadata();
+                // Read without `animated`, so that the height is that of a single frame
+                // rather than that of all frames stacked together.
+                const metadata = await sharp(data, { failOn: 'truncated' }).metadata();
+                const animated = shouldKeepAnimation(metadata);
+                const image = sharp(data, { failOn: 'truncated', animated }).rotate();
                 const width = metadata.width || 0;
                 const height = metadata.height || 0;
                 if (maxWidth < width || maxHeight < height) {
