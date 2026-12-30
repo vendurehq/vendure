@@ -34,8 +34,13 @@ describe('FormErrorSummary', () => {
 
     it('names a field which picks a record without the "Id", but keeps the name of a custom field', () => {
         const error = { type: 'required', message: 'Required' };
-        const markup = renderSummary({ storeId: error, customFields: { erpId: error } });
+        const markup = renderSummary({
+            storeId: error,
+            customFields: { erpId: error },
+            variants: [{ customFields: { erpId: error } }],
+        });
         expect(markup).toContain('<a href="#storeId">Store</a>');
         expect(markup).toContain('<a href="#customFields.erpId">Erp Id</a>');
+        expect(markup).toContain('<a href="#variants.0.customFields.erpId">Variants › #1 › Erp Id</a>');
     });
 });
