@@ -19,7 +19,7 @@ export function StoreScope({ route, children }: Readonly<{ route: AnyRoute; chil
         <LocalScopeProvider
             scope={search.store ? { kind: 'STORE', storeId: String(search.store) } : undefined}
             onScopeChange={(scope: DashboardScope) =>
-                navigate({ search: { ...search, store: scope.storeId } })
+                void navigate({ search: { ...search, store: scope.storeId } })
             }
         >
             {children}
