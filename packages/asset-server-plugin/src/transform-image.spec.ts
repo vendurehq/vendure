@@ -256,3 +256,37 @@ describe('PresetOnlyStrategy permittedBackgroundColors', () => {
         expect(result.backgroundColor).toBe('#ffffff');
     });
 });
+
+describe('transformImage with animated images', () => {
+    async function createAnimatedWebp(): Promise<Buffer> {
+        const frames = await Promise.all(
+            ['#ff0000', '#00ff00', '#0000ff', '#ffff00'].map(background =>
+                sharp({ create: { width: 64, height: 48, channels: 3, background } })
+                    .png()
+                    .toBuffer(),
+            ),
+        );
+        return sharp(frames, { join: { animated: true } })
+            .webp({ delay: [250, 250, 250, 250], loop: 0 })
+            .toBuffer();
+    }
+
+    it('keeps every frame when resizing an animated WebP', async () => {
+        const input = await createAnimatedWebp();
+        const result = await transformImage(input, {
+            width: 32,
+            height: 32,
+            mode: 'resize',
+            quality: undefined,
+            format: undefined,
+            fpx: undefined,
+            fpy: undefined,
+        });
+        const metadata = await sharp(await result.toBuffer(), { animated: true }).metadata();
+        expect(metadata.format).toBe('webp');
+        expect(metadata.pages).toBe(4);
+        expect(metadata.width).toBe(32);
+        expect(metadata.pageHeight).toBe(24);
+        expect(metadata.delay).toEqual([250, 250, 250, 250]);
+    });
+});
