@@ -4,13 +4,17 @@ export function buildCustomerSearchFilter(searchTerm: string) {
         return {};
     }
     return {
-        _and: terms.map(term => ({
-            _or: [
-                { firstName: { contains: term } },
-                { lastName: { contains: term } },
-                { emailAddress: { contains: term } },
-                { phoneNumber: { contains: term } },
-            ],
-        })),
+        _or: [
+            {
+                _and: terms.map(term => ({
+                    _or: [
+                        { firstName: { contains: term } },
+                        { lastName: { contains: term } },
+                        { emailAddress: { contains: term } },
+                        { phoneNumber: { contains: term } },
+                    ],
+                })),
+            },
+        ],
     };
 }
