@@ -114,14 +114,18 @@ describe('Sellers in the search', () => {
     it('names no Seller when the default offer is the offer of the shop', async () => {
         await setStock(m.acme.stockLocationId, 0);
         await setStock(m.bolt.stockLocationId, 0);
-        await reindex();
-        const { items } = await search({});
-        const kettle = items.find(item => item.productVariantId === m.kettle.variantId);
-        expect(kettle?.sellerId).toBeNull();
-        expect(kettle?.seller).toBeNull();
-        await setStock(m.acme.stockLocationId, 10);
-        await setStock(m.bolt.stockLocationId, 10);
-        await reindex();
+        try {
+            await reindex();
+            const { items } = await search({});
+            const kettle = items.find(item => item.productVariantId === m.kettle.variantId);
+            expect(kettle).toBeDefined();
+            expect(kettle?.sellerId).toBeNull();
+            expect(kettle?.seller).toBeNull();
+        } finally {
+            await setStock(m.acme.stockLocationId, 10);
+            await setStock(m.bolt.stockLocationId, 10);
+            await reindex();
+        }
     });
 
     it.each([false, true])('finds what a Seller offers in the Store (groupByProduct: %s)', async grouped => {
@@ -141,8 +145,11 @@ describe('Sellers in the search', () => {
             await adminClient.query(setListingStatusDocument, { id: m.bolt.kettleListingId, status });
         };
         await setStatus(ListingStatus.PAUSED);
-        expect((await search({ sellerId: m.bolt.id })).totalItems).toBe(0);
-        await setStatus(ListingStatus.LISTED);
+        try {
+            expect((await search({ sellerId: m.bolt.id })).totalItems).toBe(0);
+        } finally {
+            await setStatus(ListingStatus.LISTED);
+        }
         expect((await search({ sellerId: m.bolt.id })).totalItems).toBe(1);
     });
 });

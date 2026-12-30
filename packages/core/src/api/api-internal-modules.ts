@@ -14,6 +14,7 @@ import { CustomFieldRelationResolverService } from './common/custom-field-relati
 import { IdArgumentDecoder } from './common/id-argument-decoder';
 import { IdCodecService } from './common/id-codec.service';
 import { PurchasableBuyerArg } from './common/purchasable-buyer-arg';
+import { SellerLoader } from './common/seller-loader';
 import { AdministratorResolver } from './resolvers/admin/administrator.resolver';
 import { ApiKeyResolver } from './resolvers/admin/api-key.resolver';
 import { AssetResolver } from './resolvers/admin/asset.resolver';
@@ -292,6 +293,7 @@ export const shopEntityResolvers = [OrderShopEntityResolver, SellerOrderEntityRe
         IdCodecService,
         IdArgumentDecoder,
         PurchasableBuyerArg,
+        SellerLoader,
         ConfigurableOperationCodec,
         CustomFieldRelationResolverService,
     ],
@@ -299,6 +301,7 @@ export const shopEntityResolvers = [OrderShopEntityResolver, SellerOrderEntityRe
         IdCodecService,
         IdArgumentDecoder,
         PurchasableBuyerArg,
+        SellerLoader,
         CacheModule,
         ConfigModule,
         ConfigurableOperationCodec,

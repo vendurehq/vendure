@@ -40,6 +40,8 @@ import {
     rangeOf,
 } from './search-strategy-utils';
 
+const UUID_PATTERN = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
 /**
  * @description
  * The SQL which differs between the databases that a {@link SqlSearchStrategy} supports.
@@ -486,6 +488,10 @@ export abstract class SqlSearchStrategy implements SearchStrategy {
             }
             return found;
         };
+        if (column('sellerId').type === 'uuid' && !UUID_PATTERN.test(String(sellerId))) {
+            // No Seller has this id, and Postgres refuses to compare a uuid with it
+            return '1 = 0';
+        }
         const l = (property: keyof Listing) => `l.${e(column(property).databaseName)}`;
         const conditions = [
             this.matchesIndexId('l', column('productVariantId'), 'productVariantId', si, e),
