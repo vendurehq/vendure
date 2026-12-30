@@ -176,7 +176,7 @@ jobs:
                   gh pr create \
                     --base "$TARGET" \
                     --head "$BRANCH" \
-                    --title "chore(repo): Back-merge $SOURCE into $TARGET (conflicts)" \
+                    --title "chore(repo): back-merge $SOURCE into $TARGET (conflicts)" \
                     --body "The automatic back-merge of \`$SOURCE\` into \`$TARGET\` has merge conflicts. Resolve them on the temporary branch \`$BRANCH\`:
 
                   \`\`\`sh
