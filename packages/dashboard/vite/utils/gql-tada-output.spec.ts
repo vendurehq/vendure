@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -50,6 +50,18 @@ describe('writeGqlTadaIntrospectionFile()', () => {
         expect(output).toContain("query: 'Query';");
         expect(output).toContain("declare module 'gql.tada' {");
         expect(output).toContain('introspection: introspection');
+    });
+
+    it('reads a schema from a path that contains a space', { timeout: 30_000 }, async () => {
+        const directory = path.join(tempDir, 'my project');
+        await mkdir(directory);
+        const schemaPathWithSpace = path.join(directory, 'schema.graphql');
+        await writeFile(schemaPathWithSpace, schemaSdl);
+        const outputPath = path.join(directory, 'graphql-env.d.ts');
+
+        await writeGqlTadaIntrospectionFile({ schemaPath: schemaPathWithSpace, outputPath });
+
+        expect(await readFile(outputPath, 'utf-8')).toContain("query: 'Query';");
     });
 
     it('keeps the header of an existing output file', { timeout: 30_000 }, async () => {

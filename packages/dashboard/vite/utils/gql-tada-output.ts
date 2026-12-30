@@ -22,7 +22,11 @@ export async function writeGqlTadaIntrospectionFile(options: {
     outputPath: string;
 }): Promise<void> {
     const { schemaPath, outputPath } = options;
-    const schemaRef = await loadRef({ schema: schemaPath }).load({ rootPath: path.dirname(schemaPath) });
+    // gql.tada fetches a schema that parses as a URL. An absolute Windows path does (`D:\...` has the
+    // scheme `d:`), so pass the file name only. gql.tada resolves it against `rootPath`.
+    const schemaRef = await loadRef({ schema: path.basename(schemaPath) }).load({
+        rootPath: path.dirname(schemaPath),
+    });
     const existingOutput = await fs.readFile(outputPath, 'utf-8').catch(() => undefined);
     const output = outputIntrospectionFile(minifyIntrospection(schemaRef.current.introspection), {
         fileType: outputPath,
