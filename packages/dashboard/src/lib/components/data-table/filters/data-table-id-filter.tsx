@@ -1,4 +1,5 @@
 import { Select, SelectItem, SelectTrigger, SelectValue } from '@/vdb/components/ui/select.js';
+import { useLingui } from '@lingui/react/macro';
 
 import { Input } from '@/vdb/components/ui/input.js';
 import { SelectContent } from '@/vdb/components/ui/select.js';
@@ -13,6 +14,7 @@ export interface DataTableIdFilterProps {
 export const ID_OPERATORS = ['eq', 'notEq', 'in', 'notIn', 'isNull'] as const;
 
 export function DataTableIdFilter({ value: incomingValue, onChange }: Readonly<DataTableIdFilterProps>) {
+    const { t } = useLingui();
     const { operator, setOperator, value, setValue } = useTextFilterState(incomingValue, 'eq', onChange);
 
     return (
@@ -23,7 +25,7 @@ export function DataTableIdFilter({ value: incomingValue, onChange }: Readonly<D
                 onValueChange={value => { if (value != null) setOperator(value); }}
             >
                 <SelectTrigger>
-                    <SelectValue placeholder="Select operator" />
+                    <SelectValue placeholder={t`Select operator`} />
                 </SelectTrigger>
                 <SelectContent>
                     {ID_OPERATORS.map(op => (
@@ -37,8 +39,8 @@ export function DataTableIdFilter({ value: incomingValue, onChange }: Readonly<D
                 <Input
                     placeholder={
                         operator === 'in' || operator === 'notIn'
-                            ? 'Enter comma-separated IDs...'
-                            : 'Enter ID...'
+                            ? t`Enter comma-separated IDs...`
+                            : t`Enter ID...`
                     }
                     value={value}
                     onChange={e => setValue(e.target.value)}

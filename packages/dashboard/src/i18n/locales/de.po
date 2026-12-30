@@ -39,6 +39,10 @@ msgstr ""
 msgid "View changes"
 msgstr "Änderungen anzeigen"
 
+#: src/lib/components/data-table/filters/data-table-datetime-filter.tsx
+msgid "Start date must be before end date"
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/components/fulfillment-details.tsx
 msgid "Tracking code"
 msgstr "Verfolgungscode"
@@ -467,6 +471,8 @@ msgstr "Keine Widgets zum Hinzufügen"
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_orders/components/cancel-order-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
+#: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
+#: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
@@ -737,6 +743,10 @@ msgstr "Bestseller aus den letzten {ORDER_SAMPLE_SIZE} Bestellungen in {currency
 msgid "Manage global saved views that are visible to all users"
 msgstr "Globale gespeicherte Ansichten verwalten, die für alle Benutzer sichtbar sind"
 
+#: src/lib/components/data-table/filters/data-table-string-filter.tsx
+msgid "Enter comma-separated values..."
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/components/add-manual-payment-dialog.tsx
 #: src/app/routes/_authenticated/_payment-methods/payment-methods.tsx
 msgid "Search payment methods..."
@@ -894,6 +904,10 @@ msgstr "Test ausführen"
 #: src/app/routes/_authenticated/_shipping-methods/components/shipping-method-test-result-wrapper.tsx
 msgid "Please add products and complete the shipping address to run the test."
 msgstr "Bitte fügen Sie Produkte hinzu und vervollständigen Sie die Versandadresse, um den Test durchzuführen."
+
+#: src/lib/components/data-table/filters/data-table-datetime-filter.tsx
+msgid "Please enter both start and end dates"
+msgstr ""
 
 #: src/lib/components/shared/rich-text-editor/table-edit-icons.tsx
 msgid "Toggle header row"
@@ -1369,6 +1383,10 @@ msgstr "Tabelleneinstellungen"
 #~ msgid "Explore Platform & Cloud"
 #~ msgstr "Platform & Cloud entdecken"
 
+#: src/lib/components/data-table/filters/data-table-string-filter.tsx
+msgid "Enter filter value..."
+msgstr ""
+
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 msgid "Every 5 seconds"
 msgstr "Alle 5 Sekunden"
@@ -1767,6 +1785,7 @@ msgid "Failed to create option group"
 msgstr "Fehler beim Erstellen der Optionsgruppe"
 
 #: src/lib/components/data-table/filters/data-table-boolean-filter.tsx
+#: src/lib/components/data-table/filters/data-table-boolean-filter.tsx
 msgid "True"
 msgstr "Wahr"
 
@@ -1881,6 +1900,10 @@ msgstr "Keine Übersetzung für {0} gefunden"
 #: src/app/routes/_authenticated/_customers/customers.tsx
 msgid "New Customer"
 msgstr "Neuer Kunde"
+
+#: src/lib/components/data-table/filters/data-table-number-filter.tsx
+msgid "Max"
+msgstr ""
 
 #: src/app/routes/_authenticated/_assets/components/asset-tag-filter.tsx
 msgid "Filter assets by tags"
@@ -2392,6 +2415,10 @@ msgstr "Rechnungsadresse für Bestellung entfernt"
 #: src/app/routes/_authenticated/_promotions/promotions_.$id.tsx
 msgid "Starts at"
 msgstr "Beginnt am"
+
+#: src/lib/components/data-table/filters/data-table-number-filter.tsx
+msgid "Min"
+msgstr ""
 
 #: src/app/common/duplicate-bulk-action.tsx
 #: src/app/common/duplicate-entity-dialog.tsx
@@ -3806,9 +3833,14 @@ msgstr "Adresse aktualisiert"
 msgid "Refund processed successfully"
 msgstr "Erstattung erfolgreich verarbeitet"
 
+#: src/lib/components/data-table/filters/data-table-boolean-filter.tsx
 #: src/lib/components/data-table/filters/data-table-enum-filter.tsx
 msgid "Select value"
 msgstr "Wert auswählen"
+
+#: src/lib/components/data-table/filters/data-table-id-filter.tsx
+msgid "Enter ID..."
+msgstr ""
 
 #. placeholder {0}: action.label
 #. placeholder {0}: entityType === 'products' ? 'Product' : 'Variant'
@@ -3874,6 +3906,10 @@ msgstr "Layout speichern"
 msgid "Password reset verified"
 msgstr "Passwort-Zurücksetzung verifiziert"
 
+#: src/lib/components/data-table/filters/data-table-number-filter.tsx
+msgid "Min value must be less than max value"
+msgstr ""
+
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Failed to delete view"
 msgstr "Fehler beim Löschen der Ansicht"
@@ -3905,6 +3941,10 @@ msgstr "Spalten"
 #: src/lib/components/shared/rich-text-editor/rich-text-editor.tsx
 msgid "Failed to upload image"
 msgstr "Bild konnte nicht hochgeladen werden"
+
+#: src/lib/components/data-table/filters/data-table-number-filter.tsx
+msgid "Please enter both min and max values"
+msgstr ""
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "No assets match these filters"
@@ -3989,6 +4029,8 @@ msgid "Confirm deletion"
 msgstr "Löschung bestätigen"
 
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
+#: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
+#: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 msgid "Failed to modify order"
 msgstr "Fehler beim Ändern der Bestellung"
 
@@ -5057,8 +5099,13 @@ msgstr "Melden Sie sich an, um auf das Admin-Dashboard zuzugreifen"
 #~ msgstr "Zahlung zur Bestellung hinzufügen ({0})"
 
 #: src/lib/components/data-table/filters/data-table-boolean-filter.tsx
+#: src/lib/components/data-table/filters/data-table-boolean-filter.tsx
 msgid "False"
 msgstr "Falsch"
+
+#: src/lib/components/data-table/filters/data-table-number-filter.tsx
+msgid "Please enter valid numbers"
+msgstr ""
 
 #: src/app/routes/_authenticated/_assets/assets_.$id.tsx
 msgid "Asset name extension does not match the source file"
@@ -5535,7 +5582,12 @@ msgstr "Zahlungsberechtigungsprüfer auswählen"
 msgid "Select one or more channels"
 msgstr ""
 
+#: src/lib/components/data-table/filters/data-table-boolean-filter.tsx
+#: src/lib/components/data-table/filters/data-table-datetime-filter.tsx
 #: src/lib/components/data-table/filters/data-table-enum-filter.tsx
+#: src/lib/components/data-table/filters/data-table-id-filter.tsx
+#: src/lib/components/data-table/filters/data-table-number-filter.tsx
+#: src/lib/components/data-table/filters/data-table-string-filter.tsx
 msgid "Select operator"
 msgstr "Operator auswählen"
 
@@ -7370,6 +7422,10 @@ msgstr ""
 msgid "Saving..."
 msgstr "Speichere..."
 
+#: src/lib/components/data-table/filters/data-table-id-filter.tsx
+msgid "Enter comma-separated IDs..."
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "Refund failed for the first payment"
 msgstr ""
@@ -7666,6 +7722,10 @@ msgstr "Grenzwert für Lagerausfall"
 msgid "Failed to update value"
 msgstr "Wert konnte nicht aktualisiert werden"
 
+#: src/lib/components/data-table/filters/data-table-number-filter.tsx
+msgid "Enter value..."
+msgstr ""
+
 #: src/app/routes/_authenticated/_api-keys/api-keys_.$id.tsx
 msgid "Failed to create API key"
 msgstr "API Key konnte nicht erstellt werden"
@@ -7725,6 +7785,10 @@ msgstr ""
 #: src/lib/components/shared/seller-selector.tsx
 msgid "Search sellers..."
 msgstr "Verkäufer suchen..."
+
+#: src/lib/components/data-table/filters/data-table-number-filter.tsx
+msgid "Please enter a valid number"
+msgstr ""
 
 #: src/app/routes/_authenticated/_promotions/promotions_.$id.tsx
 msgid "Successfully created promotion"

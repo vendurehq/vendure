@@ -39,6 +39,10 @@ msgstr ""
 msgid "View changes"
 msgstr "Vizualizează modificările"
 
+#: src/lib/components/data-table/filters/data-table-datetime-filter.tsx
+msgid "Start date must be before end date"
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/components/fulfillment-details.tsx
 msgid "Tracking code"
 msgstr "Cod de urmărire"
@@ -443,6 +447,8 @@ msgstr "Niciun widget de adăugat"
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_orders/components/cancel-order-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
+#: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
+#: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
@@ -709,6 +715,10 @@ msgstr "Cele mai vândute produse din ultimele {ORDER_SAMPLE_SIZE} comenzi în {
 msgid "Manage global saved views that are visible to all users"
 msgstr "Gestionează vizualizările globale salvate care sunt vizibile tuturor utilizatorilor"
 
+#: src/lib/components/data-table/filters/data-table-string-filter.tsx
+msgid "Enter comma-separated values..."
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/components/add-manual-payment-dialog.tsx
 #: src/app/routes/_authenticated/_payment-methods/payment-methods.tsx
 msgid "Search payment methods..."
@@ -866,6 +876,10 @@ msgstr "Rulează test"
 #: src/app/routes/_authenticated/_shipping-methods/components/shipping-method-test-result-wrapper.tsx
 msgid "Please add products and complete the shipping address to run the test."
 msgstr "Te rugăm să adaugi produse și să completezi adresa de livrare pentru a rula testul."
+
+#: src/lib/components/data-table/filters/data-table-datetime-filter.tsx
+msgid "Please enter both start and end dates"
+msgstr ""
 
 #: src/lib/components/shared/rich-text-editor/table-edit-icons.tsx
 msgid "Toggle header row"
@@ -1337,6 +1351,10 @@ msgstr "Setări tabel"
 #~ msgid "Explore Platform & Cloud"
 #~ msgstr "Explorează Platforma și Cloud"
 
+#: src/lib/components/data-table/filters/data-table-string-filter.tsx
+msgid "Enter filter value..."
+msgstr ""
+
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 msgid "Every 5 seconds"
 msgstr "La fiecare 5 secunde"
@@ -1723,6 +1741,7 @@ msgid "Failed to create option group"
 msgstr "Nu s-a putut crea grupul de opțiuni"
 
 #: src/lib/components/data-table/filters/data-table-boolean-filter.tsx
+#: src/lib/components/data-table/filters/data-table-boolean-filter.tsx
 msgid "True"
 msgstr "Adevărat"
 
@@ -1833,6 +1852,10 @@ msgstr "Nu s-a găsit traducere pentru {0}"
 #: src/app/routes/_authenticated/_customers/customers.tsx
 msgid "New Customer"
 msgstr "Client Nou"
+
+#: src/lib/components/data-table/filters/data-table-number-filter.tsx
+msgid "Max"
+msgstr ""
 
 #: src/app/routes/_authenticated/_assets/components/asset-tag-filter.tsx
 msgid "Filter assets by tags"
@@ -2325,6 +2348,10 @@ msgstr "Adresă de facturare neconfigurată pentru comandă"
 #: src/app/routes/_authenticated/_promotions/promotions_.$id.tsx
 msgid "Starts at"
 msgstr "Începe la"
+
+#: src/lib/components/data-table/filters/data-table-number-filter.tsx
+msgid "Min"
+msgstr ""
 
 #: src/app/common/duplicate-bulk-action.tsx
 #: src/app/common/duplicate-entity-dialog.tsx
@@ -3714,9 +3741,14 @@ msgstr "Adresă actualizată"
 msgid "Refund processed successfully"
 msgstr "Rambursarea a fost procesată cu succes"
 
+#: src/lib/components/data-table/filters/data-table-boolean-filter.tsx
 #: src/lib/components/data-table/filters/data-table-enum-filter.tsx
 msgid "Select value"
 msgstr "Selectează valoarea"
+
+#: src/lib/components/data-table/filters/data-table-id-filter.tsx
+msgid "Enter ID..."
+msgstr ""
 
 #. placeholder {0}: action.label
 #. placeholder {0}: entityType === 'products' ? 'Product' : 'Variant'
@@ -3782,6 +3814,10 @@ msgstr "Salvează layout"
 msgid "Password reset verified"
 msgstr "Resetare parolă verificată"
 
+#: src/lib/components/data-table/filters/data-table-number-filter.tsx
+msgid "Min value must be less than max value"
+msgstr ""
+
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Failed to delete view"
 msgstr "Nu s-a putut șterge vizualizarea"
@@ -3813,6 +3849,10 @@ msgstr "Coloane"
 #: src/lib/components/shared/rich-text-editor/rich-text-editor.tsx
 msgid "Failed to upload image"
 msgstr "Nu s-a putut încărca imaginea"
+
+#: src/lib/components/data-table/filters/data-table-number-filter.tsx
+msgid "Please enter both min and max values"
+msgstr ""
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "No assets match these filters"
@@ -3897,6 +3937,8 @@ msgid "Confirm deletion"
 msgstr "Confirmă ștergerea"
 
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
+#: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
+#: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 msgid "Failed to modify order"
 msgstr "Nu s-a putut modifica comanda"
 
@@ -4938,8 +4980,13 @@ msgid "Sign in to access the admin dashboard"
 msgstr "Autentifică-te pentru a accesa panoul de administrare"
 
 #: src/lib/components/data-table/filters/data-table-boolean-filter.tsx
+#: src/lib/components/data-table/filters/data-table-boolean-filter.tsx
 msgid "False"
 msgstr "Fals"
+
+#: src/lib/components/data-table/filters/data-table-number-filter.tsx
+msgid "Please enter valid numbers"
+msgstr ""
 
 #: src/app/routes/_authenticated/_assets/assets_.$id.tsx
 msgid "Asset name extension does not match the source file"
@@ -5399,7 +5446,12 @@ msgstr "Selectează verificatorul de eligibilitate pentru plată"
 msgid "Select one or more channels"
 msgstr ""
 
+#: src/lib/components/data-table/filters/data-table-boolean-filter.tsx
+#: src/lib/components/data-table/filters/data-table-datetime-filter.tsx
 #: src/lib/components/data-table/filters/data-table-enum-filter.tsx
+#: src/lib/components/data-table/filters/data-table-id-filter.tsx
+#: src/lib/components/data-table/filters/data-table-number-filter.tsx
+#: src/lib/components/data-table/filters/data-table-string-filter.tsx
 msgid "Select operator"
 msgstr "Selectează operatorul"
 
@@ -7170,6 +7222,10 @@ msgstr ""
 msgid "Saving..."
 msgstr "Se salvează..."
 
+#: src/lib/components/data-table/filters/data-table-id-filter.tsx
+msgid "Enter comma-separated IDs..."
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "Refund failed for the first payment"
 msgstr ""
@@ -7458,6 +7514,10 @@ msgstr "Prag stoc epuizat"
 msgid "Failed to update value"
 msgstr "Nu s-a putut actualiza valoarea"
 
+#: src/lib/components/data-table/filters/data-table-number-filter.tsx
+msgid "Enter value..."
+msgstr ""
+
 #: src/app/routes/_authenticated/_api-keys/api-keys_.$id.tsx
 msgid "Failed to create API key"
 msgstr "Nu s-a putut crea cheia API"
@@ -7517,6 +7577,10 @@ msgstr ""
 #: src/lib/components/shared/seller-selector.tsx
 msgid "Search sellers..."
 msgstr "Caută vânzători..."
+
+#: src/lib/components/data-table/filters/data-table-number-filter.tsx
+msgid "Please enter a valid number"
+msgstr ""
 
 #: src/app/routes/_authenticated/_promotions/promotions_.$id.tsx
 msgid "Successfully created promotion"

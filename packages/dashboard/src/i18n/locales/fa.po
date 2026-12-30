@@ -39,6 +39,10 @@ msgstr ""
 msgid "View changes"
 msgstr "مشاهده تغییرات"
 
+#: src/lib/components/data-table/filters/data-table-datetime-filter.tsx
+msgid "Start date must be before end date"
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/components/fulfillment-details.tsx
 msgid "Tracking code"
 msgstr "کد پیگیری"
@@ -467,6 +471,8 @@ msgstr "ابزارکی برای افزودن وجود ندارد"
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_orders/components/cancel-order-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
+#: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
+#: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
@@ -737,6 +743,10 @@ msgstr "پرفروش‌ترین‌ها از {ORDER_SAMPLE_SIZE} سفارش اخ�
 msgid "Manage global saved views that are visible to all users"
 msgstr "مدیریت نماهای ذخیره شده عمومی که برای همه کاربران قابل مشاهده است"
 
+#: src/lib/components/data-table/filters/data-table-string-filter.tsx
+msgid "Enter comma-separated values..."
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/components/add-manual-payment-dialog.tsx
 #: src/app/routes/_authenticated/_payment-methods/payment-methods.tsx
 msgid "Search payment methods..."
@@ -894,6 +904,10 @@ msgstr "اجرای آزمون"
 #: src/app/routes/_authenticated/_shipping-methods/components/shipping-method-test-result-wrapper.tsx
 msgid "Please add products and complete the shipping address to run the test."
 msgstr "لطفا برای اجرای آزمون محصولات اضافه کنید و آدرس ارسال را تکمیل کنید."
+
+#: src/lib/components/data-table/filters/data-table-datetime-filter.tsx
+msgid "Please enter both start and end dates"
+msgstr ""
 
 #: src/lib/components/shared/rich-text-editor/table-edit-icons.tsx
 msgid "Toggle header row"
@@ -1369,6 +1383,10 @@ msgstr "تنظیمات جدول"
 #~ msgid "Explore Platform & Cloud"
 #~ msgstr "کاوش پلتفرم و ابر"
 
+#: src/lib/components/data-table/filters/data-table-string-filter.tsx
+msgid "Enter filter value..."
+msgstr ""
+
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 msgid "Every 5 seconds"
 msgstr "هر ۵ ثانیه"
@@ -1767,6 +1785,7 @@ msgid "Failed to create option group"
 msgstr "ایجاد گروه گزینه ناموفق بود"
 
 #: src/lib/components/data-table/filters/data-table-boolean-filter.tsx
+#: src/lib/components/data-table/filters/data-table-boolean-filter.tsx
 msgid "True"
 msgstr "درست"
 
@@ -1881,6 +1900,10 @@ msgstr "هیچ ترجمه‌ای برای {0} یافت نشد"
 #: src/app/routes/_authenticated/_customers/customers.tsx
 msgid "New Customer"
 msgstr "مشتری جدید"
+
+#: src/lib/components/data-table/filters/data-table-number-filter.tsx
+msgid "Max"
+msgstr ""
 
 #: src/app/routes/_authenticated/_assets/components/asset-tag-filter.tsx
 msgid "Filter assets by tags"
@@ -2392,6 +2415,10 @@ msgstr "آدرس صورتحساب از سفارش حذف شد"
 #: src/app/routes/_authenticated/_promotions/promotions_.$id.tsx
 msgid "Starts at"
 msgstr "شروع در"
+
+#: src/lib/components/data-table/filters/data-table-number-filter.tsx
+msgid "Min"
+msgstr ""
 
 #: src/app/common/duplicate-bulk-action.tsx
 #: src/app/common/duplicate-entity-dialog.tsx
@@ -3806,9 +3833,14 @@ msgstr "آدرس به‌روزرسانی شد"
 msgid "Refund processed successfully"
 msgstr "بازپرداخت با موفقیت پردازش شد"
 
+#: src/lib/components/data-table/filters/data-table-boolean-filter.tsx
 #: src/lib/components/data-table/filters/data-table-enum-filter.tsx
 msgid "Select value"
 msgstr "انتخاب مقدار"
+
+#: src/lib/components/data-table/filters/data-table-id-filter.tsx
+msgid "Enter ID..."
+msgstr ""
 
 #. placeholder {0}: action.label
 #. placeholder {0}: entityType === 'products' ? 'Product' : 'Variant'
@@ -3874,6 +3906,10 @@ msgstr "ذخیره چیدمان"
 msgid "Password reset verified"
 msgstr "بازنشانی رمز عبور تایید شد"
 
+#: src/lib/components/data-table/filters/data-table-number-filter.tsx
+msgid "Min value must be less than max value"
+msgstr ""
+
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Failed to delete view"
 msgstr "حذف نما ناموفق بود"
@@ -3905,6 +3941,10 @@ msgstr "ستون‌ها"
 #: src/lib/components/shared/rich-text-editor/rich-text-editor.tsx
 msgid "Failed to upload image"
 msgstr "بارگذاری تصویر ناموفق بود"
+
+#: src/lib/components/data-table/filters/data-table-number-filter.tsx
+msgid "Please enter both min and max values"
+msgstr ""
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "No assets match these filters"
@@ -3989,6 +4029,8 @@ msgid "Confirm deletion"
 msgstr "تایید حذف"
 
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
+#: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
+#: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 msgid "Failed to modify order"
 msgstr "تغییر سفارش ناموفق بود"
 
@@ -5057,8 +5099,13 @@ msgstr "برای دسترسی به داشبورد مدیریت وارد شوید
 #~ msgstr "افزودن پرداخت به سفارش ({0})"
 
 #: src/lib/components/data-table/filters/data-table-boolean-filter.tsx
+#: src/lib/components/data-table/filters/data-table-boolean-filter.tsx
 msgid "False"
 msgstr "نادرست"
+
+#: src/lib/components/data-table/filters/data-table-number-filter.tsx
+msgid "Please enter valid numbers"
+msgstr ""
 
 #: src/app/routes/_authenticated/_assets/assets_.$id.tsx
 msgid "Asset name extension does not match the source file"
@@ -5535,7 +5582,12 @@ msgstr "انتخاب بررسی‌کننده واجد شرایط بودن پرد
 msgid "Select one or more channels"
 msgstr ""
 
+#: src/lib/components/data-table/filters/data-table-boolean-filter.tsx
+#: src/lib/components/data-table/filters/data-table-datetime-filter.tsx
 #: src/lib/components/data-table/filters/data-table-enum-filter.tsx
+#: src/lib/components/data-table/filters/data-table-id-filter.tsx
+#: src/lib/components/data-table/filters/data-table-number-filter.tsx
+#: src/lib/components/data-table/filters/data-table-string-filter.tsx
 msgid "Select operator"
 msgstr "انتخاب عملگر"
 
@@ -7370,6 +7422,10 @@ msgstr ""
 msgid "Saving..."
 msgstr "در حال ذخیره..."
 
+#: src/lib/components/data-table/filters/data-table-id-filter.tsx
+msgid "Enter comma-separated IDs..."
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "Refund failed for the first payment"
 msgstr ""
@@ -7666,6 +7722,10 @@ msgstr "آستانه اتمام موجودی"
 msgid "Failed to update value"
 msgstr "به‌روزرسانی مقدار ناموفق بود"
 
+#: src/lib/components/data-table/filters/data-table-number-filter.tsx
+msgid "Enter value..."
+msgstr ""
+
 #: src/app/routes/_authenticated/_api-keys/api-keys_.$id.tsx
 msgid "Failed to create API key"
 msgstr "ایجاد کلید API ناموفق بود"
@@ -7725,6 +7785,10 @@ msgstr ""
 #: src/lib/components/shared/seller-selector.tsx
 msgid "Search sellers..."
 msgstr "جستجوی فروشندگان..."
+
+#: src/lib/components/data-table/filters/data-table-number-filter.tsx
+msgid "Please enter a valid number"
+msgstr ""
 
 #: src/app/routes/_authenticated/_promotions/promotions_.$id.tsx
 msgid "Successfully created promotion"

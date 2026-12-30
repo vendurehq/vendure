@@ -1,5 +1,8 @@
 import { DateTimeInput } from '@/vdb/components/data-input/datetime-input.js';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/vdb/components/ui/select.js';
+import { i18n } from '@lingui/core';
+import { msg } from '@lingui/core/macro';
+import { useLingui } from '@lingui/react/macro';
 import { useEffect, useState } from 'react';
 import { HumanReadableOperator } from '../human-readable-operator.js';
 
@@ -64,10 +67,10 @@ export function buildDateTimeFilter(
             return { filter: {} };
         }
         if (!startDate || !endDate) {
-            return { filter: {}, error: 'Please enter both start and end dates' };
+            return { filter: {}, error: i18n._(msg`Please enter both start and end dates`) };
         }
         if (startDate > endDate) {
-            return { filter: {}, error: 'Start date must be before end date' };
+            return { filter: {}, error: i18n._(msg`Start date must be before end date`) };
         }
         return {
             filter: { [operator]: { start: startDate.toISOString(), end: endDate.toISOString() } },
@@ -84,6 +87,7 @@ export function DataTableDateTimeFilter({
     value: incomingValue,
     onChange,
 }: Readonly<DataTableDateTimeFilterProps>) {
+    const { t } = useLingui();
     const parsed = parseDateTimeFilter(incomingValue);
     const [operator, setOperator] = useState<string>(parsed.operator);
     const [value, setValue] = useState<Date | undefined>(parsed.value);
@@ -125,7 +129,7 @@ export function DataTableDateTimeFilter({
                     onValueChange={value => { if (value != null) setOperator(value); }}
                 >
                     <SelectTrigger>
-                        <SelectValue placeholder="Select operator" />
+                        <SelectValue placeholder={t`Select operator`} />
                     </SelectTrigger>
                     <SelectContent>
                         {DATETIME_OPERATORS.map(op => (
