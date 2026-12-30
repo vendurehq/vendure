@@ -1200,6 +1200,7 @@ msgstr "Адрес за фактуриране по подразбиране"
 #: src/lib/components/shared/store-selector.tsx
 #: src/lib/hooks/use-scope-labels.ts
 #: src/lib/hooks/use-scope-switcher.ts
+#: src/lib/hooks/use-scope-switcher.ts
 msgid "All Stores"
 msgstr "Всички магазини"
 
@@ -2856,6 +2857,10 @@ msgstr "Неуспешно зареждане на офертите"
 #: src/lib/framework/dashboard-widget/low-stock-widget/index.tsx
 msgid "Stock threshold"
 msgstr "Праг на наличност"
+
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+msgid "Create a customer pool"
+msgstr "Създаване на клиентска база"
 
 #~ msgid "Inherit from global settings"
 #~ msgstr "Наследяване от глобалните настройки"
@@ -8072,6 +8077,10 @@ msgstr "по-голямо от"
 msgid "Metrics Widget"
 msgstr "Уиджет за показатели"
 
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+msgid "To sell the products of another business in an existing Store, <0>add a Seller</0>."
+msgstr "За да продавате продуктите на друга фирма в съществуващ магазин, <0>добавете продавач</0>."
+
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 msgid "Retrying"
 msgstr "Повторен опит"
@@ -10988,6 +10997,7 @@ msgstr "Складови местоположения"
 
 #. js-lingui-explicit-id
 #: src/lib/components/layout/settings-level.ts
+#: src/lib/components/layout/use-shop-nav-menu.ts
 msgid "Store"
 msgstr "Магазин"
 
@@ -12282,6 +12292,10 @@ msgstr "Език"
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/saved-selections-menu.tsx
 msgid "Visible to"
 msgstr "Видима за"
+
+#: src/app/routes/_authenticated/_product-variants/components/add-variant-price.tsx
+msgid "For a sale or a group of customers, <0>create a price list</0>."
+msgstr "За разпродажба или група клиенти <0>създайте ценова листа</0>."
 
 #: src/app/routes/_authenticated/_listings/listings.tsx
 msgid "My listings"

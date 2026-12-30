@@ -1194,6 +1194,7 @@ msgstr "पूर्वनिर्धारित बिलिङ ठेगा�
 #: src/lib/components/shared/store-selector.tsx
 #: src/lib/hooks/use-scope-labels.ts
 #: src/lib/hooks/use-scope-switcher.ts
+#: src/lib/hooks/use-scope-switcher.ts
 msgid "All Stores"
 msgstr "सबै स्टोरहरू"
 
@@ -2850,6 +2851,10 @@ msgstr "सूचीकरणहरू लोड गर्न सकिएन"
 #: src/lib/framework/dashboard-widget/low-stock-widget/index.tsx
 msgid "Stock threshold"
 msgstr "स्टक सीमा"
+
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+msgid "Create a customer pool"
+msgstr "ग्राहक पूल सिर्जना गर्नुहोस्"
 
 #~ msgid "Inherit from global settings"
 #~ msgstr "ग्लोबल सेटिङहरूबाट विरासतमा प्राप्त गर्नुहोस्"
@@ -8057,6 +8062,10 @@ msgstr "भन्दा ठूलो"
 msgid "Metrics Widget"
 msgstr "मेट्रिक्स विजेट"
 
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+msgid "To sell the products of another business in an existing Store, <0>add a Seller</0>."
+msgstr "अवस्थित स्टोरमा अर्को व्यवसायका उत्पादनहरू बेच्न, <0>विक्रेता थप्नुहोस्</0>।"
+
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 msgid "Retrying"
 msgstr "फेरि प्रयास हुँदै छ"
@@ -10964,6 +10973,7 @@ msgstr "स्टक स्थानहरू"
 
 #. js-lingui-explicit-id
 #: src/lib/components/layout/settings-level.ts
+#: src/lib/components/layout/use-shop-nav-menu.ts
 msgid "Store"
 msgstr "स्टोर"
 
@@ -12255,6 +12265,10 @@ msgstr "भाषा"
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/saved-selections-menu.tsx
 msgid "Visible to"
 msgstr "देख्न सक्ने"
+
+#: src/app/routes/_authenticated/_product-variants/components/add-variant-price.tsx
+msgid "For a sale or a group of customers, <0>create a price list</0>."
+msgstr "छुट बिक्री वा ग्राहकहरूको समूहका लागि, <0>मूल्यसूची सिर्जना गर्नुहोस्</0>।"
 
 #: src/app/routes/_authenticated/_listings/listings.tsx
 msgid "My listings"

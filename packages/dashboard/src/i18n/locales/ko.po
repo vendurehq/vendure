@@ -1185,6 +1185,7 @@ msgstr "기본 청구지"
 #: src/lib/components/shared/store-selector.tsx
 #: src/lib/hooks/use-scope-labels.ts
 #: src/lib/hooks/use-scope-switcher.ts
+#: src/lib/hooks/use-scope-switcher.ts
 msgid "All Stores"
 msgstr "모든 스토어"
 
@@ -2844,6 +2845,10 @@ msgstr "등록 내역을 불러오지 못했습니다"
 #: src/lib/framework/dashboard-widget/low-stock-widget/index.tsx
 msgid "Stock threshold"
 msgstr "재고 기준 수량"
+
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+msgid "Create a customer pool"
+msgstr "고객 풀 만들기"
 
 #~ msgid "Inherit from global settings"
 #~ msgstr "전역 설정에서 상속"
@@ -8038,6 +8043,10 @@ msgstr "보다 큼"
 msgid "Metrics Widget"
 msgstr "지표 위젯"
 
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+msgid "To sell the products of another business in an existing Store, <0>add a Seller</0>."
+msgstr "기존 스토어에서 다른 사업자의 상품을 판매하려면 <0>판매자를 추가하세요</0>."
+
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 msgid "Retrying"
 msgstr "다시 시도 중"
@@ -10927,6 +10936,7 @@ msgstr "재고 위치"
 
 #. js-lingui-explicit-id
 #: src/lib/components/layout/settings-level.ts
+#: src/lib/components/layout/use-shop-nav-menu.ts
 msgid "Store"
 msgstr "스토어"
 
@@ -12197,6 +12207,10 @@ msgstr "언어"
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/saved-selections-menu.tsx
 msgid "Visible to"
 msgstr "공개 대상"
+
+#: src/app/routes/_authenticated/_product-variants/components/add-variant-price.tsx
+msgid "For a sale or a group of customers, <0>create a price list</0>."
+msgstr "할인 행사나 특정 고객 그룹의 경우 <0>가격표를 만드세요</0>."
 
 #: src/app/routes/_authenticated/_listings/listings.tsx
 msgid "My listings"

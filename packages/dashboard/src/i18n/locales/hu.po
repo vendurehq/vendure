@@ -1194,6 +1194,7 @@ msgstr "Alapértelmezett számlázási cím"
 #: src/lib/components/shared/store-selector.tsx
 #: src/lib/hooks/use-scope-labels.ts
 #: src/lib/hooks/use-scope-switcher.ts
+#: src/lib/hooks/use-scope-switcher.ts
 msgid "All Stores"
 msgstr "Összes áruház"
 
@@ -2850,6 +2851,10 @@ msgstr "A listázások betöltése sikertelen"
 #: src/lib/framework/dashboard-widget/low-stock-widget/index.tsx
 msgid "Stock threshold"
 msgstr "Készletküszöb"
+
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+msgid "Create a customer pool"
+msgstr "Vásárlói adatbázis létrehozása"
 
 #~ msgid "Inherit from global settings"
 #~ msgstr "Öröklés a globális beállításokból"
@@ -8047,6 +8052,10 @@ msgstr "nagyobb mint"
 msgid "Metrics Widget"
 msgstr "Statisztikák widget"
 
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+msgid "To sell the products of another business in an existing Store, <0>add a Seller</0>."
+msgstr "Ha egy másik cég termékeit szeretné egy meglévő áruházban értékesíteni, <0>adjon hozzá eladót</0>."
+
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 msgid "Retrying"
 msgstr "Újrapróbálkozás"
@@ -10954,6 +10963,7 @@ msgstr "Raktárhelyek"
 
 #. js-lingui-explicit-id
 #: src/lib/components/layout/settings-level.ts
+#: src/lib/components/layout/use-shop-nav-menu.ts
 msgid "Store"
 msgstr "Áruház"
 
@@ -12245,6 +12255,10 @@ msgstr "Nyelv"
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/saved-selections-menu.tsx
 msgid "Visible to"
 msgstr "Látható"
+
+#: src/app/routes/_authenticated/_product-variants/components/add-variant-price.tsx
+msgid "For a sale or a group of customers, <0>create a price list</0>."
+msgstr "Akcióhoz vagy egy vevőcsoporthoz <0>hozzon létre árlistát</0>."
 
 #: src/app/routes/_authenticated/_listings/listings.tsx
 msgid "My listings"

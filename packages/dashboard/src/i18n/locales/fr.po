@@ -1194,6 +1194,7 @@ msgstr "Facturation par défaut"
 #: src/lib/components/shared/store-selector.tsx
 #: src/lib/hooks/use-scope-labels.ts
 #: src/lib/hooks/use-scope-switcher.ts
+#: src/lib/hooks/use-scope-switcher.ts
 msgid "All Stores"
 msgstr "Toutes les boutiques"
 
@@ -2850,6 +2851,10 @@ msgstr "Impossible de charger les publications"
 #: src/lib/framework/dashboard-widget/low-stock-widget/index.tsx
 msgid "Stock threshold"
 msgstr "Seuil de stock"
+
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+msgid "Create a customer pool"
+msgstr "Créer une base de clients"
 
 #~ msgid "Inherit from global settings"
 #~ msgstr "Hériter des paramètres globaux"
@@ -8057,6 +8062,10 @@ msgstr "supérieur à"
 msgid "Metrics Widget"
 msgstr "Widget Métriques"
 
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+msgid "To sell the products of another business in an existing Store, <0>add a Seller</0>."
+msgstr "Pour vendre les produits d’une autre entreprise dans une boutique existante, <0>ajoutez un vendeur</0>."
+
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 msgid "Retrying"
 msgstr "Nouvelle tentative"
@@ -10964,6 +10973,7 @@ msgstr "Emplacements de stock"
 
 #. js-lingui-explicit-id
 #: src/lib/components/layout/settings-level.ts
+#: src/lib/components/layout/use-shop-nav-menu.ts
 msgid "Store"
 msgstr "Boutique"
 
@@ -12255,6 +12265,10 @@ msgstr "Langue"
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/saved-selections-menu.tsx
 msgid "Visible to"
 msgstr "Visible par"
+
+#: src/app/routes/_authenticated/_product-variants/components/add-variant-price.tsx
+msgid "For a sale or a group of customers, <0>create a price list</0>."
+msgstr "Pour des soldes ou un groupe de clients, <0>créez une liste de prix</0>."
 
 #: src/app/routes/_authenticated/_listings/listings.tsx
 msgid "My listings"

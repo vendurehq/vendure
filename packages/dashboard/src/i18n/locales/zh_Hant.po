@@ -1194,6 +1194,7 @@ msgstr "預設帳單地址"
 #: src/lib/components/shared/store-selector.tsx
 #: src/lib/hooks/use-scope-labels.ts
 #: src/lib/hooks/use-scope-switcher.ts
+#: src/lib/hooks/use-scope-switcher.ts
 msgid "All Stores"
 msgstr "所有商店"
 
@@ -2850,6 +2851,10 @@ msgstr "載入上架紀錄失敗"
 #: src/lib/framework/dashboard-widget/low-stock-widget/index.tsx
 msgid "Stock threshold"
 msgstr "庫存門檻"
+
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+msgid "Create a customer pool"
+msgstr "建立客戶池"
 
 #~ msgid "Inherit from global settings"
 #~ msgstr "從全域設定繼承"
@@ -8057,6 +8062,10 @@ msgstr "大於"
 msgid "Metrics Widget"
 msgstr "指標小工具"
 
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+msgid "To sell the products of another business in an existing Store, <0>add a Seller</0>."
+msgstr "若要在現有商店銷售其他商家的商品，請<0>新增賣家</0>。"
+
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 msgid "Retrying"
 msgstr "正在重試"
@@ -10964,6 +10973,7 @@ msgstr "庫存位置"
 
 #. js-lingui-explicit-id
 #: src/lib/components/layout/settings-level.ts
+#: src/lib/components/layout/use-shop-nav-menu.ts
 msgid "Store"
 msgstr "商店"
 
@@ -12255,6 +12265,10 @@ msgstr "語言"
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/saved-selections-menu.tsx
 msgid "Visible to"
 msgstr "可見範圍"
+
+#: src/app/routes/_authenticated/_product-variants/components/add-variant-price.tsx
+msgid "For a sale or a group of customers, <0>create a price list</0>."
+msgstr "若要用於促銷或某個客戶群組，請<0>建立價目表</0>。"
 
 #: src/app/routes/_authenticated/_listings/listings.tsx
 msgid "My listings"

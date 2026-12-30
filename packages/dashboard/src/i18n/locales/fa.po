@@ -1194,6 +1194,7 @@ msgstr "نشانی پیش‌فرض صورتحساب"
 #: src/lib/components/shared/store-selector.tsx
 #: src/lib/hooks/use-scope-labels.ts
 #: src/lib/hooks/use-scope-switcher.ts
+#: src/lib/hooks/use-scope-switcher.ts
 msgid "All Stores"
 msgstr "همهٔ فروشگاه‌ها"
 
@@ -2850,6 +2851,10 @@ msgstr "بارگیری فهرست عرضه ناموفق بود"
 #: src/lib/framework/dashboard-widget/low-stock-widget/index.tsx
 msgid "Stock threshold"
 msgstr "آستانهٔ موجودی"
+
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+msgid "Create a customer pool"
+msgstr "ایجاد مخزن مشتریان"
 
 #~ msgid "Inherit from global settings"
 #~ msgstr "وراثت از تنظیمات عمومی"
@@ -8057,6 +8062,10 @@ msgstr "بزرگتر از"
 msgid "Metrics Widget"
 msgstr "ابزارک معیارها"
 
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+msgid "To sell the products of another business in an existing Store, <0>add a Seller</0>."
+msgstr "برای فروش محصولات یک کسب‌وکار دیگر در یک فروشگاه موجود، <0>یک فروشنده اضافه کنید</0>."
+
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 msgid "Retrying"
 msgstr "تلاش مجدد"
@@ -10964,6 +10973,7 @@ msgstr "محل‌های انبار"
 
 #. js-lingui-explicit-id
 #: src/lib/components/layout/settings-level.ts
+#: src/lib/components/layout/use-shop-nav-menu.ts
 msgid "Store"
 msgstr "فروشگاه"
 
@@ -12255,6 +12265,10 @@ msgstr "زبان"
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/saved-selections-menu.tsx
 msgid "Visible to"
 msgstr "قابل مشاهده برای"
+
+#: src/app/routes/_authenticated/_product-variants/components/add-variant-price.tsx
+msgid "For a sale or a group of customers, <0>create a price list</0>."
+msgstr "برای حراج یا گروهی از مشتریان، <0>یک فهرست قیمت ایجاد کنید</0>."
 
 #: src/app/routes/_authenticated/_listings/listings.tsx
 msgid "My listings"

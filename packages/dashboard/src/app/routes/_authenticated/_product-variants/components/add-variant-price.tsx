@@ -16,11 +16,14 @@ import {
     DialogTitle,
     DialogTrigger,
 } from '@/vdb/components/ui/dialog.js';
-import { Field, FieldError, FieldLabel } from '@/vdb/components/ui/field.js';
+import { Field, FieldDescription, FieldError, FieldLabel } from '@/vdb/components/ui/field.js';
 import { Input } from '@/vdb/components/ui/input.js';
 import { ErrorState } from '@/vdb/components/ui/state-views.js';
+import { usePermissions } from '@/vdb/hooks/use-permissions.js';
 import { Trans, useLingui } from '@lingui/react/macro';
+import { Link } from '@tanstack/react-router';
 import { useDebounce } from '@uidotdev/usehooks';
+import { TextLink } from '@vendure-io/ui/components/atoms/text-link';
 import { Plus } from 'lucide-react';
 import { useRef, useState } from 'react';
 
@@ -37,6 +40,7 @@ import { hasSeveralStores } from '../utils/store-rows.js';
 
 export function AddVariantPrice({ editor }: Readonly<{ editor: VariantPriceEditor }>) {
     const { t } = useLingui();
+    const { hasPermissions } = usePermissions();
     const [open, setOpen] = useState(false);
     const added = useRef(false);
     const [search, setSearch] = useState('');
@@ -155,6 +159,18 @@ export function AddVariantPrice({ editor }: Readonly<{ editor: VariantPriceEdito
                             </ComboboxList>
                         </ComboboxContent>
                     </Combobox>
+                    {/* A small shop finds the first price list here: its sidebar has no Price lists yet */}
+                    {hasPermissions(['CreatePriceList', 'CreateCatalog']) && (
+                        <FieldDescription>
+                            <Trans>
+                                For a sale or a group of customers,{' '}
+                                <TextLink render={<Link to="/price-lists/$id" params={{ id: 'new' }} />}>
+                                    create a price list
+                                </TextLink>
+                                .
+                            </Trans>
+                        </FieldDescription>
+                    )}
                 </Field>
                 {options.isError && (
                     <ErrorState

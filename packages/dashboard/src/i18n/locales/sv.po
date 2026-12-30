@@ -1194,6 +1194,7 @@ msgstr "Standardadress för fakturering"
 #: src/lib/components/shared/store-selector.tsx
 #: src/lib/hooks/use-scope-labels.ts
 #: src/lib/hooks/use-scope-switcher.ts
+#: src/lib/hooks/use-scope-switcher.ts
 msgid "All Stores"
 msgstr "Alla butiker"
 
@@ -2850,6 +2851,10 @@ msgstr "Det gick inte att läsa in listningarna"
 #: src/lib/framework/dashboard-widget/low-stock-widget/index.tsx
 msgid "Stock threshold"
 msgstr "Gränsvärde för lagersaldo"
+
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+msgid "Create a customer pool"
+msgstr "Skapa en kundpool"
 
 #~ msgid "Inherit from global settings"
 #~ msgstr "Ärv från globala inställningar"
@@ -8057,6 +8062,10 @@ msgstr "större än"
 msgid "Metrics Widget"
 msgstr "Mätwidget"
 
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+msgid "To sell the products of another business in an existing Store, <0>add a Seller</0>."
+msgstr "Om du vill sälja ett annat företags produkter i en befintlig butik <0>lägger du till en säljare</0>."
+
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 msgid "Retrying"
 msgstr "Försöker igen"
@@ -10964,6 +10973,7 @@ msgstr "Lagerplatser"
 
 #. js-lingui-explicit-id
 #: src/lib/components/layout/settings-level.ts
+#: src/lib/components/layout/use-shop-nav-menu.ts
 msgid "Store"
 msgstr "Butik"
 
@@ -12255,6 +12265,10 @@ msgstr "Språk"
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/saved-selections-menu.tsx
 msgid "Visible to"
 msgstr "Synligt för"
+
+#: src/app/routes/_authenticated/_product-variants/components/add-variant-price.tsx
+msgid "For a sale or a group of customers, <0>create a price list</0>."
+msgstr "För en rea eller en grupp kunder <0>skapar du en prislista</0>."
 
 #: src/app/routes/_authenticated/_listings/listings.tsx
 msgid "My listings"

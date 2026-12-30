@@ -1176,6 +1176,7 @@ msgstr "Standart hisob-kitob manzili"
 #: src/lib/components/shared/store-selector.tsx
 #: src/lib/hooks/use-scope-labels.ts
 #: src/lib/hooks/use-scope-switcher.ts
+#: src/lib/hooks/use-scope-switcher.ts
 msgid "All Stores"
 msgstr "Barcha do‘konlar"
 
@@ -2829,6 +2830,10 @@ msgstr "Savdoga qo‘yilgan mahsulotlarni yuklab bo‘lmadi"
 #: src/lib/framework/dashboard-widget/low-stock-widget/index.tsx
 msgid "Stock threshold"
 msgstr "Zaxira chegarasi"
+
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+msgid "Create a customer pool"
+msgstr "Mijozlar havzasini yaratish"
 
 #~ msgid "Inherit from global settings"
 #~ msgstr "Global sozlamalardan meros olish"
@@ -7980,6 +7985,10 @@ msgstr "quyidagidan katta"
 msgid "Metrics Widget"
 msgstr "Ko'rsatkichlar vidjeti"
 
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+msgid "To sell the products of another business in an existing Store, <0>add a Seller</0>."
+msgstr "Mavjud do‘konda boshqa biznesning mahsulotlarini sotish uchun <0>sotuvchi qo‘shing</0>."
+
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 msgid "Retrying"
 msgstr "Qayta urinilmoqda"
@@ -10848,6 +10857,7 @@ msgstr "Zaxira joylashuvlari"
 
 #. js-lingui-explicit-id
 #: src/lib/components/layout/settings-level.ts
+#: src/lib/components/layout/use-shop-nav-menu.ts
 msgid "Store"
 msgstr "Doʻkon"
 
@@ -12118,6 +12128,10 @@ msgstr "Til"
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/saved-selections-menu.tsx
 msgid "Visible to"
 msgstr "Kimga ko‘rinadi"
+
+#: src/app/routes/_authenticated/_product-variants/components/add-variant-price.tsx
+msgid "For a sale or a group of customers, <0>create a price list</0>."
+msgstr "Chegirmali savdo yoki mijozlar guruhi uchun <0>narxlar ro‘yxatini yarating</0>."
 
 #: src/app/routes/_authenticated/_listings/listings.tsx
 msgid "My listings"

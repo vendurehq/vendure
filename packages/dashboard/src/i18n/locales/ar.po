@@ -1194,6 +1194,7 @@ msgstr "عنوان الفوترة الافتراضي"
 #: src/lib/components/shared/store-selector.tsx
 #: src/lib/hooks/use-scope-labels.ts
 #: src/lib/hooks/use-scope-switcher.ts
+#: src/lib/hooks/use-scope-switcher.ts
 msgid "All Stores"
 msgstr "جميع المتاجر"
 
@@ -2850,6 +2851,10 @@ msgstr "فشل تحميل العروض"
 #: src/lib/framework/dashboard-widget/low-stock-widget/index.tsx
 msgid "Stock threshold"
 msgstr "حد المخزون"
+
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+msgid "Create a customer pool"
+msgstr "إنشاء قاعدة عملاء"
 
 #~ msgid "Inherit from global settings"
 #~ msgstr "الوراثة من الإعدادات العامة"
@@ -8057,6 +8062,10 @@ msgstr "أكبر من"
 msgid "Metrics Widget"
 msgstr "أداة المقاييس"
 
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+msgid "To sell the products of another business in an existing Store, <0>add a Seller</0>."
+msgstr "لبيع منتجات نشاط تجاري آخر في متجر حالي، <0>أضف بائعًا</0>."
+
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 msgid "Retrying"
 msgstr "جارٍ إعادة المحاولة"
@@ -10964,6 +10973,7 @@ msgstr "مواقع المخزون"
 
 #. js-lingui-explicit-id
 #: src/lib/components/layout/settings-level.ts
+#: src/lib/components/layout/use-shop-nav-menu.ts
 msgid "Store"
 msgstr "المتجر"
 
@@ -12255,6 +12265,10 @@ msgstr "اللغة"
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/saved-selections-menu.tsx
 msgid "Visible to"
 msgstr "مرئي لـ"
+
+#: src/app/routes/_authenticated/_product-variants/components/add-variant-price.tsx
+msgid "For a sale or a group of customers, <0>create a price list</0>."
+msgstr "لتخفيض أو لمجموعة من العملاء، <0>أنشئ قائمة أسعار</0>."
 
 #: src/app/routes/_authenticated/_listings/listings.tsx
 msgid "My listings"

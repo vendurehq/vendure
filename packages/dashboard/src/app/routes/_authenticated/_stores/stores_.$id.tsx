@@ -131,10 +131,26 @@ function StoreDetailPage() {
                     blockId="main-form"
                     description={
                         creatingNewEntity ? (
-                            <Trans>
-                                Create a Store for separate orders and teams. For a new web shop, app or till
-                                that shares them, add a Sales Channel to the existing Store.
-                            </Trans>
+                            <>
+                                <Trans>
+                                    Create a Store for separate orders and teams. For a new web shop, app or
+                                    till that shares them, add a Sales Channel to the existing Store.
+                                </Trans>
+                                {hasPermissions(['CreateSeller']) && (
+                                    <>
+                                        {' '}
+                                        <Trans>
+                                            To sell the products of another business in an existing Store,{' '}
+                                            <TextLink
+                                                render={<Link to="/sellers/$id" params={{ id: 'new' }} />}
+                                            >
+                                                add a Seller
+                                            </TextLink>
+                                            .
+                                        </Trans>
+                                    </>
+                                )}
+                            </>
                         ) : undefined
                     }
                 >
@@ -182,10 +198,28 @@ function StoreDetailPage() {
                                 label={<Trans>Customer pool</Trans>}
                                 description={
                                     creatingNewEntity ? (
-                                        <Trans>
-                                            Stores in the same pool share customer accounts. Leave blank for
-                                            the default pool or choose a separate pool before taking orders.
-                                        </Trans>
+                                        <>
+                                            <Trans>
+                                                Stores in the same pool share customer accounts. Leave blank
+                                                for the default pool or choose a separate pool before taking
+                                                orders.
+                                            </Trans>
+                                            {hasPermissions(['CreateCustomerPool']) && (
+                                                <>
+                                                    {' '}
+                                                    <TextLink
+                                                        render={
+                                                            <Link
+                                                                to="/customer-pools/$id"
+                                                                params={{ id: 'new' }}
+                                                            />
+                                                        }
+                                                    >
+                                                        <Trans>Create a customer pool</Trans>
+                                                    </TextLink>
+                                                </>
+                                            )}
+                                        </>
                                     ) : undefined
                                 }
                                 render={({ field }) => (

@@ -1194,6 +1194,7 @@ msgstr "Standardrechnungsadresse"
 #: src/lib/components/shared/store-selector.tsx
 #: src/lib/hooks/use-scope-labels.ts
 #: src/lib/hooks/use-scope-switcher.ts
+#: src/lib/hooks/use-scope-switcher.ts
 msgid "All Stores"
 msgstr "Alle Shops"
 
@@ -2850,6 +2851,10 @@ msgstr "Angebote konnten nicht geladen werden"
 #: src/lib/framework/dashboard-widget/low-stock-widget/index.tsx
 msgid "Stock threshold"
 msgstr "Bestandsschwelle"
+
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+msgid "Create a customer pool"
+msgstr "Kundenpool erstellen"
 
 #~ msgid "Inherit from global settings"
 #~ msgstr "Von globalen Einstellungen übernehmen"
@@ -8057,6 +8062,10 @@ msgstr "größer als"
 msgid "Metrics Widget"
 msgstr "Metriken-Widget"
 
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+msgid "To sell the products of another business in an existing Store, <0>add a Seller</0>."
+msgstr "Um die Produkte eines anderen Unternehmens in einem bestehenden Shop zu verkaufen, <0>fügen Sie einen Verkäufer hinzu</0>."
+
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 msgid "Retrying"
 msgstr "Erneuter Versuch"
@@ -10964,6 +10973,7 @@ msgstr "Lagerorte"
 
 #. js-lingui-explicit-id
 #: src/lib/components/layout/settings-level.ts
+#: src/lib/components/layout/use-shop-nav-menu.ts
 msgid "Store"
 msgstr "Shop"
 
@@ -12255,6 +12265,10 @@ msgstr "Sprache"
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/saved-selections-menu.tsx
 msgid "Visible to"
 msgstr "Sichtbar für"
+
+#: src/app/routes/_authenticated/_product-variants/components/add-variant-price.tsx
+msgid "For a sale or a group of customers, <0>create a price list</0>."
+msgstr "Für eine Rabattaktion oder eine Gruppe von Kunden <0>erstellen Sie eine Preisliste</0>."
 
 #: src/app/routes/_authenticated/_listings/listings.tsx
 msgid "My listings"
