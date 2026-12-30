@@ -102,7 +102,8 @@ export interface DefaultOrderProcessOptions {
     /**
      * @description
      * Prevents transition to the `ArrangingPayment` state if the active Order has no shipping
-     * method set, or if the `checkout` pricing run reports a problem for one of its ShippingLines,
+     * method set, if none of its shipping methods ships the lines of one of its Sellers or the shop's
+     * own lines next to those of a Seller, or if the `checkout` pricing run reports a problem for one of its ShippingLines,
      * such as a ShippingMethod that is no longer eligible: see {@link OrderPricingReason}. With an
      * {@link OrderPricingStrategy} that doesn't set `reportsShippingProblems`, the eligibility of the
      * chosen ShippingMethods is also checked directly.
@@ -189,6 +190,22 @@ export interface DefaultOrderProcessOptions {
      * @default true
      */
     cancelSellerOrders?: boolean;
+}
+
+/**
+ * True if the Order has lines of a Seller, and the lines of one Seller, or the shop's own, have no
+ * ShippingLine. Each Seller ships its own lines, so the customer pays for the shipping of each. One
+ * line with a ShippingLine is enough, as a ShippingLineAssignmentStrategy may leave out a line which
+ * is not shipped, such as a digital product.
+ */
+function hasSellerWithoutShipping(order: Order): boolean {
+    const lines = order.lines.filter(line => line.quantity > 0);
+    if (lines.every(line => line.sellerId == null)) {
+        return false;
+    }
+    const sellerOf = (line: OrderLine) => String(line.sellerId ?? '');
+    const withShipping = new Set(lines.filter(line => line.shippingLineId != null).map(sellerOf));
+    return lines.some(line => !withShipping.has(sellerOf(line)));
 }
 
 /**
@@ -416,6 +433,9 @@ export function configureDefaultOrderProcess(options: DefaultOrderProcessOptions
                     (!order.shippingLines || order.shippingLines.length === 0)
                 ) {
                     return 'message.cannot-transition-to-payment-without-shipping-method';
+                }
+                if (options.arrangingPaymentRequiresShipping !== false && hasSellerWithoutShipping(order)) {
+                    return 'message.cannot-transition-to-payment-without-shipping-method-of-each-seller';
                 }
                 if (
                     options.arrangingPaymentRequiresPurchasableLines !== false &&

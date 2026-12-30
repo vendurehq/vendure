@@ -72,6 +72,7 @@ export function mapToSearchResult(ctx: RequestContext, raw: any, grouped: boolea
         price: priceOf(raw.minPrice, raw.maxPrice, raw.price),
         priceWithTax: priceOf(raw.minPriceWithTax, raw.maxPriceWithTax, raw.priceWithTax),
         enabled: toBoolean(raw.enabled),
+        sellerId: raw.defaultSellerId ?? undefined,
         currencyCode: (raw.currencyCode ?? null) as CurrencyCode,
         productVariantId: raw.productVariantId,
         productId: raw.productId,
@@ -142,10 +143,14 @@ export function parseCountPairs(value: unknown): Map<ID, number> {
     return result;
 }
 
-/** Whether the context sees an Asset of the given owner: see `ReadScope.owners` */
+/** Whether the result shows an Asset of the given owner: the rule of `isAssetShownWithHost()` */
 function isVisibleTo(ctx: RequestContext, ownerStoreId: ID | null, ownerSellerId: ID | null): boolean {
     const owners = getReadScope(ctx).owners;
     if (!owners) {
+        return true;
+    }
+    if (!ctx.isSellerContext && ownerSellerId != null) {
+        // The Store sells the Products of its Sellers, so it shows their images
         return true;
     }
     return owners.some(owner => {

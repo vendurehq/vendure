@@ -15,6 +15,7 @@ import {
     manualFulfillmentHandler,
     mergeConfig,
     Order,
+    OrderLine,
     OrderService,
     PaymentMethod,
     PriceList,
@@ -45,6 +46,7 @@ import {
     createFulfillmentDocument,
     createRoleDocument,
     transitFulfillmentDocument,
+    createAssetsDocument,
 } from './graphql/shared-definitions';
 import {
     activeOrderCustomerDocument,
@@ -196,6 +198,7 @@ describe('Multi-vendor orders', () => {
     let bobsParts: { sellerId: string; variantIds: string[] };
     let alicesWares: { sellerId: string; variantIds: string[] };
     let orderId: string;
+    let imageId: number;
 
     type OrderSuccessResult =
         | FragmentOf<typeof updatedOrderFragment>
@@ -283,6 +286,18 @@ describe('Multi-vendor orders', () => {
             },
         });
 
+        // The line of Bob has an image, which its copy on the seller Order keeps
+        const { createAssets } = await adminClient.fileUploadMutation({
+            mutation: createAssetsDocument,
+            filePaths: [path.join(__dirname, 'fixtures/assets/pps1.jpg')],
+            mapVariables: filePaths => ({ input: filePaths.map(() => ({ file: null })) }),
+        });
+        imageId = toNumericId((createAssets[0] as { id: string }).id);
+        await server.app
+            .get(TransactionalConnection)
+            .rawConnection.getRepository(OrderLine)
+            .update({ sellerId: toNumericId(bobsParts.sellerId) }, { featuredAsset: { id: imageId } });
+
         const { eligibleShippingMethods } = await shopClient.query(getEligibleShippingMethodsDocument);
 
         // The Store's own methods ship only the shop's lines, and the Order has none. Each Seller's
@@ -325,6 +340,26 @@ describe('Multi-vendor orders', () => {
         ]);
     });
 
+    it('needs a shipping method for the lines of each Seller before payment', async () => {
+        const { eligibleShippingMethods } = await shopClient.query(getEligibleShippingMethodsDocument);
+        const shippingMethodIds = eligibleShippingMethods.map(m => m.id);
+        const setMethods = (ids: string[]) =>
+            shopClient.query(setShippingMethodDocument, {
+                shippingMethods: ids.map(shippingMethodId => ({ shippingMethodId })),
+            });
+
+        // The customer would pay for the parcel of one Seller, and get those of both
+        await setMethods(shippingMethodIds.slice(0, 1));
+        const { transitionOrderToState } = await shopClient.query(transitionToStateDocument, {
+            state: 'ArrangingPayment',
+        });
+        expect((transitionOrderToState as { transitionError?: string }).transitionError).toBe(
+            'Cannot transition Order to the "ArrangingPayment" state without a ShippingMethod for the items of each Seller',
+        );
+
+        await setMethods(shippingMethodIds);
+    });
+
     it('completing checkout splits order', async () => {
         const { transitionOrderToState } = await shopClient.query(transitionToStateDocument, {
             state: 'ArrangingPayment',
@@ -360,6 +395,18 @@ describe('Multi-vendor orders', () => {
             [order?.storeId, order?.marketId, alicesWares.sellerId],
         ]);
         expect(order?.lines.map(l => l.sellerId)).toEqual([bobsParts.sellerId, alicesWares.sellerId]);
+    });
+
+    it('keeps the image of a line on the seller Order', async () => {
+        const lines = await server.app
+            .get(TransactionalConnection)
+            .rawConnection.getRepository(OrderLine)
+            .find({
+                where: { sellerId: toNumericId(bobsParts.sellerId) },
+                relations: { featuredAsset: true },
+            });
+        // The line of the aggregate Order and its copy
+        expect(lines.map(line => line.featuredAsset?.id)).toEqual([imageId, imageId]);
     });
 
     it('offers a seller Order the payment methods restricted to the Market and SalesChannel of its aggregate', async () => {

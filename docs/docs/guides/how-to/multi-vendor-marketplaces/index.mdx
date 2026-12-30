@@ -85,7 +85,7 @@ A Seller's offer is priced from the Seller's own price lists. In the example plu
 
 ## Assigning OrderLines to the correct Seller
 
-To split the Order later, each OrderLine must know the Seller whose offer it is. The customer chooses it when adding the line. The `sellerId` argument of the `addItemToOrder` mutation buys the offer of that Seller, which needs the Seller's `LISTED` Listing of the variant in the Store. Without a `sellerId`, the line is the shop's own offer. The `defaultOffer` of a ProductVariant gives the Seller of the buy box.
+To split the Order later, each OrderLine must know the Seller whose offer it is. The customer chooses it when adding the line. The `sellerId` argument of the `addItemToOrder` mutation buys the offer of that Seller, which needs the Seller's `LISTED` Listing of the variant in the Store. Without a `sellerId`, the line is the shop's own offer. The `defaultOffer` of a ProductVariant gives the Seller of the buy box, and so does the `sellerId` of a search result. To list the products of one Seller, pass its ID as the `sellerId` of the `SearchInput`.
 
 ```graphql
 mutation {
@@ -136,7 +136,7 @@ mutation SetShippingMethod($shippingMethods: [ShippingMethodSelectionInput!]!) {
 }
 ```
 
-The default [ShippingLineAssignmentStrategy](/reference/typescript-api/shipping/shipping-line-assignment-strategy/) assigns to each ShippingLine the lines which its method ships, so you do not need your own.
+The default [ShippingLineAssignmentStrategy](/reference/typescript-api/shipping/shipping-line-assignment-strategy/) assigns to each ShippingLine the lines which its method ships, so you do not need your own. The default [OrderProcess](/reference/typescript-api/orders/order-process/) refuses the move to `ArrangingPayment` when the lines of a Seller, or the shop's own lines next to them, have no ShippingLine. So a customer can't pay for one parcel and get several.
 
 ## Splitting orders & payment
 

@@ -2,8 +2,18 @@
 
 import { initialData } from '@tools/e2e/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
-import { SortOrder } from '@vendure/common/lib/generated-types';
-import { DefaultJobQueuePlugin, DefaultSearchPlugin, mergeConfig, UuidIdStrategy } from '@vendure/core';
+import { ListingStatus, SortOrder } from '@vendure/common/lib/generated-types';
+import {
+    DefaultJobQueuePlugin,
+    DefaultSearchPlugin,
+    Listing,
+    mergeConfig,
+    ProductVariant,
+    Seller,
+    Store,
+    TransactionalConnection,
+    UuidIdStrategy,
+} from '@vendure/core';
 import { createTestEnvironment } from '@vendure/testing';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -101,6 +111,42 @@ describe('Default search plugin with UUIDs', () => {
             'Slr Camera',
             'Tripod',
         ]);
+    });
+
+    describe('filter by Seller', () => {
+        const searchBySeller = async (sellerId: string) => {
+            const { search } = await shopClient.query(searchProductsShopDocument, {
+                input: { sellerId, groupByProduct: true },
+            });
+            expect(search.totalItems).toBe(search.items.length);
+            return search.items.map(i => i.productName);
+        };
+
+        it('finds what the Seller offers', async () => {
+            const connection = server.app.get(TransactionalConnection).rawConnection;
+            const store = await connection.getRepository(Store).findOneByOrFail({});
+            const variant = await connection
+                .getRepository(ProductVariant)
+                .findOneOrFail({ where: { product: { translations: { name: 'Orchid' } } } });
+            const seller = await connection.getRepository(Seller).save(new Seller({ name: 'Orchid seller' }));
+            await connection.getRepository(Listing).save(
+                new Listing({
+                    sellerId: seller.id,
+                    storeId: store.id,
+                    productVariantId: variant.id,
+                    status: ListingStatus.LISTED,
+                }),
+            );
+            expect(await searchBySeller(String(seller.id))).toEqual(['Orchid']);
+        });
+
+        it('finds nothing for a Seller which does not exist', async () => {
+            expect(await searchBySeller('9f0c1f0e-7a43-4a53-9d0a-2f1d4d5b6c7e')).toEqual([]);
+        });
+
+        it('finds nothing for an id which is not a UUID', async () => {
+            expect(await searchBySeller('abc')).toEqual([]);
+        });
     });
 
     it('applies buyer visibility with UUID ids', async () => {

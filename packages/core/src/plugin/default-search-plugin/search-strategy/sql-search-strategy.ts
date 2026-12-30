@@ -1,5 +1,5 @@
 import { SearchResult } from '@vendure/common/lib/generated-types';
-import { AssortmentMode } from '@vendure/common/lib/generated-types';
+import { AssortmentMode, ListingStatus } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
 import { unique } from '@vendure/common/lib/unique';
 import { ColumnMetadata } from 'typeorm/metadata/ColumnMetadata';
@@ -12,6 +12,7 @@ import { ConfigService } from '../../../config/config.service';
 import { getDatabaseType, isPostgresDialect } from '../../../connection/database-type';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { FacetValue } from '../../../entity/facet-value/facet-value.entity';
+import { Listing } from '../../../entity/listing/listing.entity';
 import { SalesChannel } from '../../../entity/sales-channel/sales-channel.entity';
 import { escapeQueryWithParameters } from '../../../migration-utils/migration-sql';
 import { getReadScope, isReadableOwned } from '../../../service/helpers/scope/owner-scope';
@@ -38,6 +39,8 @@ import {
     parseCountPairs,
     rangeOf,
 } from './search-strategy-utils';
+
+const UUID_PATTERN = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 /**
  * @description
@@ -195,6 +198,9 @@ export abstract class SqlSearchStrategy implements SearchStrategy {
         }
         for (const ids of collectionFilter) {
             where.push(childExists(SearchItemCollection, 'collectionId', ids));
+        }
+        if (input.sellerId != null) {
+            where.push(this.sellerOfferCondition(ctx, input.sellerId, si, e, param));
         }
         if (input.inStock != null && hasPrices && !grouped) {
             where.push(`${sp('inStock')} = ${param(input.inStock)}`);
@@ -414,6 +420,14 @@ export abstract class SqlSearchStrategy implements SearchStrategy {
                 `(SELECT ${this.dialect.idArray(`c.${e('collectionId')}`)} FROM ${table(SearchItemCollection)} c WHERE ${ofPage('c')}) AS ${e('collectionIds')}`,
                 `(SELECT ${this.dialect.idArray(`s.${e('storeId')}`)} FROM ${table(SearchPrice)} s WHERE ${storeIdsWhere}) AS ${e('storeIds')}`,
             ];
+            if (market) {
+                // The Seller of the buy box of the variant which the result names
+                lists.push(
+                    `(SELECT b.${e('sellerId')} FROM ${table(SearchPrice)} b WHERE b.${e('marketId')} = ${param(market.id)} ` +
+                        `AND b.${e('productId')} = paged.${e('productId')} ` +
+                        `AND b.${e('productVariantId')} = paged.${e('productVariantId')}) AS ${e('defaultSellerId')}`,
+                );
+            }
             // The stats are computed once. Joined without the hint, Postgres and SQLite would
             // evaluate them again for each row of the page. MySQL and MariaDB materialise an
             // aggregate once anyway.
@@ -452,6 +466,40 @@ export abstract class SqlSearchStrategy implements SearchStrategy {
                 rangeWithTax: rangeOf(first.rangeWithTaxMin, first.rangeWithTaxMax),
             },
         };
+    }
+
+    /**
+     * The condition that the Seller offers the variant at `si`: it has a `LISTED` Listing of it, in the
+     * Store of the request if there is one. It reads the Listings themselves, as the index has only
+     * the default offer of each variant.
+     */
+    private sellerOfferCondition(
+        ctx: RequestContext,
+        sellerId: ID,
+        si: (name: string) => string,
+        e: (name: string) => string,
+        param: (value: unknown) => string,
+    ): string {
+        const metadata = this.connection.rawConnection.getMetadata(Listing);
+        const column = (property: keyof Listing) => {
+            const found = metadata.findColumnWithPropertyPath(property);
+            if (!found) {
+                throw new Error(`Listing.${property} is not a column`);
+            }
+            return found;
+        };
+        if (column('sellerId').type === 'uuid' && !UUID_PATTERN.test(String(sellerId))) {
+            // No Seller has this id, and Postgres refuses to compare a uuid with it
+            return '1 = 0';
+        }
+        const l = (property: keyof Listing) => `l.${e(column(property).databaseName)}`;
+        const conditions = [
+            this.matchesIndexId('l', column('productVariantId'), 'productVariantId', si, e),
+            `${l('sellerId')} = ${param(sellerId)}`,
+            `${l('status')} = ${param(ListingStatus.LISTED)}`,
+            ...(ctx.store ? [`${l('storeId')} = ${param(ctx.store.id)}`] : []),
+        ];
+        return `EXISTS (SELECT 1 FROM ${e(metadata.tableName)} l WHERE ${conditions.join(' AND ')})`;
     }
 
     /**

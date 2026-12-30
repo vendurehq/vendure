@@ -3842,6 +3842,11 @@ export type SearchInput = {
     priceRangeWithTax?: InputMaybe<PriceRangeInput>;
     /** Only results which can be bought (true), or only those which cannot (false). See SearchResult.purchasable. Since 4.0.0 */
     purchasable?: InputMaybe<Scalars['Boolean']['input']>;
+    /**
+     * Only results which the Seller offers: those with a LISTED Listing of the Seller in the Store of the
+     * request. The price of a result is still that of its default offer. Since 4.0.0
+     */
+    sellerId?: InputMaybe<Scalars['ID']['input']>;
     skip?: InputMaybe<Scalars['Int']['input']>;
     sort?: InputMaybe<SearchResultSortParameter>;
     take?: InputMaybe<Scalars['Int']['input']>;
@@ -3906,6 +3911,14 @@ export type SearchResult = {
     purchasable: PurchasableStatus;
     /** A relevance score for the result. Differs between database implementations */
     score: Scalars['Float']['output'];
+    /** The Seller of the sellerId. Since 4.0.0 */
+    seller?: Maybe<Seller>;
+    /**
+     * The ID of the Seller of the default offer (the buy box) of the productVariantId, or null for the
+     * shop's own offer. Pass it to addItemToOrder to buy at the price of the default offer. In a grouped
+     * result, the offers of the other variants can be of other Sellers. Since 4.0.0
+     */
+    sellerId?: Maybe<Scalars['ID']['output']>;
     sku: Scalars['String']['output'];
     slug: Scalars['String']['output'];
 };

@@ -211,17 +211,13 @@ export class CustomFieldRelationResolverService {
 
         let relations: VendureEntity[] = [];
         if (allRelationIds.length > 0) {
-            const relationQb = this.connection
-                .getRepository(ctx, fieldDef.entity)
+            const repository = this.connection.getRepository(ctx, fieldDef.entity);
+            const relationQb = repository
                 .createQueryBuilder('relation')
                 .where('relation.id IN (:...allRelationIds)', { allRelationIds });
             await this.applyTargetScope(ctx, relationQb, fieldDef, entityName);
 
-            FindOptionsUtils.joinEagerRelations(
-                relationQb,
-                relationQb.alias,
-                relationQb.expressionMap.mainAlias!.metadata,
-            );
+            FindOptionsUtils.joinEagerRelations(relationQb, relationQb.alias, repository.metadata);
             relations = await relationQb.getMany();
         }
 
@@ -307,7 +303,7 @@ export class CustomFieldRelationResolverService {
                 restrictToStore(qb, scope.storeScope, qb.alias, storeId);
             }
         }
-        restrictToReadableOwnersAndCustomers(ctx, qb, qb.alias, scope);
+        restrictToReadableOwnersAndCustomers(ctx, qb, qb.alias, scope, undefined, true);
         if (scope.poolScoped) {
             const poolId = await getReadPoolId(ctx, this.connection);
             if (poolId != null) {

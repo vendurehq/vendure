@@ -52,8 +52,9 @@ import { findOneReadableOwned, findReadableOwnedByIds } from '../helpers/scope/o
 import {
     getReadScope,
     getDefaultCreateOwner,
+    isAssetShownWithHost,
     isReadableOwned,
-    readableOrUndefined,
+    shownWithHostOrUndefined,
 } from '../helpers/scope/owner-scope';
 import { StoredMedia, StoredMediaService } from '../helpers/stored-media/stored-media.service';
 import { TranslatableSaver } from '../helpers/translatable-saver/translatable-saver';
@@ -196,7 +197,7 @@ export class AssetService {
         }
         const featuredAsset = entityWithFeaturedAsset?.featuredAsset;
         // A shared entity can have a featured Asset owned by one Store, which other Stores do not see
-        return readableOrUndefined(ctx, featuredAsset);
+        return shownWithHostOrUndefined(ctx, featuredAsset);
     }
 
     /**
@@ -212,7 +213,7 @@ export class AssetService {
         if (!orderableAssets) {
             const entityType: Type<EntityWithAssets> = Object.getPrototypeOf(entity).constructor;
             // Only the host entity's id is matched here: the caller has already checked that the
-            // context may read it. The Assets are limited to those the context may read.
+            // context may read it. The Assets are limited to those it may see with that entity.
             const qb = this.connection
                 .getRepository(ctx, entityType)
                 .createQueryBuilder('entity')
@@ -222,21 +223,21 @@ export class AssetService {
                 .where('entity.id = :id', { id: entity.id });
             const entityWithAssets = await qb.getOne();
 
-            orderableAssets = (entityWithAssets?.assets ?? []).filter(oa => isReadableOwned(ctx, oa.asset));
+            orderableAssets = (entityWithAssets?.assets ?? []).filter(oa =>
+                isAssetShownWithHost(ctx, oa.asset),
+            );
         } else if (0 < orderableAssets.length) {
-            // The Assets are already loaded, but limited to those the context may read
+            // The Assets are already loaded, but limited to those the context may see with the entity
             if (orderableAssets.every(oa => oa.asset)) {
-                orderableAssets = orderableAssets.filter(oa => isReadableOwned(ctx, oa.asset));
+                orderableAssets = orderableAssets.filter(oa => isAssetShownWithHost(ctx, oa.asset));
             } else {
-                const readableAssets = await findReadableOwnedByIds(
-                    ctx,
-                    this.connection,
-                    Asset,
-                    orderableAssets.map(a => a.assetId),
-                    { loadEagerRelations: false },
-                );
+                const assets = await this.connection.getRepository(ctx, Asset).find({
+                    where: { id: In(orderableAssets.map(a => a.assetId)) },
+                    loadEagerRelations: false,
+                });
+                const shownAssets = assets.filter(asset => isAssetShownWithHost(ctx, asset));
                 orderableAssets = orderableAssets.filter(oa =>
-                    readableAssets.some(a => idsAreEqual(a.id, oa.assetId)),
+                    shownAssets.some(a => idsAreEqual(a.id, oa.assetId)),
                 );
             }
         } else {
