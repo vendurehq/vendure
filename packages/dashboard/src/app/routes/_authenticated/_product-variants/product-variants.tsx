@@ -9,7 +9,7 @@ import { ListPage } from '@/vdb/framework/page/list-page.js';
 import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
 import { RoleScope } from '@/vdb/utils/scope-permissions.js';
-import { isWithoutListStore } from '@/vdb/utils/scope.js';
+import { isWithoutListStore, isWithoutStore } from '@/vdb/utils/scope.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { createFileRoute } from '@tanstack/react-router';
 import { useDebounce } from '@uidotdev/usehooks';
@@ -89,9 +89,10 @@ function ProductVariantList() {
     const stores = useStoresColumn();
     const purchasableFilter = usePurchasableVariantFilter('product-variant-list', debouncedSearchTerm);
     const { scope, store } = useScope();
-    // The price which a buyer pays and the purchasable status exist per Store (global or Seller
-    // without a Store has none)
+    // The price which a buyer pays exists per Store (global or Seller without a Store has none)
     const hasNoStore = isWithoutListStore({ scope, store });
+    // So does the purchasable status. With a single Store, All Stores has the status of that Store.
+    const hasPurchasableStatus = !isWithoutStore({ scope, store });
     const basePrices = useBasePricesColumn({ isShown: hasNoStore });
     // A variant or product of the filter's Store opens in that Store, which can read it
     const storeSearch = useLocalStoreSearch();
@@ -159,7 +160,8 @@ function ProductVariantList() {
                 sku: true,
                 enabled: true,
                 stockLevels: true,
-                ...(hasNoStore ? {} : { priceWithTax: true, purchasable: true }),
+                ...(hasNoStore ? {} : { priceWithTax: true }),
+                ...(hasPurchasableStatus ? { purchasable: true } : {}),
                 ...basePrices.defaultVisibility,
                 ...stores.defaultVisibility,
             }}
@@ -225,15 +227,15 @@ function ProductVariantList() {
                 stockLevels: {
                     cell: ({ row: { original } }) => <StockLevelLabel stockLevels={original.stockLevels} />,
                 },
-                purchasable: hasNoStore
-                    ? disabledColumn
-                    : {
+                purchasable: hasPurchasableStatus
+                    ? {
                           header: t`Purchasable`,
                           meta: { width: '9rem' },
                           cell: ({ row: { original } }) => (
                               <PurchasableStatus status={original.purchasable} compact />
                           ),
-                      },
+                      }
+                    : disabledColumn,
             }}
             additionalColumns={{
                 ...storeFilter.additionalColumns,
