@@ -129,9 +129,11 @@ export class SharpAssetPreviewStrategy implements AssetPreviewStrategy {
                 if (maxWidth < width || maxHeight < height) {
                     image.resize(maxWidth, maxHeight, { fit: 'inside' });
                 }
+                // The image is only decoded by `toBuffer()`, which has to be awaited here
+                // for the `catch` block to handle an image which cannot be decoded.
                 if (mimeType === 'image/svg+xml') {
                     // Convert the SVG to a raster for the preview
-                    return image.toBuffer();
+                    return await image.toBuffer();
                 } else {
                     // sharp reports the container it detected, so `metadata.format`
                     // returns `jpeg` for both JPEG spellings and `heif` for AVIF.
@@ -140,15 +142,15 @@ export class SharpAssetPreviewStrategy implements AssetPreviewStrategy {
                     // `avifOptions` is not applied to it.
                     switch (metadata.format) {
                         case 'jpeg':
-                            return image.jpeg(this.config.jpegOptions).toBuffer();
+                            return await image.jpeg(this.config.jpegOptions).toBuffer();
                         case 'png':
-                            return image.png(this.config.pngOptions).toBuffer();
+                            return await image.png(this.config.pngOptions).toBuffer();
                         case 'webp':
-                            return image.webp(this.config.webpOptions).toBuffer();
+                            return await image.webp(this.config.webpOptions).toBuffer();
                         case 'gif':
-                            return image.gif(this.config.jpegOptions).toBuffer();
+                            return await image.gif(this.config.jpegOptions).toBuffer();
                         default:
-                            return image.toBuffer();
+                            return await image.toBuffer();
                     }
                 }
             } catch (err: any) {

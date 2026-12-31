@@ -58,6 +58,14 @@ describe('SharpAssetPreviewStrategy', () => {
         },
     );
 
+    it('falls back to the file icon for a truncated image', async () => {
+        const image = await createFrame(frameColors[0]).jpeg().toBuffer();
+
+        const preview = await generatePreview(image.subarray(0, -10), 'jpeg');
+
+        expect((await sharp(preview).metadata()).format).toBe('png');
+    });
+
     // #6689 — the preview of an animated WebP or GIF should not drop the animation
     describe('animated images', () => {
         it.each(['webp', 'gif'] as const)('keeps every frame of a %s', async format => {
@@ -103,6 +111,27 @@ describe('SharpAssetPreviewStrategy', () => {
 
             expect(await sharp(preview).metadata()).toMatchObject({ format: 'webp', ...testCase.dimensions });
             expect(await getFrameColors(preview)).toEqual([frameColors[0]]);
+        });
+
+        it('falls back to the file icon when a later frame is corrupt', async () => {
+            const createGifFrame = (pixelData: number[]) => [
+                ...[0x21, 0xf9, 4, 0, 10, 0, 0, 0],
+                ...[0x2c, 0, 0, 0, 0, 1, 0, 1, 0, 0],
+                ...[2, pixelData.length, ...pixelData, 0],
+            ];
+            // A 1x1 GIF with two frames, of which only the first has valid pixel data
+            const input = Buffer.from([
+                ...Buffer.from('GIF89a'),
+                ...[1, 0, 1, 0, 0x80, 0, 0, 255, 0, 0, 0, 0, 255],
+                ...createGifFrame([0x44, 0x01]),
+                ...createGifFrame([0xff, 0xff]),
+                0x3b,
+            ]);
+            expect((await sharp(input).metadata()).pages).toBe(2);
+
+            const preview = await generatePreview(input, 'gif');
+
+            expect((await sharp(preview).metadata()).format).toBe('png');
         });
     });
 });
