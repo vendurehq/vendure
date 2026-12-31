@@ -84,7 +84,9 @@
                     </vdr-form-field>
                 </td>
                 <td>
-                    <vdr-form-field>
+                    <vdr-form-field
+                        [errors]="{ tooManyDecimals: 'catalog.price-too-many-decimals' | translate }"
+                    >
                         <vdr-currency-input
                             formControlName="price"
                             [currencyCode]="currencyCode"
