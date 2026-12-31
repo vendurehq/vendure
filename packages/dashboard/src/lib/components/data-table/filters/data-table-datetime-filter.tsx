@@ -93,14 +93,13 @@ export function DataTableDateTimeFilter({
     const [value, setValue] = useState<Date | undefined>(parsed.value);
     const [startDate, setStartDate] = useState<Date | undefined>(parsed.startDate);
     const [endDate, setEndDate] = useState<Date | undefined>(parsed.endDate);
-    const [error, setError] = useState<string>('');
-
 
     useEffect(() => {
-        const result = buildDateTimeFilter(operator, value, startDate, endDate);
-        onChange(result.filter);
-        setError(result.error ?? '');
-    }, [operator, value, startDate, endDate, t]);
+        onChange(buildDateTimeFilter(operator, value, startDate, endDate).filter);
+    }, [operator, value, startDate, endDate]);
+
+    // Derived during render so that the message follows the active locale.
+    const { error } = buildDateTimeFilter(operator, value, startDate, endDate);
 
     const parseToDate = (input: unknown): Date | undefined => {
         if (input instanceof Date) {
