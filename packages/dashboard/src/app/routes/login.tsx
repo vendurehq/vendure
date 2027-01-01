@@ -1,8 +1,9 @@
 import { LoginForm } from '@/vdb/components/login/login-form.js';
 import { LoginBranding } from '@/vdb/components/shared/powered-by-vendure.js';
 import { useAuth } from '@/vdb/hooks/use-auth.js';
-import { createFileRoute, Navigate, redirect, useRouterState } from '@tanstack/react-router';
+import { getLoginRedirect } from '@/vdb/lib/login-redirect.js';
 import { z } from '@/vdb/lib/zod.js';
+import { createFileRoute, Navigate, redirect, useRouterState } from '@tanstack/react-router';
 
 const fallback = '/' as const;
 
@@ -12,7 +13,7 @@ export const Route = createFileRoute('/login')({
     }),
     beforeLoad: ({ context, search }) => {
         if (context.auth.isAuthenticated) {
-            throw redirect({ to: search.redirect || fallback });
+            throw redirect({ href: getLoginRedirect(search.redirect, window.location.origin) });
         }
     },
     component: LoginPage,
@@ -26,12 +27,12 @@ function LoginPage() {
 
     const onFormSubmit = (username: string, password: string) => {
         auth.login(username, password, () => {
-            navigate({ to: search.redirect || fallback });
+            navigate({ href: getLoginRedirect(search.redirect, window.location.origin) });
         });
     };
 
     if (auth.isAuthenticated) {
-        return <Navigate to={search.redirect || fallback} />;
+        return <Navigate to={fallback} href={getLoginRedirect(search.redirect, window.location.origin)} />;
     }
 
     const isVerifying = isLoading || auth.status === 'verifying';
