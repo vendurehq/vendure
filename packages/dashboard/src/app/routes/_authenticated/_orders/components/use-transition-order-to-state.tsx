@@ -10,7 +10,7 @@ import {
 } from '@/vdb/components/ui/dialog.js';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/vdb/components/ui/select.js';
 import { api } from '@/vdb/graphql/api.js';
-import { Trans } from '@lingui/react/macro';
+import { Trans, useLingui } from '@lingui/react/macro';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { ResultOf } from 'gql.tada';
 import { useState } from 'react';
@@ -84,6 +84,7 @@ export function useTransitionOrderToState(orderId: string | undefined) {
         });
         const [selectedState, setSelectedState] = useState<string | undefined>(undefined);
         const [transitionError, setTransitionError] = useState<string | undefined>(undefined);
+        const { t } = useLingui();
         if (!orderId) {
             return null;
         }
@@ -109,7 +110,7 @@ export function useTransitionOrderToState(orderId: string | undefined) {
                     </DialogDescription>
                     <Select items={Object.fromEntries(props.availableStates.map(state => [state, state]))} value={selectedState} onValueChange={(value) => { if (value != null) setSelectedState(value) }}>
                         <SelectTrigger>
-                            <SelectValue placeholder="Select a state" />
+                            <SelectValue placeholder={t`Select a state`} />
                         </SelectTrigger>
                         <SelectContent>
                             {props.availableStates.map(state => (

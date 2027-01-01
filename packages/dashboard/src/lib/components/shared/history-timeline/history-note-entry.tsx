@@ -51,7 +51,7 @@ export function HistoryNoteEntry(props: HistoryNoteEntryProps) {
                                     className="cursor-pointer text-destructive focus:text-destructive"
                                 >
                                     <TrashIcon className="mr-2 h-4 w-4" />
-                                    <span>Delete</span>
+                                    <Trans>Delete</Trans>
                                 </DropdownMenuItem>
                             </DropdownMenuContent>
                         </DropdownMenu>
