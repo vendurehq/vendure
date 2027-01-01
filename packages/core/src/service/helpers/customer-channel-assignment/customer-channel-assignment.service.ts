@@ -28,8 +28,10 @@ export class CustomerChannelAssignmentService {
      * request: a Customer the strategy declines to assign may still operate on the Channel for the
      * current session, just without a persisted membership.
      */
-    async tryAssignToActiveChannel(ctx: RequestContext): Promise<void> {
-        const userId = ctx.activeUserId;
+    async tryAssignToActiveChannel(
+        ctx: RequestContext,
+        userId: ID | undefined = ctx.activeUserId,
+    ): Promise<void> {
         if (!userId) {
             return;
         }
