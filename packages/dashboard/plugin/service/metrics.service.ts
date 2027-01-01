@@ -1,5 +1,13 @@
+import { TZDate } from '@date-fns/tz';
 import { Injectable } from '@nestjs/common';
-import { getDatabaseType, Logger, Order, RequestContext, TransactionalConnection } from '@vendure/core';
+import {
+    getDatabaseType,
+    Logger,
+    Order,
+    RequestContext,
+    TransactionalConnection,
+    UserInputError,
+} from '@vendure/core';
 import { addDays, differenceInCalendarDays, endOfDay, format, startOfDay } from 'date-fns';
 
 import {
@@ -43,10 +51,20 @@ export class MetricsService {
 
     async getMetrics(
         ctx: RequestContext,
-        { types, startDate, endDate }: DashboardMetricSummaryInput,
+        { types, startDate, endDate, timeZone }: DashboardMetricSummaryInput,
     ): Promise<DashboardMetricSummary[]> {
-        const calculatedStartDate = startOfDay(new Date(startDate));
-        const calculatedEndDate = endOfDay(new Date(endDate));
+        if (timeZone != null) {
+            try {
+                if (!timeZone) throw new RangeError();
+                new Intl.DateTimeFormat('en', { timeZone }).format();
+            } catch {
+                throw new UserInputError('error.invalid-metrics-timezone', { timeZone });
+            }
+        }
+        const calculatedStartDate = startOfDay(
+            timeZone ? new TZDate(startDate, timeZone) : new Date(startDate),
+        );
+        const calculatedEndDate = endOfDay(timeZone ? new TZDate(endDate, timeZone) : new Date(endDate));
         Logger.verbose(
             `Calculating metrics from ${calculatedStartDate.toISOString()} to ${calculatedEndDate.toISOString()} for channel ${
                 ctx.channel.token
@@ -80,10 +98,44 @@ export class MetricsService {
 
         const nrOfDays = differenceInCalendarDays(endDate, startDate) + 1;
 
-        const dateExpression = this.getDateExpression();
+        // CASE parameters occur in SELECT, GROUP BY and ORDER BY. Bound each
+        // query below SQLite's conservative 999-variable limit and avoid an
+        // increasingly expensive CASE for unrestricted custom date ranges.
+        if (startDate instanceof TZDate && nrOfDays > 90) {
+            const result = new Map<string, MetricData>();
+            for (let offset = 0; offset < nrOfDays; offset += 90) {
+                const chunkStart = startOfDay(addDays(startDate, offset));
+                const chunkEnd = offset + 90 < nrOfDays ? endOfDay(addDays(startDate, offset + 89)) : endDate;
+                const chunk = await this.loadData(ctx, chunkStart, chunkEnd);
+                chunk.forEach((value, key) => result.set(key, value));
+            }
+            return result;
+        }
+
+        // Use explicit UTC boundaries for each local day, including DST transitions.
+        // CASE keeps the aggregation portable across all supported databases.
+        const boundaries = Array.from({ length: nrOfDays }, (_, i) =>
+            startDate instanceof TZDate ? startOfDay(addDays(startDate, i)) : addDays(startDate, i),
+        );
+        const parameters: Record<string, any> = {};
+        const dateColumn = orderRepo.metadata.findColumnWithPropertyName('orderPlacedAt')!;
+        const databaseDate = (date: Date) =>
+            this.connection.rawConnection.driver.preparePersistentValue(new Date(date.getTime()), dateColumn);
+        const dateExpression =
+            startDate instanceof TZDate
+                ? `CASE ${boundaries
+                      .map((date, i) => {
+                          parameters[`dayStart${i}`] = databaseDate(date);
+                          parameters[`dayEnd${i}`] = databaseDate(startOfDay(addDays(date, 1)));
+                          parameters[`dayKey${i}`] = format(date, 'yyyy-MM-dd');
+                          return `WHEN order.orderPlacedAt >= :dayStart${i} AND order.orderPlacedAt < :dayEnd${i} THEN :dayKey${i}`;
+                      })
+                      .join(' ')} END`
+                : this.getDateExpression();
         const rows: RawMetricData[] = await orderRepo
             .createQueryBuilder('order')
             .select(dateExpression, 'date')
+            .setParameters(parameters)
             .addSelect('COUNT(order.id)', 'orderCount')
             .addSelect('COALESCE(SUM(order.subTotalWithTax + order.shippingWithTax), 0)', 'orderTotal')
             .addSelect(
@@ -92,8 +144,8 @@ export class MetricsService {
             )
             .innerJoin('order.channels', 'orderChannel')
             .where('orderChannel.id = :channelId', { channelId: ctx.channelId })
-            .andWhere('order.orderPlacedAt >= :startDate', { startDate: startDate.toISOString() })
-            .andWhere('order.orderPlacedAt <= :endDate', { endDate: endDate.toISOString() })
+            .andWhere('order.orderPlacedAt >= :startDate', { startDate: databaseDate(startDate) })
+            .andWhere('order.orderPlacedAt <= :endDate', { endDate: databaseDate(endDate) })
             .groupBy(dateExpression)
             .orderBy(dateExpression, 'ASC')
             .getRawMany();
@@ -117,13 +169,14 @@ export class MetricsService {
 
         // Create a map entry for each day in the range
         for (let i = 0; i < nrOfDays; i++) {
-            const currentDate = addDays(startDate, i);
+            const currentDate =
+                startDate instanceof TZDate ? startOfDay(addDays(startDate, i)) : addDays(startDate, i);
             const dateKey = format(currentDate, 'yyyy-MM-dd');
 
             const data = metricsByDate.get(dateKey);
 
             dataPerDay.set(dateKey, {
-                date: currentDate,
+                date: new Date(currentDate.getTime()),
                 orderCount: data?.orderCount ?? 0,
                 orderTotal: data?.orderTotal ?? 0,
                 averageOrderValue: data?.averageOrderValue ?? 0,
