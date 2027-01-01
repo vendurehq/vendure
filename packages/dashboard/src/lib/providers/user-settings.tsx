@@ -72,6 +72,13 @@ const defaultSettings: UserSettings = {
     tableSettings: {},
 };
 
+/**
+ * A failed save is retried this many times. The delay doubles with every retry, so the retries
+ * follow 1, 2 and 4 seconds after the previous failure.
+ */
+const MAX_SAVE_RETRIES = 3;
+const SAVE_RETRY_DELAY_MS = 1000;
+
 export interface UserSettingsContextType {
     /**
      * @description
@@ -222,6 +229,10 @@ export const UserSettingsProvider: React.FC<UserSettingsProviderProps> = ({ quer
     // that point are merged over the stored value once a later read succeeds.
     const failedReadSnapshotRef = useRef<UserSettings | null>(null);
     const [settingsInitializedAt, setSettingsInitializedAt] = useState<number>(0);
+    // The settings of the last save if it failed, and how many times in a row saving them has failed
+    const [failedSave, setFailedSave] = useState<{ settings: UserSettings; failureCount: number } | null>(
+        null,
+    );
 
     // Load settings from server on mount
     const {
@@ -252,7 +263,7 @@ export const UserSettingsProvider: React.FC<UserSettingsProviderProps> = ({ quer
     }, [settingsStoreIsAvailable, error]);
 
     // Mutation to save settings to server
-    const saveToServerMutation = useMutation({
+    const { mutate: saveToServer } = useMutation({
         mutationFn: (settingsToSave: UserSettings) =>
             api.mutate(setSettingsStoreValueDocument, {
                 input: { key: SETTINGS_STORE_KEY_USER_SETTINGS, value: settingsToSave },
@@ -261,10 +272,15 @@ export const UserSettingsProvider: React.FC<UserSettingsProviderProps> = ({ quer
             // Only update serverSettings after successful save. A null value means the session
             // was reset while this save was in flight, and the result must not restore it.
             setServerSettings(current => (current ? settingsSaved : current));
+            setFailedSave(null);
             saveInProgressRef.current = false;
         },
-        onError: error => {
+        onError: (error, settingsToSave) => {
             console.error('Failed to save user settings to server:', error);
+            setFailedSave(current => ({
+                settings: settingsToSave,
+                failureCount: current?.settings === settingsToSave ? current.failureCount + 1 : 1,
+            }));
             saveInProgressRef.current = false;
         },
     });
@@ -340,16 +356,29 @@ export const UserSettingsProvider: React.FC<UserSettingsProviderProps> = ({ quer
 
     // Save to server when settings differ from server state
     useEffect(() => {
-        if (settingsStoreIsAvailable && isReady && serverSettings && !saveInProgressRef.current) {
-            const serverDiffers = JSON.stringify(serverSettings) !== JSON.stringify(settings);
-
-            if (serverDiffers) {
-                saveInProgressRef.current = true;
-                saveToServerMutation.mutate(settings);
-                // Don't update serverSettings here - wait for mutation success
-            }
+        if (!settingsStoreIsAvailable || !isReady || !serverSettings || saveInProgressRef.current) {
+            return;
         }
-    }, [settings, serverSettings, isReady, saveToServerMutation]);
+        if (JSON.stringify(serverSettings) === JSON.stringify(settings)) {
+            return;
+        }
+        const save = () => {
+            saveInProgressRef.current = true;
+            saveToServer(settings);
+            // Don't update serverSettings here - wait for mutation success
+        };
+        // Every change creates a new settings object, so these settings have not failed to save yet
+        if (failedSave?.settings !== settings) {
+            save();
+            return;
+        }
+        if (failedSave.failureCount > MAX_SAVE_RETRIES) {
+            return;
+        }
+        // A new change or a logout runs the cleanup, which cancels the retry
+        const retryTimeout = setTimeout(save, SAVE_RETRY_DELAY_MS * 2 ** (failedSave.failureCount - 1));
+        return () => clearTimeout(retryTimeout);
+    }, [settings, serverSettings, isReady, settingsStoreIsAvailable, failedSave, saveToServer]);
 
     // Invalidate all queries when content language changes
     useEffect(() => {
