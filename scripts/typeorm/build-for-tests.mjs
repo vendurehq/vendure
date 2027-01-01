@@ -47,6 +47,14 @@ for (const { name, location } of order) {
         const executable = resolveLocalBin(command);
         if (!executable) {
             console.log(`  skipped: no local binary named "${command}"`);
+            // A skipped stage leaves the package unbuilt, and its e2e suite then fails
+            // with a missing-file error that reads like a TypeORM incompatibility. The
+            // script still exits 0, so this annotation is what puts it on the run page.
+            if (process.env.GITHUB_ACTIONS) {
+                console.log(
+                    `::error title=Build stage skipped::${name}: no local binary named "${command}" for "${stage}", so this stage did not run.`,
+                );
+            }
             failed.push(`${name}: ${stage}`);
             continue;
         }
@@ -81,25 +89,41 @@ process.exit(0);
 
 /**
  * Returns the `ci` script's stages, split on `&&` so each runs regardless of
- * whether the previous one exited non-zero. One level of `npm run <script>`
- * indirection is followed, which covers the `ci` -> `build` alias the packages
- * use. Splitting on `&&` assumes no build command contains `&&` inside a quoted
- * argument, which holds for every package script in this repo.
+ * whether the previous one exited non-zero. A stage that is itself
+ * `npm run <script>` (also `bun run` and `yarn run`) is replaced by that script's
+ * stages, however deep. That covers the plain `ci` -> `build` alias and a compound
+ * `ci` such as `npm run check-types && npm run build`. Without it, the stage would
+ * be looked up as a binary named `npm`, which is not in any `.bin` directory, and
+ * the package would not be built. Splitting on `&&` assumes no build command
+ * contains `&&` inside a quoted argument, which holds for every package script in
+ * this repo.
  */
 function resolveBuildStages(manifest) {
     const scripts = manifest.scripts ?? {};
-    let script = scripts.ci;
-    if (!script) {
+    if (!scripts.ci) {
         return [];
     }
-    const alias = /^(?:npm|bun|yarn) run ([\w:-]+)$/.exec(script.trim());
-    if (alias && scripts[alias[1]]) {
-        script = scripts[alias[1]];
-    }
+    return expandScript(scripts.ci, scripts, new Set(['ci']));
+}
+
+/**
+ * Splits `script` on `&&` and expands each stage that runs another package script.
+ * `visiting` holds the scripts being expanded, so a script that runs itself ends
+ * as a stage instead of looping forever.
+ */
+function expandScript(script, scripts, visiting) {
     return script
         .split('&&')
         .map(stage => stage.trim())
-        .filter(Boolean);
+        .filter(Boolean)
+        .flatMap(stage => {
+            const run = /^(?:npm|bun|yarn) run ([\w:-]+)$/.exec(stage);
+            const name = run?.[1];
+            if (!name || !scripts[name] || visiting.has(name)) {
+                return [stage];
+            }
+            return expandScript(scripts[name], scripts, new Set([...visiting, name]));
+        });
 }
 
 /**
