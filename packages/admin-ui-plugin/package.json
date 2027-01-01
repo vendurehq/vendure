@@ -34,6 +34,7 @@
         "typescript": "5.8.2"
     },
     "dependencies": {
+        "@nestjs/graphql": "~14.0.0",
         "date-fns": "^4.0.0",
         "express-rate-limit": "^7.5.0",
         "fs-extra": "^11.2.0"
