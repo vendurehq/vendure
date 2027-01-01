@@ -289,4 +289,39 @@ describe('transformImage with animated images', () => {
         expect(metadata.pageHeight).toBe(24);
         expect(metadata.delay).toEqual([250, 250, 250, 250]);
     });
+
+    it('keeps every frame when cropping an animated WebP', async () => {
+        const input = await createAnimatedWebp();
+        const result = await transformImage(input, {
+            width: 32,
+            height: 32,
+            mode: 'crop',
+            quality: undefined,
+            format: undefined,
+            fpx: undefined,
+            fpy: undefined,
+        });
+        const metadata = await sharp(await result.toBuffer(), { animated: true }).metadata();
+        expect(metadata.format).toBe('webp');
+        expect(metadata.pages).toBe(4);
+        expect(metadata.width).toBe(32);
+        expect(metadata.pageHeight).toBe(32);
+    });
+
+    it('does not stack frames when converting an animated WebP to PNG', async () => {
+        const input = await createAnimatedWebp();
+        const result = await transformImage(input, {
+            width: 32,
+            height: 32,
+            mode: 'resize',
+            quality: undefined,
+            format: 'png',
+            fpx: undefined,
+            fpy: undefined,
+        });
+        const metadata = await sharp(await result.toBuffer()).metadata();
+        expect(metadata.format).toBe('png');
+        expect(metadata.width).toBe(32);
+        expect(metadata.height).toBe(24);
+    });
 });
