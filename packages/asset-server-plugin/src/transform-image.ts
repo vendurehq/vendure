@@ -16,16 +16,23 @@ export async function transformImage(
     parameters: ImageTransformParameters,
 ): Promise<sharp.Sharp> {
     const { width, height, mode, format } = parameters;
+    const inputMetadata = await sharp(originalImage).metadata();
+    // Only WebP/GIF output can retain animation. Loading every frame for
+    // other output formats (e.g. PNG/JPEG) would stack the frames into a
+    // single tall image, so those keep only the first frame, as before.
+    const effectiveFormat = format ?? inputMetadata.format;
+    const keepAnimation =
+        (inputMetadata.pages ?? 1) > 1 && (effectiveFormat === 'webp' || effectiveFormat === 'gif');
     const options: ResizeOptions = {};
     if (mode === 'crop') {
-        options.position = sharp.strategy.entropy;
+        // The entropy strategy is not supported for multi-page images and
+        // throws, so animated inputs fall back to a centre crop.
+        options.position = keepAnimation ? 'centre' : sharp.strategy.entropy;
     } else {
         options.fit = 'inside';
     }
 
-    // `animated: true` keeps every frame of animated WebP/GIF inputs;
-    // without it sharp loads only the first frame.
-    const image = sharp(originalImage, { animated: true }).rotate();
+    const image = sharp(originalImage, { animated: keepAnimation }).rotate();
 
     // Merge alpha transparency channel with the specified background color
     if (parameters.backgroundColor) {
