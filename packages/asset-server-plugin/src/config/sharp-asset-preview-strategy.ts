@@ -118,10 +118,16 @@ export class SharpAssetPreviewStrategy implements AssetPreviewStrategy {
 
         if (assetType === AssetType.IMAGE) {
             try {
-                const image = sharp(data, { failOn: 'truncated' }).rotate();
+                // `animated: true` keeps every frame of animated WebP/GIF inputs;
+                // without it sharp loads only the first frame.
+                const image = sharp(data, { failOn: 'truncated', animated: true }).rotate();
                 const metadata = await image.metadata();
                 const width = metadata.width || 0;
-                const height = metadata.height || 0;
+                // For animated images `height` is all frames stacked;
+                // `pageHeight` is the height of a single frame. Comparing
+                // against the stacked height would resize (and upscale)
+                // previews that already fit within the maximum size.
+                const height = metadata.pageHeight ?? metadata.height ?? 0;
                 if (maxWidth < width || maxHeight < height) {
                     image.resize(maxWidth, maxHeight, { fit: 'inside' });
                 }
@@ -142,7 +148,7 @@ export class SharpAssetPreviewStrategy implements AssetPreviewStrategy {
                         case 'webp':
                             return image.webp(this.config.webpOptions).toBuffer();
                         case 'gif':
-                            return image.gif(this.config.jpegOptions).toBuffer();
+                            return image.gif(this.config.gifOptions).toBuffer();
                         default:
                             return image.toBuffer();
                     }
