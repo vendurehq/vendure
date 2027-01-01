@@ -4,6 +4,7 @@ import { Job, JobType, Queue, QueueEvents } from 'bullmq';
 import Redis, { Cluster } from 'ioredis';
 
 import { BULLMQ_PLUGIN_OPTIONS, loggerCtx } from './constants';
+import { addIfNotIndexed } from './scripts/add-if-not-indexed';
 import { BullMQPluginOptions } from './types';
 import { getPrefix } from './utils';
 
@@ -195,8 +196,13 @@ export class JobListIndexService {
         }
         Logger.debug('Starting migration of existing jobs to indexed sets...', loggerCtx);
         // Get counts of jobs in each state
-        const counts = await this.queue.getJobCounts();
+        const counts = await this.queue.getJobCounts(...this.allStates);
         Logger.debug(`Found job counts: ${JSON.stringify(counts)}`, loggerCtx);
+
+        this.redis.defineCommand(addIfNotIndexed.name, {
+            numberOfKeys: addIfNotIndexed.numberOfKeys,
+            lua: addIfNotIndexed.script,
+        });
 
         let totalMigrated = 0;
 
@@ -264,7 +270,21 @@ export class JobListIndexService {
                             const args = batch
                                 .flatMap(job => [job.timestamp, job.id])
                                 .filter((id): id is string | number => id != null);
-                            pipeline.zadd(indexedKey, ...args);
+                            // A worker takes waiting jobs while we index them, so do not re-add
+                            // one which has been removed or which an event has moved to another state.
+                            if (state === 'wait') {
+                                const otherKeys = this.allStates
+                                    .filter(otherState => otherState !== state)
+                                    .map(otherState => this.createSortedSetKey(queueName, otherState));
+                                (pipeline as any)[addIfNotIndexed.name](
+                                    indexedKey,
+                                    ...otherKeys,
+                                    this.createQueueItemKey(''),
+                                    ...args,
+                                );
+                            } else {
+                                pipeline.zadd(indexedKey, ...args);
+                            }
                         }
                         await pipeline.exec();
                         totalMigrated += queueJobs.length;
