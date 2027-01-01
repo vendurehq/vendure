@@ -117,11 +117,12 @@ export const defaultFulfillmentProcess: FulfillmentProcess<FulfillmentState> = {
 
         await Promise.all(historyEntryPromises);
 
-        await Promise.all(
-            orders.map(order =>
-                handleFulfillmentStateTransitByOrder(ctx, order, fulfillment, fromState, toState),
-            ),
-        );
+        // Each transition opens its own savepoint on the shared connection, so these must run
+        // one after another. Running them concurrently made a fulfillment spanning more than
+        // one order fail with `savepoint "typeorm_N" does not exist`.
+        for (const order of orders) {
+            await handleFulfillmentStateTransitByOrder(ctx, order, fulfillment, fromState, toState);
+        }
     },
 };
 
