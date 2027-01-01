@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
-import { manualFulfillmentHandler } from '@vendure/core';
+import { manualFulfillmentHandler, mergeConfig } from '@vendure/core';
 import { createErrorResultGuard, createTestEnvironment, ErrorResultGuard } from '@vendure/testing';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -25,12 +25,13 @@ describe('Fulfillment spanning more than one order', () => {
         input => !!input.id,
     );
 
-    const { server, adminClient, shopClient } = createTestEnvironment({
-        ...testConfig,
-        paymentOptions: {
-            paymentMethodHandlers: [testSuccessfulPaymentMethod],
-        },
-    });
+    const { server, adminClient, shopClient } = createTestEnvironment(
+        mergeConfig(testConfig(), {
+            paymentOptions: {
+                paymentMethodHandlers: [testSuccessfulPaymentMethod],
+            },
+        }),
+    );
 
     let orderLineIdA: string;
     let orderLineIdB: string;
@@ -51,7 +52,9 @@ describe('Fulfillment spanning more than one order', () => {
         });
         await adminClient.asSuperAdmin();
 
-        const { customers } = await adminClient.query(getCustomerListDocument, { options: { take: 2 } });
+        const { customers } = await adminClient.query(getCustomerListDocument, {
+            options: { take: 2 },
+        });
 
         const placeOrder = async (emailAddress: string, productVariantId: string) => {
             await shopClient.asUserWithCredentials(emailAddress, 'test');
