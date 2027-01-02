@@ -5,21 +5,29 @@ import {
     type CreateAddressInput,
     ErrorCode,
     GlobalFlag,
+    HistoryEntryType,
     LanguageCode,
     StockMovementType,
 } from '@vendure/common/lib/generated-types';
 import { pick } from '@vendure/common/lib/pick';
 import {
+    defaultFulfillmentProcess,
     DefaultOrderPlacedStrategy,
     EventBus,
+    FulfillmentLine,
+    FulfillmentStateTransitionEvent,
+    HistoryService,
     manualFulfillmentHandler,
     mergeConfig,
     type Order,
+    OrderHistoryEntry,
+    OrderService,
     type OrderState,
     PaymentMethodHandler,
     Release,
     type RequestContext,
     RequestContextService,
+    Sale,
     StockLevel,
     StockLevelService,
     StockMovementService,
@@ -34,7 +42,7 @@ import {
 } from '@vendure/testing';
 import path from 'path';
 import { firstValueFrom, timeout } from 'rxjs';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { initialData } from '../../../e2e-common/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
@@ -135,6 +143,15 @@ describe('Stock control', () => {
                 testSuccessfulPaymentMethod,
                 twoStagePaymentMethod,
                 delayedSettlePaymentMethod,
+            ],
+        },
+        shippingOptions: {
+            process: [
+                {
+                    ...defaultFulfillmentProcess,
+                    onTransitionStart: (...args) => defaultFulfillmentProcess.onTransitionStart!(...args),
+                    onTransitionEnd: (...args) => defaultFulfillmentProcess.onTransitionEnd!(...args),
+                } satisfies typeof defaultFulfillmentProcess,
             ],
         },
         orderOptions: {
@@ -2016,6 +2033,370 @@ describe('Stock control', () => {
             const cancelled = await cancelUnits(orderId, lineId, 1);
             expect(cancelled.state).toBe('Cancelled');
             await expectAllocatedDelta(0, 0);
+        });
+
+        async function requestFulfillment(lineId: string, quantities: number[]) {
+            const { addFulfillmentToOrder } = await adminClient.query(createFulfillmentDocument, {
+                input: {
+                    lines: quantities.map(quantity => ({ orderLineId: lineId, quantity })),
+                    handler: {
+                        code: manualFulfillmentHandler.code,
+                        arguments: [
+                            { name: 'method', value: 'test method' },
+                            { name: 'trackingCode', value: 'ABC123' },
+                        ],
+                    },
+                },
+            });
+            return addFulfillmentToOrder;
+        }
+
+        async function fulfill(lineId: string, ...quantities: number[]) {
+            const addFulfillmentToOrder = await requestFulfillment(lineId, quantities);
+            fulfillmentGuard.assertSuccess(addFulfillmentToOrder);
+            return addFulfillmentToOrder.id;
+        }
+
+        async function onHandByLocation() {
+            const { productVariant } = await adminClient.query(testGetStockLevelsForVariantDocument, {
+                id: variantId,
+            });
+            return new Map(productVariant!.stockLevels.map(l => [l.stockLocationId, l.stockOnHand]));
+        }
+
+        async function createWithoutSale(lineId: string) {
+            const before = await onHandByLocation();
+            const veto = vi
+                .spyOn(manualFulfillmentHandler, 'onFulfillmentTransition')
+                .mockReturnValueOnce(false);
+            try {
+                const id = await fulfill(lineId, 1);
+                expect(veto).toHaveBeenCalledOnce();
+                expect(await onHandByLocation()).toEqual(before);
+                return id;
+            } finally {
+                veto.mockRestore();
+            }
+        }
+
+        // #6578 - a handler may veto Created -> Pending and allow it on a later attempt.
+        it('ignores a fulfillment that has not created any sales', async () => {
+            const { lineId } = await placeOrderAllocatedAtTwoLocations();
+            await createWithoutSale(lineId);
+            const before = await onHandByLocation();
+            const id = await fulfill(lineId, 1);
+            const { transitionFulfillmentToState } = await adminClient.query(
+                transitionFulfillmentToStateDocument,
+                { id, state: 'Cancelled' },
+            );
+            expect(transitionFulfillmentToState).toMatchObject({ state: 'Cancelled' });
+            expect(await onHandByLocation()).toEqual(before);
+            await expectAllocatedDelta(1, 1);
+        });
+
+        it('reverses the right sale when fulfillments reach Pending out of creation order', async () => {
+            const { lineId } = await placeOrderAllocatedAtTwoLocations();
+            const first = await createWithoutSale(lineId);
+            const before = await onHandByLocation();
+            const second = await fulfill(lineId, 1);
+            const afterSecond = await onHandByLocation();
+            const { transitionFulfillmentToState } = await adminClient.query(
+                transitionFulfillmentToStateDocument,
+                { id: first, state: 'Pending' },
+            );
+            expect(transitionFulfillmentToState).toMatchObject({ state: 'Pending' });
+            await expectAllocatedDelta(0, 0);
+            await adminClient.query(transitionFulfillmentToStateDocument, { id: first, state: 'Cancelled' });
+            expect(await onHandByLocation()).toEqual(afterSecond);
+            await expectAllocatedDelta(0, 1);
+            await adminClient.query(transitionFulfillmentToStateDocument, { id: second, state: 'Cancelled' });
+            expect(await onHandByLocation()).toEqual(before);
+            await expectAllocatedDelta(1, 1);
+        });
+
+        // #6578 - two fulfillments of the same line can draw from different locations.
+        it('restores only the second fulfillment to its original location', async () => {
+            const { lineId } = await placeOrderAllocatedAtTwoLocations(3);
+            await fulfill(lineId, 1);
+            const afterFirst = await onHandByLocation();
+            const id = await fulfill(lineId, 2);
+            const { transitionFulfillmentToState } = await adminClient.query(
+                transitionFulfillmentToStateDocument,
+                { id, state: 'Cancelled' },
+            );
+            expect(transitionFulfillmentToState).toMatchObject({ state: 'Cancelled' });
+            expect(await onHandByLocation()).toEqual(afterFirst);
+            await expectAllocatedDelta(0, 2);
+        });
+
+        it('reverses a split sale after a later fulfillment and a repeated line', async () => {
+            const { lineId } = await placeOrderAllocatedAtTwoLocations(4);
+            const before = await onHandByLocation();
+            const first = await fulfill(lineId, 2);
+            const second = await fulfill(lineId, 1, 1);
+            await adminClient.query(transitionFulfillmentToStateDocument, { id: first, state: 'Cancelled' });
+            const after = await onHandByLocation();
+            expect(after.get(defaultLocationId)).toBe(before.get(defaultLocationId));
+            expect(after.get(secondLocationId)).toBe(before.get(secondLocationId)! - 2);
+            await expectAllocatedDelta(1, 1);
+            await adminClient.query(transitionFulfillmentToStateDocument, { id: second, state: 'Cancelled' });
+            expect(await onHandByLocation()).toEqual(before);
+            await expectAllocatedDelta(1, 3);
+        });
+
+        it('rejects a fulfillment after a historical split sale overstated consumption', async () => {
+            const { lineId } = await placeOrderAllocatedAtTwoLocations(4);
+            const orderLineId = lineId.replace(/^T_/, '');
+            await fulfill(lineId, 2);
+            const db = server.app.get(TransactionalConnection).rawConnection;
+            const sales = db.getRepository(Sale);
+            const where = { orderLine: { id: orderLineId } };
+            // Older versions recorded the entire sale on each location's row.
+            const split = await sales.find({ where });
+            expect(split).toHaveLength(2);
+            for (const sale of split) {
+                await sales.update(sale.id, { quantity: -2 });
+            }
+            const before = await onHandByLocation();
+            await expect(fulfill(lineId, 2)).rejects.toThrow(/stock movements/i);
+            expect(await onHandByLocation()).toEqual(before);
+            await expectAllocatedDelta(0, 2);
+            expect(await sales.count({ where })).toBe(2);
+            expect(await db.getRepository(FulfillmentLine).countBy({ orderLineId })).toBe(1);
+        });
+
+        it('protects the sale references from history updates and deletion', async () => {
+            const { lineId, orderId } = await placeOrderAllocatedAtTwoLocations();
+            const id = await fulfill(lineId, 1);
+            const ctx = await server.app.get(RequestContextService).create({ apiType: 'admin' });
+            const service = server.app.get(HistoryService);
+            const type = HistoryEntryType.ORDER_FULFILLMENT_TRANSITION;
+            const entry = await server.app
+                .get(TransactionalConnection)
+                .getRepository(ctx, OrderHistoryEntry)
+                .findOneByOrFail({ type, order: { id: orderId.replace(/^T_/, '') } });
+            await expect(
+                service
+                    .updateOrderHistoryEntry(ctx, {
+                        ctx,
+                        entryId: entry.id,
+                        type,
+                        data: { ...entry.data, saleIdsByLine: {} },
+                    })
+                    .then(() => undefined),
+            ).rejects.toThrow(/fulfillment-stock-history/);
+            await expect(service.deleteOrderHistoryEntry(ctx, entry.id)).rejects.toThrow(
+                /fulfillment-stock-history/,
+            );
+            await service.updateOrderHistoryEntry(ctx, { ctx, entryId: entry.id, type, isPublic: false });
+            const { transitionFulfillmentToState } = await adminClient.query(
+                transitionFulfillmentToStateDocument,
+                { id, state: 'Cancelled' },
+            );
+            expect(transitionFulfillmentToState).toMatchObject({ state: 'Cancelled' });
+        });
+
+        it('checks a missing sale before the carrier can cancel a shipment', async () => {
+            const { lineId } = await placeOrderAllocatedAtTwoLocations();
+            const id = await fulfill(lineId, 1);
+            const db = server.app.get(TransactionalConnection).rawConnection;
+            const sales = db.getRepository(Sale);
+            const sale = await sales.findOneByOrFail({ orderLine: { id: lineId.replace(/^T_/, '') } });
+            await sales.remove(sale);
+            const before = await onHandByLocation();
+            const carrier = vi.spyOn(manualFulfillmentHandler, 'onFulfillmentTransition');
+            try {
+                const { transitionFulfillmentToState } = await adminClient.query(
+                    transitionFulfillmentToStateDocument,
+                    { id, state: 'Cancelled' },
+                );
+                expect(transitionFulfillmentToState).toMatchObject({
+                    errorCode: ErrorCode.FULFILLMENT_STATE_TRANSITION_ERROR,
+                    transitionError: expect.stringContaining(
+                        `Cannot reconcile stock movements for OrderLine ${lineId.replace(/^T_/, '')}.`,
+                    ),
+                });
+                expect(carrier.mock.calls.length).toBe(0);
+                expect(await onHandByLocation()).toEqual(before);
+            } finally {
+                carrier.mockRestore();
+            }
+        });
+
+        it('allows a partial sale to be cancelled while inventory is untracked', async () => {
+            const { lineId } = await placeOrderAllocatedAtTwoLocations();
+            const orderLineId = lineId.replace(/^T_/, '');
+            const ctx = await server.app.get(RequestContextService).create({ apiType: 'admin' });
+            const connection = server.app.get(TransactionalConnection);
+            await connection.withTransaction(ctx, txCtx =>
+                server.app
+                    .get(StockMovementService)
+                    .createReleasesForOrderLines(txCtx, [{ orderLineId, quantity: 1 }]),
+            );
+            await adminClient.query(updateProductVariantsDocument, {
+                input: [{ id: variantId, trackInventory: GlobalFlag.FALSE }],
+            });
+            const before = await onHandByLocation();
+            const id = await fulfill(lineId, 2);
+            const sales = await connection
+                .getRepository(ctx, Sale)
+                .findBy({ orderLine: { id: orderLineId } });
+            expect(sales.map(sale => sale.quantity)).toEqual([-1]);
+            const { transitionFulfillmentToState } = await adminClient.query(
+                transitionFulfillmentToStateDocument,
+                { id, state: 'Cancelled' },
+            );
+            expect(transitionFulfillmentToState).toMatchObject({ state: 'Cancelled' });
+            expect(await onHandByLocation()).toEqual(before);
+        });
+
+        it('rolls back a new fulfillment if its first transition returns an error', async () => {
+            const { lineId } = await placeOrderAllocatedAtTwoLocations();
+            const orderLineId = lineId.replace(/^T_/, '');
+            const handler = vi
+                .spyOn(manualFulfillmentHandler, 'onFulfillmentTransition')
+                .mockReturnValueOnce('Cannot transition this shipment');
+            try {
+                await expect(requestFulfillment(lineId, [1])).resolves.toMatchObject({
+                    errorCode: ErrorCode.FULFILLMENT_STATE_TRANSITION_ERROR,
+                });
+                expect(handler).toHaveBeenCalledOnce();
+            } finally {
+                handler.mockRestore();
+            }
+            const db = server.app.get(TransactionalConnection).rawConnection;
+            expect(await db.getRepository(FulfillmentLine).countBy({ orderLineId })).toBe(0);
+            await expectAllocatedDelta(1, 1);
+        });
+
+        it('prevents a blocking handler from selling the same allocation twice', async () => {
+            const { lineId } = await placeOrderAllocatedAtTwoLocations();
+            const orderLineId = lineId.replace(/^T_/, '');
+            const before = await onHandByLocation();
+            const orderService = server.app.get(OrderService);
+            let attempted = false;
+            server.app.get(EventBus).registerBlockingEventHandler({
+                event: FulfillmentStateTransitionEvent,
+                id: 'nested-fulfillment-for-same-line',
+                handler: async event => {
+                    if (
+                        attempted ||
+                        !event.fulfillment.lines.some(l => String(l.orderLineId) === orderLineId)
+                    ) {
+                        return;
+                    }
+                    attempted = true;
+                    const lines = [{ orderLineId, quantity: 1 }];
+                    await expect(
+                        server.app.get(StockMovementService).createReleasesForOrderLines(event.ctx, lines),
+                    ).rejects.toThrow('error.pending-sale');
+                    await expect(
+                        orderService.createFulfillment(event.ctx, {
+                            lines,
+                            handler: {
+                                code: manualFulfillmentHandler.code,
+                                arguments: [
+                                    { name: 'method', value: 'nested' },
+                                    { name: 'trackingCode', value: 'nested' },
+                                ],
+                            },
+                        }),
+                    ).rejects.toThrow('error.pending-sale');
+                },
+            });
+            await fulfill(lineId, 1);
+            expect(attempted).toBe(true);
+            await expectAllocatedDelta(0, 1);
+            await fulfill(lineId, 1);
+            await expectAllocatedDelta(0, 0);
+            const after = await onHandByLocation();
+            expect(after.get(defaultLocationId)).toBe(before.get(defaultLocationId)! - 1);
+            expect(after.get(secondLocationId)).toBe(before.get(secondLocationId)! - 1);
+        });
+
+        it('checks the allocated quantity before asking the carrier to create a shipment', async () => {
+            const { lineId } = await placeOrderAllocatedAtTwoLocations(3);
+            const orderLineId = lineId.replace(/^T_/, '');
+            const ctx = await server.app.get(RequestContextService).create({ apiType: 'admin' });
+            const connection = server.app.get(TransactionalConnection);
+            await connection.withTransaction(ctx, txCtx =>
+                server.app
+                    .get(StockMovementService)
+                    .createReleasesForOrderLines(txCtx, [{ orderLineId, quantity: 1 }]),
+            );
+            const before = await onHandByLocation();
+            const carrier = vi.spyOn(manualFulfillmentHandler, 'createFulfillment');
+            try {
+                await expect(fulfill(lineId, 3)).rejects.toThrow(/allocated stock/i);
+                expect(carrier.mock.calls.length).toBe(0);
+            } finally {
+                carrier.mockRestore();
+            }
+            expect(await onHandByLocation()).toEqual(before);
+            await expectAllocatedDelta(0, 2);
+            const db = connection.rawConnection;
+            expect(await db.getRepository(Sale).countBy({ orderLine: { id: orderLineId } })).toBe(0);
+            expect(await db.getRepository(FulfillmentLine).countBy({ orderLineId })).toBe(0);
+        });
+
+        // #6578 - a sale consumes allocated stock before the remaining units are released.
+        it.each([1, 2])('releases only the unsold units after a sale of %i', async sold => {
+            const { lineId } = await placeOrderAllocatedAtTwoLocations(4);
+            const orderLineId = lineId.replace(/^T_/, '');
+            const ctx = await server.app.get(RequestContextService).create({ apiType: 'admin' });
+            const connection = server.app.get(TransactionalConnection);
+            const movements = server.app.get(StockMovementService);
+
+            const sales = await connection.withTransaction(ctx, txCtx =>
+                movements.createSalesForOrder(txCtx, [{ orderLineId, quantity: sold }]),
+            );
+            await expectAllocatedDelta(0, 4 - sold);
+            expect(sales.map(sale => sale.quantity)).toEqual(sold === 1 ? [-1] : [-1, -1]);
+
+            await connection.withTransaction(ctx, txCtx =>
+                movements.createReleasesForOrderLines(txCtx, [{ orderLineId, quantity: 4 - sold }]),
+            );
+            await expectAllocatedDelta(0, 0);
+            const releases = await getReleaseRows(lineId);
+            expect(releases).toHaveLength(1);
+            expect(String(releases[0].stockLocationId)).toBe(secondLocationId.replace(/^T_/, ''));
+            expect(releases[0].quantity).toBe(4 - sold);
+        });
+
+        it('consumes each allocation once when a sale repeats the same order line', async () => {
+            const { lineId } = await placeOrderAllocatedAtTwoLocations(3);
+            const orderLineId = lineId.replace(/^T_/, '');
+            const ctx = await server.app.get(RequestContextService).create({ apiType: 'admin' });
+            const connection = server.app.get(TransactionalConnection);
+            const movements = server.app.get(StockMovementService);
+
+            const sales = await connection.withTransaction(ctx, txCtx =>
+                movements.createSalesForOrder(txCtx, [
+                    { orderLineId, quantity: 1 },
+                    { orderLineId, quantity: 2 },
+                ]),
+            );
+            await expectAllocatedDelta(0, 0);
+            expect(sales.map(sale => sale.quantity)).toEqual([-1, -2]);
+        });
+
+        it('a second sale uses the remaining allocation and cancellation restores each location', async () => {
+            const { lineId } = await placeOrderAllocatedAtTwoLocations(3);
+            const orderLineId = lineId.replace(/^T_/, '');
+            const ctx = await server.app.get(RequestContextService).create({ apiType: 'admin' });
+            const connection = server.app.get(TransactionalConnection);
+            const movements = server.app.get(StockMovementService);
+
+            for (const quantity of [1, 2]) {
+                await connection.withTransaction(ctx, txCtx =>
+                    movements.createSalesForOrder(txCtx, [{ orderLineId, quantity }]),
+                );
+            }
+            await expectAllocatedDelta(0, 0);
+            const cancellations = await connection.withTransaction(ctx, txCtx =>
+                movements.createCancellationsForOrderLines(txCtx, [{ orderLineId, quantity: 3 }]),
+            );
+            expect(cancellations.map(row => row.quantity)).toEqual([1, 2]);
         });
 
         it('modifyOrder releases each removed unit from the location which holds it', async () => {

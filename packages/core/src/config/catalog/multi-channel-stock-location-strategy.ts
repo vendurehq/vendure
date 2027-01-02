@@ -138,7 +138,7 @@ export class MultiChannelStockLocationStrategy extends BaseStockLocationStrategy
                     ? Number.MAX_SAFE_INTEGER
                     : stockLevel.stockOnHand - stockLevel.stockAllocated - effectiveOutOfStockThreshold;
                 if (quantityAvailable > 0) {
-                    const quantityToAllocate = Math.min(quantity, quantityAvailable);
+                    const quantityToAllocate = Math.min(quantity - totalAllocated, quantityAvailable);
                     locations.push({
                         location: stockLocation,
                         quantity: quantityToAllocate,

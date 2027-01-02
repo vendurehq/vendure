@@ -103,12 +103,14 @@ export interface StockLocationStrategy extends InjectableStrategy {
     /**
      * @description
      * Determines which StockLocations should be used to when creating a Cancellation
-     * of an OrderLine which has already been fulfilled.
+     * of an OrderLine which has already been fulfilled. When cancelling a specific
+     * Fulfillment, its id identifies which sale to reverse.
      */
     forCancellation(
         ctx: RequestContext,
         stockLocations: StockLocation[],
         orderLine: OrderLine,
         quantity: number,
+        fulfillmentId?: ID,
     ): LocationWithQuantity[] | Promise<LocationWithQuantity[]>;
 }
