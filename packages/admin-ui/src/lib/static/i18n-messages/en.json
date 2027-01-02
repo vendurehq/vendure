@@ -183,6 +183,7 @@
     "price-conversion-factor": "Price conversion factor",
     "price-in-channel": "Price in { channel }",
     "price-includes-tax-at": "Includes tax at { rate }%",
+    "price-too-many-decimals": "Too many decimal places",
     "price-with-tax-in-default-zone": "Inc. { rate }% tax: { price }",
     "private": "Private",
     "product": "Product",

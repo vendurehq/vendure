@@ -16,7 +16,12 @@
                 class="btn btn-primary"
                 *ngIf="isNew$ | async; else updateButton"
                 (click)="create()"
-                [disabled]="detailForm.invalid || detailForm.pristine || createVariantsConfig.variants.length === 0"
+                [disabled]="
+                    detailForm.invalid ||
+                    detailForm.pristine ||
+                    createVariantsConfig.variants.length === 0 ||
+                    createVariantsConfig.hasInvalidVariants
+                "
             >
                 {{ 'common.create' | translate }}
             </button>

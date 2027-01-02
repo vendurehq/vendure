@@ -25,6 +25,7 @@ export type CreateProductVariantsConfig = {
     groups: Array<{ name: string; values: string[] }>;
     variants: CreateVariantValues[];
     stockLocationId: string;
+    hasInvalidVariants?: boolean;
 };
 
 @Component({
@@ -158,6 +159,10 @@ export class GenerateProductVariantsComponent implements OnInit {
             variants: variantsToCreate,
             // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
             stockLocationId: this.selectedStockLocationId!,
+            hasInvalidVariants: this.variants.some(v => {
+                const formGroup = this.variantFormValues[v.id];
+                return formGroup.value.enabled && formGroup.invalid;
+            }),
         });
     }
 

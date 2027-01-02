@@ -1,6 +1,6 @@
 import { Component, Injectable } from '@angular/core';
 import { ComponentFixture, fakeAsync, TestBed, tick, waitForAsync } from '@angular/core/testing';
-import { FormsModule } from '@angular/forms';
+import { FormsModule, NgModel } from '@angular/forms';
 import { By } from '@angular/platform-browser';
 import { ServerConfigService } from '@vendure/admin-ui/core';
 import { Type } from '@vendure/common/lib/shared-types';
@@ -79,6 +79,43 @@ describe('CurrencyInputComponent', () => {
         fixture.detectChanges();
         expect(fixture.componentInstance.price).toBe(157);
     }));
+
+    describe('decimal places validation', () => {
+        function enterValue(value: string) {
+            const fixture = createAndRunChangeDetection(TestControlValueAccessorComponent);
+            const nativeInput = fixture.debugElement.query(By.css('input[type="number"]'));
+            nativeInput.triggerEventHandler('input', { target: { value } });
+            tick();
+            fixture.detectChanges();
+            return fixture;
+        }
+
+        function getErrors(fixture: ComponentFixture<TestControlValueAccessorComponent>) {
+            return fixture.debugElement.query(By.directive(CurrencyInputComponent)).injector.get(NgModel)
+                .errors;
+        }
+
+        it('is invalid when the value has more decimal places than the precision', fakeAsync(() => {
+            expect(getErrors(enterValue('0.001'))).toEqual({ tooManyDecimals: true });
+        }));
+
+        it('is valid when the value fits the precision', fakeAsync(() => {
+            for (const value of ['', '0', '0.01', '0.29', '10.50', '1.500', '99999999.99']) {
+                expect(getErrors(enterValue(value)))
+                    .withContext(value)
+                    .toBeNull();
+            }
+        }));
+
+        it('is valid again after the value is corrected', fakeAsync(() => {
+            const fixture = enterValue('0.001');
+            const nativeInput = fixture.debugElement.query(By.css('input[type="number"]'));
+            nativeInput.triggerEventHandler('input', { target: { value: '0.01' } });
+            tick();
+            expect(getErrors(fixture)).toBeNull();
+            expect(fixture.componentInstance.price).toBe(1);
+        }));
+    });
 
     describe('currencies without minor units', () => {
         it('displays JPY without decimal places', fakeAsync(() => {
