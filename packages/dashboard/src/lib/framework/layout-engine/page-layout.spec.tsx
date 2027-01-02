@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { act } from 'react';
+import { createRoot } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -68,8 +69,7 @@ function registerActionBarItem(id: string, position?: ActionBarItemPosition, pag
     });
 }
 
-function renderPageLayout(children: React.ReactNode, { isDesktop = true } = {}) {
-    useIsMobileMock.mockReturnValue(!isDesktop);
+function createPageLayout(children: React.ReactNode) {
     const noop = () => undefined;
     const contextValue = {
         settings: {
@@ -97,13 +97,18 @@ function renderPageLayout(children: React.ReactNode, { isDesktop = true } = {}) 
         setWidgetLayout: noop,
     } as UserSettingsContextType;
 
-    return renderToStaticMarkup(
+    return (
         <UserSettingsContext.Provider value={contextValue}>
             <PageContext.Provider value={{ pageId: 'customer-list' }}>
                 <PageLayout>{children}</PageLayout>
             </PageContext.Provider>
-        </UserSettingsContext.Provider>,
+        </UserSettingsContext.Provider>
     );
+}
+
+function renderPageLayout(children: React.ReactNode, { isDesktop = true } = {}) {
+    useIsMobileMock.mockReturnValue(!isDesktop);
+    return renderToStaticMarkup(createPageLayout(children));
 }
 
 function renderActionBar(
@@ -180,6 +185,42 @@ describe('PageLayout', () => {
         pageBlockRegistry.clear();
         const actionBarItemRegistry = globalRegistry.get('dashboardActionBarItemRegistry');
         actionBarItemRegistry.clear();
+    });
+
+    // #6659 — resizing the dashboard should preserve unsaved edits.
+    it('keeps an edited field mounted when crossing the mobile breakpoint', async () => {
+        vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+        const container = document.createElement('div');
+        const root = createRoot(container);
+        const render = async (isMobile: boolean) => {
+            useIsMobileMock.mockReturnValue(isMobile);
+            await act(async () => {
+                root.render(
+                    createPageLayout(
+                        <PageBlock column="main" blockId="stock-note">
+                            <input aria-label="Stock note" />
+                        </PageBlock>,
+                    ),
+                );
+            });
+        };
+
+        try {
+            await render(false);
+            const input = container.querySelector('input')!;
+            input.value = 'Recount stock before dispatch';
+
+            await render(true);
+            expect(container.querySelector('input')?.value).toBe('Recount stock before dispatch');
+            expect(container.querySelector('input')).toBe(input);
+
+            await render(false);
+            expect(container.querySelector('input')?.value).toBe('Recount stock before dispatch');
+            expect(container.querySelector('input')).toBe(input);
+        } finally {
+            await act(async () => root.unmount());
+            vi.unstubAllGlobals();
+        }
     });
 
     it('renders multiple before/after extension blocks in registration order', () => {

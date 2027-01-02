@@ -349,17 +349,32 @@ export function PageLayout({ children, className }: Readonly<PageLayoutProps>) {
 
     return (
         <div className={cn('w-full space-y-4', className, '@container/layout')}>
-            {isMobile ? (
-                <div className="space-y-4">{finalChildArray}</div>
-            ) : (
-                <div className="grid grid-cols-1 gap-4 @3xl/layout:grid-cols-4">
-                    {fullWidthBlocks.length > 0 && (
-                        <div className="@md/layout:col-span-5 space-y-4">{fullWidthBlocks}</div>
+            {/* Keep the same React parents on resize so local field and dialog state survives. */}
+            <div className={cn('grid grid-cols-1 gap-4', !isMobile && '@3xl/layout:grid-cols-4')}>
+                {fullWidthBlocks.length > 0 && (
+                    <div className={cn('space-y-4', !isMobile && '@md/layout:col-span-5')}>
+                        {fullWidthBlocks}
+                    </div>
+                )}
+                <div
+                    className={cn(
+                        'space-y-4',
+                        !isMobile && '@3xl/layout:col-span-3',
+                        isMobile && 'empty:hidden',
                     )}
-                    <div className="@3xl/layout:col-span-3 space-y-4">{mainBlocks}</div>
-                    <div className="@3xl/layout:col-span-1 space-y-4">{sideBlocks}</div>
+                >
+                    {mainBlocks}
                 </div>
-            )}
+                <div
+                    className={cn(
+                        'space-y-4',
+                        !isMobile && '@3xl/layout:col-span-1',
+                        isMobile && 'empty:hidden',
+                    )}
+                >
+                    {sideBlocks}
+                </div>
+            </div>
         </div>
     );
 }
