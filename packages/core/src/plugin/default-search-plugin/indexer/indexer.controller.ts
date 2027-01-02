@@ -534,7 +534,54 @@ export class IndexerController {
         }
         ctx.setChannel(originalChannel);
 
-        await this.queue.push(() => this.upsertSearchIndexItems(ctx, items));
+        const productIds = unique(variants.map(v => v.productId));
+        await this.queue.push(async () => {
+            await this.upsertSearchIndexItems(ctx, items);
+            await this.syncEnabledWithCatalog(ctx, productIds);
+        });
+    }
+
+    /**
+     * The items written by `saveVariants` carry the `enabled` state that was read when the job
+     * started, which may be long before the write when a Product has many variants. Index jobs
+     * for the same Product can run concurrently (a job queue with concurrency > 1, or several
+     * worker processes), so a job that read an older state can finish after one that read a newer
+     * state and overwrite its rows. Recomputing `enabled` from the live Product and ProductVariant
+     * rows in a single statement after every write makes the last write to `enabled` always
+     * reflect the current catalog, whatever order the jobs finish in.
+     * See https://github.com/vendurehq/vendure/issues/6112
+     */
+    private async syncEnabledWithCatalog(ctx: RequestContext, productIds: ID[]) {
+        if (!productIds.length) {
+            return;
+        }
+        const { rawConnection } = this.connection;
+        const escape = (name: string) => rawConnection.driver.escape(name);
+        const indexMetadata = rawConnection.getMetadata(SearchIndexItem);
+        const indexVariantId =
+            indexMetadata.findColumnWithPropertyName('productVariantId')?.databaseName ?? 'productVariantId';
+        // The UPDATE target is not aliased, so the subquery refers to it by its table name.
+        const indexVariantIdColumn = `${escape(indexMetadata.tableName)}.${escape(indexVariantId)}`;
+        const liveEnabled = this.connection
+            .getRepository(ctx, ProductVariant)
+            .createQueryBuilder('liveVariant')
+            .select('1')
+            .innerJoin('liveVariant.product', 'liveProduct')
+            .where(`liveVariant.id = ${indexVariantIdColumn}`)
+            .andWhere('liveVariant.enabled')
+            .andWhere('liveProduct.enabled')
+            .getQuery();
+        // Keeps the IN list well within the bound-parameter limits of all supported drivers.
+        const chunkSize = 500;
+        for (let i = 0; i < productIds.length; i += chunkSize) {
+            await this.connection
+                .getRepository(ctx, SearchIndexItem)
+                .createQueryBuilder()
+                .update(SearchIndexItem)
+                .set({ enabled: () => `EXISTS (${liveEnabled})` })
+                .where({ productId: In(productIds.slice(i, i + chunkSize)) })
+                .execute();
+        }
     }
 
     /**
