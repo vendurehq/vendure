@@ -5,6 +5,7 @@ import { createTestEnvironment } from '@vendure/testing';
 import { exec } from 'child_process';
 import fs from 'fs-extra';
 import path from 'path';
+import sharp from 'sharp';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { initialData } from '../../../e2e-common/e2e-initial-data';
@@ -456,6 +457,34 @@ describe('AssetServerPlugin', () => {
         it('webp', async () => {
             await testMimeTypeOfAssetWithExt('webp', 'image/webp');
         });
+    });
+
+    // https://github.com/vendurehq/vendure/issues/6689
+    it.each(['webp', 'gif'])('keeps the animation of a %s in its preview and transforms', async format => {
+        const frames = await Promise.all(
+            ['#ff0000', '#00ff00', '#0000ff'].map(background =>
+                sharp({ create: { width: 640, height: 480, channels: 3, background } })
+                    .png()
+                    .toBuffer(),
+            ),
+        );
+        const animatedFilePath = path.join(__dirname, TEST_ASSET_DIR, `animated.${format}`);
+        await sharp(frames, { join: { animated: true } }).toFile(animatedFilePath);
+        const { createAssets } = await adminClient.fileUploadMutation({
+            mutation: createAssetsDocument,
+            filePaths: [animatedFilePath],
+            mapVariables: filePaths => ({
+                input: filePaths.map(p => ({ file: null })),
+            }),
+        });
+
+        for (const assetUrl of [createAssets[0].source, createAssets[0].preview]) {
+            for (const query of ['', '?preset=medium', '?preset=thumb']) {
+                const res = await fetch(assetUrl + query);
+                const metadata = await sharp(Buffer.from(await res.arrayBuffer())).metadata();
+                expect(metadata, assetUrl + query).toMatchObject({ format, pages: 3 });
+            }
+        }
     });
 
     // https://github.com/vendurehq/vendure/issues/1563

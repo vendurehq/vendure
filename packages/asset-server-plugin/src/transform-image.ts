@@ -1,5 +1,5 @@
 import { Logger } from '@vendure/core';
-import sharp, { FormatEnum, Region, ResizeOptions } from 'sharp';
+import sharp, { FormatEnum, Metadata, Region, ResizeOptions } from 'sharp';
 
 import { ImageTransformParameters } from './config/image-transform-strategy';
 import { loggerCtx } from './constants';
@@ -16,14 +16,19 @@ export async function transformImage(
     parameters: ImageTransformParameters,
 ): Promise<sharp.Sharp> {
     const { width, height, mode, format } = parameters;
+    const animated = shouldKeepAnimation(await sharp(originalImage).metadata(), format);
     const options: ResizeOptions = {};
     if (mode === 'crop') {
-        options.position = sharp.strategy.entropy;
+        // Sharp throws when a crop strategy is used on an animated image, so
+        // those are cropped around the center instead.
+        if (!animated) {
+            options.position = sharp.strategy.entropy;
+        }
     } else {
         options.fit = 'inside';
     }
 
-    const image = sharp(originalImage).rotate();
+    const image = sharp(originalImage, { animated }).rotate();
 
     // Merge alpha transparency channel with the specified background color
     if (parameters.backgroundColor) {
@@ -37,15 +42,17 @@ export async function transformImage(
     }
     if (parameters.fpx && parameters.fpy && width && height && mode === 'crop') {
         const metadata = await image.metadata();
-        if (metadata.width && metadata.height) {
+        // The `height` of an animated image is that of all its frames stacked together
+        const frameHeight = metadata.pageHeight ?? metadata.height;
+        if (metadata.width && frameHeight) {
             const xCenter = parameters.fpx * metadata.width;
-            const yCenter = parameters.fpy * metadata.height;
+            const yCenter = parameters.fpy * frameHeight;
             const {
                 width: resizedWidth,
                 height: resizedHeight,
                 region,
             } = resizeToFocalPoint(
-                { w: metadata.width, h: metadata.height },
+                { w: metadata.width, h: frameHeight },
                 { w: width, h: height },
                 { x: xCenter, y: yCenter },
             );
@@ -54,6 +61,33 @@ export async function transformImage(
     }
 
     return image.resize(width, height, options);
+}
+
+const ANIMATED_FORMATS: ReadonlyArray<string | undefined> = ['gif', 'webp'];
+
+/**
+ * The default `limitInputPixels` of sharp, which applies to all loaded frames together.
+ */
+const MAX_INPUT_PIXELS = 0x3fff * 0x3fff;
+
+/**
+ * Whether to process every frame of the image, rather than only the first one. The output
+ * format defaults to that of the input. The input format matters too, because the pages of
+ * e.g. a TIFF are not frames of an animation.
+ *
+ * Animations which sharp cannot process correctly are reduced to their first frame: it
+ * refuses those above its pixel limit, and an EXIF orientation makes it either throw or
+ * reverse the order of the frames.
+ */
+export function shouldKeepAnimation(metadata: Metadata, outputFormat?: ImageTransformFormat): boolean {
+    const { pages = 1, orientation = 1, width, height } = metadata;
+    return (
+        pages > 1 &&
+        ANIMATED_FORMATS.includes(metadata.format) &&
+        ANIMATED_FORMATS.includes(outputFormat ?? metadata.format) &&
+        orientation === 1 &&
+        width * height * pages <= MAX_INPUT_PIXELS
+    );
 }
 
 async function applyFormat(
