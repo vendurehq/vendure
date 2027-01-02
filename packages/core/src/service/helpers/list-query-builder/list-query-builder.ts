@@ -134,6 +134,15 @@ export type ExtendedListQueryOptions<T extends VendureEntity> = {
      * @default false
      */
     ignoreQueryLimits?: boolean;
+    /**
+     * @description
+     * Passed through to TypeORM's `SelectQueryBuilder.setFindOptions()`. Set to `false` to prevent
+     * TypeORM from joining eager relations into the main query when those relations are named
+     * explicitly in `relations` instead.
+     *
+     * @default true
+     */
+    loadEagerRelations?: boolean;
 };
 
 /**
@@ -295,6 +304,9 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
             skip,
             where: extendedOptions.where || {},
             relationLoadStrategy: 'query',
+            ...(extendedOptions.loadEagerRelations !== undefined
+                ? { loadEagerRelations: extendedOptions.loadEagerRelations }
+                : {}),
         });
 
         // join the tables required by calculated columns

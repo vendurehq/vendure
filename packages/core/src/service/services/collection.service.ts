@@ -39,6 +39,7 @@ import { ConfigService } from '../../config/config.service';
 import { Logger } from '../../config/logger/vendure-logger';
 import { TransactionSubscriber, TransactionSubscriberError } from '../../connection/transaction-subscriber';
 import { TransactionalConnection } from '../../connection/transactional-connection';
+import { withEagerRelationPaths } from '../../connection/with-eager-relation-paths';
 import { CollectionTranslation } from '../../entity/collection/collection-translation.entity';
 import { Collection } from '../../entity/collection/collection.entity';
 import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
@@ -705,11 +706,15 @@ export class CollectionService implements OnModuleInit {
             applicableFilters.push(...parentFilters, ...ancestorFilters);
         }
         let qb = this.listQueryBuilder.build(ProductVariant, options, {
-            relations: relations ?? ['taxCategory'],
+            relations: withEagerRelationPaths(
+                this.connection.rawConnection.getMetadata(ProductVariant),
+                relations ?? ['taxCategory'],
+            ),
             channelId: ctx.channelId,
             where: { deletedAt: IsNull() },
             ctx,
             entityAlias: 'productVariant',
+            loadEagerRelations: false,
         });
 
         const { collectionFilters } = this.configService.catalogOptions;
