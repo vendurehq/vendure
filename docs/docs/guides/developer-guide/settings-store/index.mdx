@@ -507,7 +507,7 @@ export class MyPlugin {}
 
 ```tsx
 import React from 'react';
-import { useQuery, useMutation } from '@apollo/client';
+import { useQuery, useMutation } from '@apollo/client/react';
 import gql from 'graphql-tag';
 
 const GET_THEME = gql`
@@ -526,7 +526,7 @@ const SET_THEME = gql`
 `;
 
 export function ThemeSelector() {
-    const { data } = useQuery(GET_THEME);
+    const { data } = useQuery<{ getSettingsStoreValue: string | null }>(GET_THEME);
     const [setTheme] = useMutation(SET_THEME, {
         refetchQueries: [GET_THEME],
     });

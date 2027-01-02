@@ -19,7 +19,8 @@ The [createAssets mutation](/reference/graphql-api/admin/mutations/#createassets
 Here's an example of how a file upload would look using the `apollo-upload-client` package:
 
 ```tsx
-import { gql, useMutation } from "@apollo/client";
+import { gql } from "@apollo/client";
+import { useMutation } from "@apollo/client/react";
 
 const MUTATION = gql`
   mutation CreateAssets($input: [CreateAssetInput!]!) {
@@ -44,7 +45,7 @@ function UploadFile() {
         if (target.validity.valid) {
             mutate({
                 variables: {
-                    input: Array.from(target.files).map((file) => ({file}));
+                    input: Array.from(target.files).map((file) => ({file}))
                 }
             });
         }
@@ -186,7 +187,8 @@ export class CustomerAvatarPlugin {
 In our storefront, we would then upload a Customer's avatar like this:
 
 ```tsx
-import { gql, useMutation } from "@apollo/client";
+import { gql } from "@apollo/client";
+import { useMutation } from "@apollo/client/react";
 
 const MUTATION = gql`
   mutation SetCustomerAvatar($file: Upload!) {
