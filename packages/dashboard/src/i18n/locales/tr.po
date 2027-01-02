@@ -3191,6 +3191,10 @@ msgstr "Tüm yöneticiler"
 msgid "Edit focal point"
 msgstr "Odak noktasını düzenle"
 
+#: src/app/routes/_authenticated/_sales-channels/sales-channels.tsx
+msgid "{salesChannels, plural, one {# Sales Channel} other {# Sales Channels}}"
+msgstr "{salesChannels, plural, one {# satış kanalı} other {# satış kanalı}}"
+
 #~ msgid "No sellers found"
 #~ msgstr "Satıcı bulunamadı"
 
@@ -3984,6 +3988,7 @@ msgstr "Listelemeler"
 
 #: src/app/common/prices/market-price/set-market-price.tsx
 #: src/app/routes/_authenticated/_orders/orders.tsx
+#: src/lib/components/shared/store-selector.tsx
 msgid "Choose a Store"
 msgstr "Bir mağaza seçin"
 
@@ -8117,6 +8122,7 @@ msgstr "Vergi kuralı"
 msgid "Refund pending"
 msgstr "İade beklemede"
 
+#: src/app/routes/_authenticated/_markets/markets.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-column-header.tsx
 msgid "{markets, plural, one {# Market} other {# Markets}}"
 msgstr "{markets, plural, one {# pazar} other {# pazar}}"
@@ -8376,7 +8382,7 @@ msgstr "Sonuç bulunamadı."
 #: src/app/common/page-store-label.tsx
 #: src/app/common/prices/market-price/set-market-price.tsx
 #: src/app/common/store-filter/use-store-filter.ts
-#: src/app/common/store-settings-page/settings-page-store-label.tsx
+#: src/app/common/store-settings-page/settings-page-store-field.tsx
 #: src/app/routes/_authenticated/_customer-groups/customer-groups_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_listings/components/new-listing-dialog.tsx
@@ -8386,7 +8392,6 @@ msgstr "Sonuç bulunamadı."
 #: src/app/routes/_authenticated/_orders/orders.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 #: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
-#: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_sellers/components/seller-listings-block.tsx
 #: src/app/routes/_authenticated/_system/settings-store.tsx

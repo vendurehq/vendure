@@ -1,5 +1,6 @@
 import { useAuth } from '@/vdb/hooks/use-auth.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
+import { useStoreCount } from '@/vdb/hooks/use-store-count.js';
 import { hasAllowedPermissionInScope, type UserScopes } from '@/vdb/utils/scope-permissions.js';
 import {
     type DashboardScope,
@@ -8,7 +9,7 @@ import {
     type ScopeCoverage,
 } from '@/vdb/utils/scope.js';
 
-/** The records of a settings page whose Store is picked on the page. */
+/** The records of a settings page which belong to one Store each. */
 export type SettingsRecord = 'Market' | 'SalesChannel';
 
 /** The permissions a Markets or SalesChannels page uses: it reads, creates, updates and deletes. */
@@ -63,45 +64,41 @@ export function getSettingsPageScope(input: {
     return isScopeCovered(scope, coverage) ? scope : undefined;
 }
 
-/**
- * The Store whose Markets or SalesChannels a settings page lists or creates.
- */
+/** The Store in which the page of a new Market or SalesChannel creates it. */
 export interface SettingsPageStore {
-    /** True for an administrator with a global role assignment, who picks the Store on the page. */
-    needsStore: boolean;
     /** The Store sent to the server, or undefined to let the server use the Store of the active scope. */
     storeId: string | undefined;
-    /** False until the Store is known, so the page doesn't query without one. */
-    ready: boolean;
+    /** True for an administrator with a global role assignment: the server then needs a `storeId`. */
+    needsStore: boolean;
+    /** True when the administrator picks the Store on the page, in a shop with several Stores. */
+    picksStore: boolean;
 }
 
 /**
- * Resolves the Store of a settings page. An administrator with a global role assignment picks the
- * Store on the page, whatever the Dashboard's scope: the picked Store (such as the Store whose page
- * links to "Add Market"), else the Store of the Dashboard's scope, else the first Store. Anyone else
- * works in the Store picked in the URL when their role assignments cover it, as from the page of
- * that Store: the page names it, without a picker. Otherwise they work in the active Store, which
- * the server uses, and a Store picked in the URL is ignored: the page must not list another Store's
- * items.
+ * Resolves the Store of a new Market or SalesChannel. An administrator with a global role assignment
+ * picks it on the page, whatever the Dashboard's scope. The Store in the URL is picked already, such
+ * as the Store whose page links to "Add Market", and so is the Store of the Dashboard's scope. A shop
+ * with one Store has nothing to pick. Anyone else works in the Store in the URL when their role
+ * assignments cover it, as from the page of that Store. Otherwise they work in the active Store, which
+ * the server uses, and a Store in the URL is ignored.
  */
 export function resolveSettingsPageStore(input: {
     scope: DashboardScope | undefined;
     canUseGlobal: boolean;
     coverage: ScopeCoverage;
-    isLoading: boolean;
+    storeCount: number;
     pickedStoreId: string | undefined;
     firstStoreId: string | undefined;
 }): SettingsPageStore {
-    const { scope, canUseGlobal, coverage, isLoading, pickedStoreId, firstStoreId } = input;
+    const { scope, canUseGlobal, coverage, storeCount, pickedStoreId, firstStoreId } = input;
     if (canUseGlobal) {
+        const picksStore = storeCount > 1;
+        const onlyStoreId = picksStore ? undefined : firstStoreId;
         const scopeStoreId = scope?.kind === 'STORE' ? scope.storeId : undefined;
-        const storeId = pickedStoreId ?? scopeStoreId ?? firstStoreId;
-        return { needsStore: true, storeId, ready: !isLoading && !!storeId };
+        return { needsStore: true, picksStore, storeId: pickedStoreId ?? scopeStoreId ?? onlyStoreId };
     }
-    if (pickedStoreId && isScopeCovered({ kind: 'STORE', storeId: pickedStoreId }, coverage)) {
-        return { needsStore: false, storeId: pickedStoreId, ready: !isLoading };
-    }
-    return { needsStore: false, storeId: undefined, ready: !isLoading && !!scope };
+    const isCovered = !!pickedStoreId && isScopeCovered({ kind: 'STORE', storeId: pickedStoreId }, coverage);
+    return { needsStore: false, picksStore: false, storeId: isCovered ? pickedStoreId : undefined };
 }
 
 /**
@@ -115,12 +112,13 @@ export function useSettingsPageStore(
     pickedStoreId: string | undefined,
 ): SettingsPageStore & { pageScope: DashboardScope | undefined } {
     const { scopes } = useAuth();
-    const { scope, canUseGlobal, coverage, isLoading, stores } = useScope();
+    const { scope, canUseGlobal, coverage, stores } = useScope();
+    const storeCount = useStoreCount();
     const settingsPageStore = resolveSettingsPageStore({
         scope,
         canUseGlobal,
         coverage,
-        isLoading,
+        storeCount,
         pickedStoreId,
         firstStoreId: stores.items[0]?.id,
     });

@@ -13,7 +13,7 @@ describe('resolveSettingsPageStore', () => {
             scope: undefined,
             canUseGlobal: false,
             coverage: { global: false, storeIds: ['1'], sellerIds: [] },
-            isLoading: false,
+            storeCount: 2,
             pickedStoreId: undefined,
             firstStoreId: '1',
             ...input,
@@ -22,52 +22,46 @@ describe('resolveSettingsPageStore', () => {
     it('leaves the Store to the server for an administrator of one Store', () => {
         expect(resolve({ scope: { kind: 'STORE', storeId: '2' } })).toEqual({
             needsStore: false,
+            picksStore: false,
             storeId: undefined,
-            ready: true,
         });
     });
 
-    it('ignores a Store picked in the URL for an administrator of one Store, who gets no picker', () => {
+    it('ignores a Store in the URL which an administrator of one Store does not cover', () => {
         expect(resolve({ scope: { kind: 'STORE', storeId: '1' }, pickedStoreId: '3' })).toEqual({
             needsStore: false,
+            picksStore: false,
             storeId: undefined,
-            ready: true,
         });
     });
 
     // OSS-2005 — the page of a Store links to its Markets and sales channels with the Store
-    it('uses a picked Store which an administrator of several Stores covers, without a picker', () => {
+    it('uses the Store in the URL which an administrator of several Stores covers, without a field', () => {
         const coverage = { global: false, storeIds: ['1', '2'], sellerIds: [] };
         expect(resolve({ scope: { kind: 'STORE', storeId: '1' }, coverage, pickedStoreId: '2' })).toEqual({
             needsStore: false,
+            picksStore: false,
             storeId: '2',
-            ready: true,
         });
         expect(
             resolve({ scope: { kind: 'STORE', storeId: '1' }, coverage, pickedStoreId: '3' }).storeId,
         ).toBe(undefined);
     });
 
-    it('is not ready before the scope is chosen', () => {
-        expect(resolve({ scope: undefined }).ready).toBe(false);
-        expect(resolve({ scope: { kind: 'STORE', storeId: '2' }, isLoading: true }).ready).toBe(false);
-        expect(resolve({ scope: { kind: 'GLOBAL' }, canUseGlobal: true, isLoading: true }).ready).toBe(false);
-    });
-
     it('uses the picked Store for an administrator of all Stores', () => {
         expect(resolve({ scope: { kind: 'GLOBAL' }, canUseGlobal: true, pickedStoreId: '3' })).toEqual({
             needsStore: true,
+            picksStore: true,
             storeId: '3',
-            ready: true,
         });
     });
 
-    // OSS-2005: the Store picker no longer needs the Dashboard to work in All Stores
-    it('offers the picker to an administrator of all Stores while the Dashboard works in a Store', () => {
+    // OSS-2005: the Store field does not need the Dashboard to work in All Stores
+    it('lets an administrator of all Stores pick while the Dashboard works in a Store', () => {
         expect(resolve({ scope: { kind: 'STORE', storeId: '2' }, canUseGlobal: true })).toEqual({
             needsStore: true,
+            picksStore: true,
             storeId: '2',
-            ready: true,
         });
         expect(
             resolve({ scope: { kind: 'STORE', storeId: '2' }, canUseGlobal: true, pickedStoreId: '3' })
@@ -75,20 +69,17 @@ describe('resolveSettingsPageStore', () => {
         ).toBe('3');
     });
 
-    it('falls back to the first Store for an administrator of all Stores without a Store', () => {
-        expect(resolve({ scope: { kind: 'GLOBAL' }, canUseGlobal: true })).toEqual({
-            needsStore: true,
-            storeId: '1',
-            ready: true,
-        });
-        expect(resolve({ scope: { kind: 'SELLER', sellerId: '4' }, canUseGlobal: true }).storeId).toBe('1');
+    it('leaves the Store open until an administrator of all Stores picks one of several', () => {
+        const open = { needsStore: true, picksStore: true, storeId: undefined };
+        expect(resolve({ scope: { kind: 'GLOBAL' }, canUseGlobal: true })).toEqual(open);
+        expect(resolve({ scope: { kind: 'SELLER', sellerId: '4' }, canUseGlobal: true })).toEqual(open);
     });
 
-    it('waits for the Stores of an administrator of all Stores', () => {
-        expect(resolve({ scope: { kind: 'GLOBAL' }, canUseGlobal: true, firstStoreId: undefined })).toEqual({
+    it('uses the only Store of a shop, with nothing to pick', () => {
+        expect(resolve({ scope: { kind: 'GLOBAL' }, canUseGlobal: true, storeCount: 1 })).toEqual({
             needsStore: true,
-            storeId: undefined,
-            ready: false,
+            picksStore: false,
+            storeId: '1',
         });
     });
 });

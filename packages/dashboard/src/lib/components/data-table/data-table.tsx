@@ -56,6 +56,7 @@ import {
 } from './data-table-faceted-filter.js';
 import { DataTableFilterChipLabel } from './data-table-filter-chip-label.js';
 import { DataTableFilterEditor } from './data-table-filter-editor.js';
+import { DataTableGroupHeading, type DataTableRowGroups } from './data-table-group-heading.js';
 import { createPaginationState, syncPaginationState } from './data-table-pagination-state.js';
 import { type FacetedFilterControl, SORTING_TABLE_OPTIONS } from './data-table-utils.js';
 import {
@@ -285,6 +286,14 @@ interface DataTableProps<TData> {
      * @since 4.0.0
      */
     rowLinks?: boolean;
+    /**
+     * @description
+     * Puts a heading row above the first row of each group on the page. The rows of a group
+     * must follow each other.
+     *
+     * @internal
+     */
+    rowGroups?: DataTableRowGroups;
     enableViews?: boolean;
     /**
      * @description
@@ -408,6 +417,7 @@ export function DataTable<TData>({
     rowCountKey,
     skeletonCells,
     rowLinks,
+    rowGroups,
     setTableOptions,
     onRefresh,
     onReorder,
@@ -1036,7 +1046,19 @@ export function DataTable<TData>({
                                     />
                                 );
                             }
-                            return defaultRow;
+                            return (
+                                <>
+                                    {rowGroups && (
+                                        <DataTableGroupHeading
+                                            rowGroups={rowGroups}
+                                            row={row}
+                                            rows={table.getRowModel().rows}
+                                            columnCount={columnCount}
+                                        />
+                                    )}
+                                    {defaultRow}
+                                </>
+                            );
                         }}
                         footerRows={footerRows ?? (children != null ? children : undefined)}
                         setTableOptions={bridgeSetTableOptions}

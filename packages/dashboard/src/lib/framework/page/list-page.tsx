@@ -6,6 +6,7 @@ import {
     ListQueryFields,
     ListQueryOptionsShape,
     ListQueryShape,
+    type ListRowGroups,
     PaginatedListDataTable,
     PaginatedListRefresherRegisterFn,
     RowAction,
@@ -535,6 +536,13 @@ export interface ListPageProps<
      * @since 4.0.0
      */
     restoreOnBack?: boolean | { searchInUrl: boolean };
+    /**
+     * @description
+     * Shows the rows in groups, each under a heading row.
+     *
+     * @internal
+     */
+    rowGroups?: ListRowGroups;
 }
 
 /**
@@ -668,6 +676,7 @@ export function ListPage<
     onRefresh,
     banner,
     restoreOnBack = false,
+    rowGroups,
 }: Readonly<ListPageProps<T, U, V, AC>>) {
     const route = typeof routeOrFn === 'function' ? routeOrFn() : routeOrFn;
     const routeSearch = route.useSearch();
@@ -816,6 +825,7 @@ export function ListPage<
         emptyStateIllustration,
         skeletonCells,
         rowLinks,
+        rowGroups,
         queryEnabled,
         isLoading,
         debouncedSearchTerm,

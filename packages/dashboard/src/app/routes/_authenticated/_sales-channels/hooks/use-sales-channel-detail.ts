@@ -9,6 +9,8 @@ import { useNavigate } from '@tanstack/react-router';
 import { toast } from 'sonner';
 
 import { useChannelMarketOptions } from '../../../../common/market-setup/use-store-settings-lists.js';
+import { useNewRecordStore } from '../../../../common/store-settings-page/settings-page-store-field.js';
+import type { SettingsPageStore } from '../../../../common/store-settings-page/settings-page-store.js';
 import {
     addToSalesChannelAssortmentDocument,
     createSalesChannelDocument,
@@ -21,9 +23,13 @@ export const SALES_CHANNEL_DETAIL_PAGE_ID = 'sales-channel-detail';
 
 /**
  * The form, the mutations, the Store's Markets and the permission checks of the SalesChannel
- * detail page. A new SalesChannel is created in the Store given by `storeId`, or in the active Store.
+ * detail page. A new SalesChannel is created in the Store of the page, or in the active Store.
  */
-export function useSalesChannelDetail(id: string, storeIdOfNew: string | undefined, variantId?: string) {
+export function useSalesChannelDetail(
+    id: string,
+    { storeId: storeIdOfNew, needsStore }: Pick<SettingsPageStore, 'storeId' | 'needsStore'>,
+    variantId?: string,
+) {
     const navigate = useNavigate();
     const { t } = useLingui();
     const { store } = useScope();
@@ -31,6 +37,7 @@ export function useSalesChannelDetail(id: string, storeIdOfNew: string | undefin
     const scopedApi = useScopedApi();
     const { hasPermissions } = usePermissions();
     const creatingNewEntity = id === NEW_ENTITY_PATH;
+    const required = { message: t`This field is required` };
 
     const detail = useDetailPage({
         pageId: SALES_CHANNEL_DETAIL_PAGE_ID,
@@ -47,7 +54,7 @@ export function useSalesChannelDetail(id: string, storeIdOfNew: string | undefin
             stockLocationIds: entity.stockLocations.map(location => location.id),
             customFields: entity.customFields,
         }),
-        setValuesForCreate: () => ({ assortment: 'ALL_EXCEPT' as const }),
+        setValuesForCreate: () => ({ assortment: 'ALL_EXCEPT' as const, storeId: storeIdOfNew }),
         transformCreateInput: input => ({
             ...input,
             storeId: storeIdOfNew,
@@ -57,7 +64,15 @@ export function useSalesChannelDetail(id: string, storeIdOfNew: string | undefin
         }),
         extendSchema: schema =>
             schema.extend({
-                code: z.string().regex(/\S/, { message: t`This field is required` }),
+                code: z.string().regex(/\S/, required),
+                ...(creatingNewEntity && needsStore
+                    ? {
+                          storeId: z
+                              .string()
+                              .nullish()
+                              .refine(value => !!value, required),
+                      }
+                    : {}),
                 // A blank token on create asks the server to generate one, see transformCreateInput
                 ...(creatingNewEntity
                     ? { token: z.string().refine(value => value === '' || /\S/.test(value)) }
@@ -88,6 +103,12 @@ export function useSalesChannelDetail(id: string, storeIdOfNew: string | undefin
                 },
             );
         },
+    });
+
+    useNewRecordStore(detail.form, {
+        isNew: creatingNewEntity,
+        storeId: storeIdOfNew,
+        storeFields: { stockLocationIds: [], allowedMarketIds: [], defaultMarketId: '' },
     });
 
     const storeId = detail.entity?.storeId ?? storeIdOfNew ?? store?.id ?? '';
