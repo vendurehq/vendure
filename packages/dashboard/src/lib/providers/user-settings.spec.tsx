@@ -41,11 +41,14 @@ describe('UserSettingsProvider', () => {
         }
     }
 
-    async function render() {
+    async function render(initialDisplayLanguage?: string) {
         await act(async () => {
             root.render(
                 <QueryClientProvider client={queryClient}>
-                    <UserSettingsProvider queryClient={queryClient}>
+                    <UserSettingsProvider
+                        queryClient={queryClient}
+                        initialDisplayLanguage={initialDisplayLanguage}
+                    >
                         <Probe />
                     </UserSettingsProvider>
                 </QueryClientProvider>,
@@ -71,6 +74,65 @@ describe('UserSettingsProvider', () => {
     afterEach(() => {
         act(() => root.unmount());
         queryClient.clear();
+    });
+
+    // #6417 — before sign-in, a fresh browser uses the browser-detected initial
+    // language, and it is not persisted as a saved preference
+    it('uses the initial display language when no language is saved', async () => {
+        apiMock.query.mockRejectedValue(forbiddenError());
+        await render('he');
+
+        expect(context.settings.displayLanguage).toBe('he');
+        const stored = JSON.parse(localStorage.getItem(LS_KEY_USER_SETTINGS) ?? '{}');
+        expect(stored.displayLanguage).toBeUndefined();
+    });
+
+    // #6417 — a saved Dashboard language wins over browser detection
+    it('prefers a saved display language over the initial display language', async () => {
+        localStorage.setItem(LS_KEY_USER_SETTINGS, JSON.stringify({ displayLanguage: 'de' }));
+        apiMock.query.mockRejectedValue(forbiddenError());
+        await render('he');
+
+        expect(context.settings.displayLanguage).toBe('de');
+    });
+
+    // #6417 — authenticated server settings win over browser detection
+    it('prefers the server display language over the initial display language', async () => {
+        apiMock.query.mockResolvedValue({ getSettingsStoreValue: { displayLanguage: 'fr' } });
+        await render('he');
+
+        expect(context.settings.displayLanguage).toBe('fr');
+    });
+
+    // #6417 — logout must not save a hardcoded English preference: the settings
+    // revert to the browser-detected initial language, unpersisted
+    it('reverts to the initial display language on reset without persisting it', async () => {
+        apiMock.query.mockResolvedValue({ getSettingsStoreValue: { displayLanguage: 'de' } });
+        await render('he');
+        expect(context.settings.displayLanguage).toBe('de');
+
+        apiMock.query.mockRejectedValue(forbiddenError());
+        await act(async () => {
+            queryClient.clear();
+            context.resetServerSettings();
+        });
+        await flush();
+
+        expect(context.settings.displayLanguage).toBe('he');
+        const stored = JSON.parse(localStorage.getItem(LS_KEY_USER_SETTINGS) ?? '{}');
+        expect(stored.displayLanguage).toBeUndefined();
+    });
+
+    // #6417 — explicitly selecting a language persists it as the saved preference
+    it('persists an explicitly selected display language', async () => {
+        apiMock.query.mockRejectedValue(forbiddenError());
+        await render('he');
+
+        await act(async () => context.setDisplayLanguage('fr'));
+        await flush();
+
+        const stored = JSON.parse(localStorage.getItem(LS_KEY_USER_SETTINGS) ?? '{}');
+        expect(stored.displayLanguage).toBe('fr');
     });
 
     it('initializes from the stored value and saves changes on top of it', async () => {

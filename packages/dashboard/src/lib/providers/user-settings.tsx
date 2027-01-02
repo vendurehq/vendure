@@ -195,24 +195,62 @@ export const UserSettingsContext = createContext<UserSettingsContextType | undef
 
 interface UserSettingsProviderProps {
     queryClient?: QueryClient;
+    /**
+     * @description
+     * The display language to use before sign-in when this browser has no saved
+     * Dashboard language, resolved from the browser's preferred languages
+     * against the configured Dashboard languages. A saved language takes
+     * precedence over it, and authenticated server settings take precedence
+     * over both once they load. It is not persisted as a saved preference
+     * unless the user explicitly selects a language.
+     */
+    initialDisplayLanguage?: string;
     children: React.ReactNode;
 }
 
-export const UserSettingsProvider: React.FC<UserSettingsProviderProps> = ({ queryClient, children }) => {
-    // Load settings from localStorage or use defaults
-    const loadSettings = (): UserSettings => {
+export const UserSettingsProvider: React.FC<UserSettingsProviderProps> = ({
+    queryClient,
+    initialDisplayLanguage,
+    children,
+}) => {
+    // Load settings from localStorage or use defaults. A saved display language
+    // wins over the browser-detected initial language; without one, the initial
+    // language (or the configured default it falls back to) is used before sign-in.
+    const loadSettings = (): { settings: UserSettings; hasSavedDisplayLanguage: boolean } => {
+        const detectedSettings: UserSettings = {
+            ...defaultSettings,
+            displayLanguage: initialDisplayLanguage ?? defaultSettings.displayLanguage,
+        };
         try {
             const storedSettings = localStorage.getItem(LS_KEY_USER_SETTINGS);
             if (storedSettings) {
-                return { ...defaultSettings, ...JSON.parse(storedSettings) };
+                const parsed = JSON.parse(storedSettings) as Partial<UserSettings>;
+                const hasSavedDisplayLanguage =
+                    typeof parsed.displayLanguage === 'string' && parsed.displayLanguage.length > 0;
+                return {
+                    settings: {
+                        ...detectedSettings,
+                        ...parsed,
+                        displayLanguage: hasSavedDisplayLanguage
+                            ? (parsed.displayLanguage as string)
+                            : detectedSettings.displayLanguage,
+                    },
+                    hasSavedDisplayLanguage,
+                };
             }
         } catch (e) {
             console.error('Failed to load user settings from localStorage', e);
         }
-        return { ...defaultSettings };
+        return { settings: detectedSettings, hasSavedDisplayLanguage: false };
     };
 
-    const [settings, setSettings] = useState<UserSettings>(loadSettings);
+    const [initialSettings] = useState(loadSettings);
+    const [settings, setSettings] = useState<UserSettings>(initialSettings.settings);
+    // Whether the display language was explicitly saved (in this browser, on the
+    // server, or selected in this session) rather than browser-detected. Only a
+    // saved language is persisted to localStorage, so detection keeps working
+    // on later visits and after logout.
+    const displayLanguageIsSavedRef = useRef(initialSettings.hasSavedDisplayLanguage);
     const [settingsStoreIsAvailable, setSettingsStoreIsAvailable] = useState<boolean>(true);
     const [serverSettings, setServerSettings] = useState<UserSettings | null>(null);
     const [isReady, setIsReady] = useState(false);
@@ -287,6 +325,14 @@ export const UserSettingsProvider: React.FC<UserSettingsProviderProps> = ({ quer
                 if (serverSettingsData) {
                     // Server has settings, use them. Changes made since a failed read are kept on top
                     // of the stored value; the save effect then saves the merged result.
+                    // Authenticated server settings take precedence over the
+                    // browser-detected initial language.
+                    if (
+                        typeof serverSettingsData.displayLanguage === 'string' &&
+                        serverSettingsData.displayLanguage.length > 0
+                    ) {
+                        displayLanguageIsSavedRef.current = true;
+                    }
                     const storedSettings: UserSettings = { ...defaultSettings, ...serverSettingsData };
                     const mergedSettings = failedReadSnapshot
                         ? mergeChangesSince(failedReadSnapshot, settings, storedSettings)
@@ -329,10 +375,15 @@ export const UserSettingsProvider: React.FC<UserSettingsProviderProps> = ({ quer
         settings,
     ]);
 
-    // Save settings to localStorage whenever they change
+    // Save settings to localStorage whenever they change. A browser-detected
+    // display language is not saved as a preference, so it does not prevent
+    // browser-language detection on the next visit or after logout.
     useEffect(() => {
         try {
-            localStorage.setItem(LS_KEY_USER_SETTINGS, JSON.stringify(settings));
+            const settingsToStore = displayLanguageIsSavedRef.current
+                ? settings
+                : { ...settings, displayLanguage: undefined };
+            localStorage.setItem(LS_KEY_USER_SETTINGS, JSON.stringify(settingsToStore));
         } catch (e) {
             console.error('Failed to save user settings to localStorage', e);
         }
@@ -370,7 +421,15 @@ export const UserSettingsProvider: React.FC<UserSettingsProviderProps> = ({ quer
         setIsReady(false);
         // Without the SettingsStore, the local copy is the only place the settings are kept
         if (settingsStoreIsAvailable) {
-            setSettings({ ...defaultSettings });
+            // Revert to the browser-detected initial language rather than a
+            // hardcoded default, and do not persist it as a saved preference:
+            // the sign-in page after logout uses the same language detection
+            // as a fresh browser.
+            displayLanguageIsSavedRef.current = false;
+            setSettings({
+                ...defaultSettings,
+                displayLanguage: initialDisplayLanguage ?? defaultSettings.displayLanguage,
+            });
         }
     };
 
@@ -380,7 +439,10 @@ export const UserSettingsProvider: React.FC<UserSettingsProviderProps> = ({ quer
         settingsInitializedAt,
         settings,
         resetServerSettings,
-        setDisplayLanguage: language => updateSetting('displayLanguage', language),
+        setDisplayLanguage: language => {
+            displayLanguageIsSavedRef.current = true;
+            updateSetting('displayLanguage', language);
+        },
         setDisplayLocale: locale => updateSetting('displayLocale', locale),
         setContentLanguage: language => updateSetting('contentLanguage', language),
         setTheme: theme => updateSetting('theme', theme),

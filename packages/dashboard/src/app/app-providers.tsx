@@ -1,3 +1,4 @@
+import { resolveDisplayLanguage } from '@/vdb/lib/resolve-display-language.js';
 import { AlertsProvider } from '@/vdb/providers/alerts-provider.js';
 import { AuthProvider } from '@/vdb/providers/auth.js';
 import { ChannelProvider } from '@/vdb/providers/channel-provider.js';
@@ -9,6 +10,7 @@ import { UserSettingsProvider } from '@/vdb/providers/user-settings.js';
 import { CustomProviders } from '@/vdb/framework/extension-api/custom-providers.js';
 import { keepPreviousData, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
+import { uiConfig } from 'virtual:vendure-ui-config';
 
 export const queryClient = new QueryClient({
     defaultOptions: {
@@ -27,10 +29,23 @@ export const queryClient = new QueryClient({
 });
 
 export function AppProviders({ children }: { children: React.ReactNode }) {
+    // Before sign-in, use the browser's preferred language when this browser
+    // has no saved Dashboard language. The UserSettingsProvider applies the
+    // precedence: saved language, then this detection, with authenticated
+    // server settings taking precedence once they load.
+    const initialDisplayLanguage = resolveDisplayLanguage({
+        preferredLanguages: globalThis.navigator?.languages,
+        fallbackLanguage: globalThis.navigator?.language,
+        availableLanguages: uiConfig.i18n.availableLanguages,
+        defaultLanguage: uiConfig.i18n.defaultLanguage,
+    });
     return (
         <I18nProvider>
             <QueryClientProvider client={queryClient}>
-                <UserSettingsProvider queryClient={queryClient}>
+                <UserSettingsProvider
+                    queryClient={queryClient}
+                    initialDisplayLanguage={initialDisplayLanguage}
+                >
                     <ThemeProvider defaultTheme="system">
                         <AuthProvider>
                             <ServerConfigProvider>
