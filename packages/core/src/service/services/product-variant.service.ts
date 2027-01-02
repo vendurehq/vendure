@@ -865,7 +865,7 @@ export class ProductVariantService {
                             ProductVariant,
                             variant.id,
                             {
-                                relations: ['productVariantPrices'],
+                                relations: this.withVariantEagerRelations(['productVariantPrices']),
                                 relationLoadStrategy: 'query',
                                 loadEagerRelations: false,
                                 includeSoftDeleted: true,
@@ -879,7 +879,7 @@ export class ProductVariantService {
                             ProductVariant,
                             variant.id,
                             {
-                                relations: ['taxCategory'],
+                                relations: this.withVariantEagerRelations(['taxCategory']),
                                 relationLoadStrategy: 'query',
                                 loadEagerRelations: false,
                                 includeSoftDeleted: true,
