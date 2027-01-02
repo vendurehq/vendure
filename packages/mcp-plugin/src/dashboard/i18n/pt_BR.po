@@ -188,127 +188,127 @@ msgid "Expired"
 msgstr "Expirado"
 
 msgid "No tool calls yet"
-msgstr ""
+msgstr "Nenhuma chamada de ferramenta ainda"
 
 msgid "Half of the calls in this period finished faster than this."
-msgstr ""
+msgstr "Metade das chamadas neste período terminou mais rápido do que isto."
 
 msgid "95 out of 100 calls in this period finished faster than this. It shows how slow the worst calls are."
-msgstr ""
+msgstr "95 em cada 100 chamadas neste período terminaram mais rápido do que isto. Mostra o quanto as piores chamadas são lentas."
 
 msgid "This tool can delete data or make changes that cannot be undone."
-msgstr ""
+msgstr "Esta ferramenta pode excluir dados ou fazer alterações que não podem ser desfeitas."
 
 msgid "This tool only reads data. It never changes anything."
-msgstr ""
+msgstr "Esta ferramenta apenas lê dados. Ela nunca altera nada."
 
 msgid "This tool creates or updates data, but does not delete anything."
-msgstr ""
+msgstr "Esta ferramenta cria ou atualiza dados, mas não exclui nada."
 
 msgid "No actions available for a revoked grant"
-msgstr ""
+msgstr "Nenhuma ação disponível para uma concessão revogada"
 
 msgid "Unnamed application"
-msgstr ""
+msgstr "Aplicativo sem nome"
 
 msgid "Hostname verified"
-msgstr ""
+msgstr "Nome do host verificado"
 
 msgid "Unverified"
-msgstr ""
+msgstr "Não verificado"
 
 msgid "The client's details were fetched from this address, so the hostname is verified. The name above is still chosen by the client itself."
-msgstr ""
+msgstr "Os detalhes do cliente foram obtidos deste endereço, portanto o nome do host está verificado. O nome acima ainda é escolhido pelo próprio cliente."
 
 msgid "This name and address are reported by the application itself and are not verified."
-msgstr ""
+msgstr "Este nome e este endereço são informados pelo próprio aplicativo e não foram verificados."
 
 msgid "wants to access the Admin API of your Vendure server"
-msgstr ""
+msgstr "quer acessar a Admin API do seu servidor Vendure"
 
 msgid "Full access to the Admin API as your administrator account."
-msgstr ""
+msgstr "Acesso completo à Admin API com a sua conta de administrador."
 
 msgid "wants to access the Shop API of your Vendure server"
-msgstr ""
+msgstr "quer acessar a Shop API do seu servidor Vendure"
 
 msgid "Access to the Shop API as a customer."
-msgstr ""
+msgstr "Acesso à Shop API como cliente."
 
 msgid "After approval, the authorization code is sent here. Only approve if you recognise this destination."
-msgstr ""
+msgstr "Após a aprovação, o código de autorização é enviado para cá. Só aprove se você reconhecer este destino."
 
 msgid "Setup guide for connecting MCP clients"
-msgstr ""
+msgstr "Guia de configuração para conectar clientes MCP"
 
 msgid "Anonymous"
-msgstr ""
+msgstr "Anônimo"
 
 msgid "Failed calls"
-msgstr ""
+msgstr "Chamadas com falha"
 
 msgid "Average number of tool calls per hour over the selected period."
-msgstr ""
+msgstr "Número médio de chamadas de ferramentas por hora no período selecionado."
 
 msgid "What this number means"
-msgstr ""
+msgstr "O que este número significa"
 
 msgid "See all activity"
-msgstr ""
+msgstr "Ver toda a atividade"
 
 msgid "Granted to"
-msgstr ""
+msgstr "Concedido a"
 
 msgid "The link may have expired or already been used. Start the connection again from your MCP client."
-msgstr ""
+msgstr "O link pode ter expirado ou já ter sido usado. Inicie a conexão novamente no seu cliente MCP."
 
 msgid "Full access to the Admin API as {name} ({emailAddress})."
-msgstr ""
+msgstr "Acesso completo à Admin API como {name} ({emailAddress})."
 
 msgid "Connect a client"
-msgstr ""
+msgstr "Conectar um cliente"
 
 msgid "Admin API"
-msgstr ""
+msgstr "Admin API"
 
 msgid "Shop API"
-msgstr ""
+msgstr "Shop API"
 
 msgid "Test with MCP Inspector"
-msgstr ""
+msgstr "Testar com o MCP Inspector"
 
 msgid "Close"
-msgstr ""
+msgstr "Fechar"
 
 msgid "Overview"
-msgstr ""
+msgstr "Visão geral"
 
 msgid "Activity"
-msgstr ""
+msgstr "Atividade"
 
 msgid "Grants"
-msgstr ""
+msgstr "Concessões"
 
 msgid "The client will act on this channel:"
-msgstr ""
+msgstr "O cliente vai atuar neste canal:"
 
 msgid "This destination is not on the application's own host ({clientHost}). Only approve if you expect the code to be sent there."
-msgstr ""
+msgstr "Este destino não está no host do próprio aplicativo ({clientHost}). Só aprove se você espera que o código seja enviado para lá."
 
 msgid "Revoking needs the UpdateMcpServer permission"
-msgstr ""
+msgstr "Para revogar, é necessária a permissão UpdateMcpServer"
 
 msgid "Tool exposure is set to discovery. Clients see only search_tools and execute_tool. The toggles below still decide which tools execute_tool may run."
-msgstr ""
+msgstr "A exposição de ferramentas está definida como discovery. Os clientes veem apenas search_tools e execute_tool. Os controles abaixo ainda definem quais ferramentas o execute_tool pode executar."
 
 msgid "OAuth is not configured, so no client can be granted access. Add an oauth block to McpPlugin.init to use grants."
-msgstr ""
+msgstr "O OAuth não está configurado, portanto nenhum cliente pode receber acesso. Adicione um bloco oauth a McpPlugin.init para usar concessões."
 
 msgid "The admin endpoint needs OAuth. Add an oauth block to McpPlugin.init to enable it."
-msgstr ""
+msgstr "O endpoint admin precisa do OAuth. Adicione um bloco oauth a McpPlugin.init para habilitá-lo."
 
 msgid "The shop endpoint is disabled (shopAccess: 'disabled')."
-msgstr ""
+msgstr "O endpoint shop está desabilitado (shopAccess: 'disabled')."
 
 #. js-lingui-explicit-id
 msgid "MCP Server"
@@ -316,7 +316,7 @@ msgstr "MCP Server"
 
 #. js-lingui-explicit-id
 msgid "Overview"
-msgstr ""
+msgstr "Visão geral"
 
 #. js-lingui-explicit-id
 msgid "Tools"
@@ -324,8 +324,8 @@ msgstr "Ferramentas"
 
 #. js-lingui-explicit-id
 msgid "Activity"
-msgstr ""
+msgstr "Atividade"
 
 #. js-lingui-explicit-id
 msgid "Grants"
-msgstr ""
+msgstr "Concessões"
