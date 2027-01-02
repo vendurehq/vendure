@@ -7,6 +7,14 @@ import { getPrefix } from './utils';
 
 const BUFFER_LIST_PREFIX = 'vendure-job-buffer';
 
+// Reads and deletes the list atomically, so that jobs added in between are not lost.
+// If the read fails, the script stops and nothing is deleted.
+const FLUSH_BUFFER_SCRIPT = `
+local items = redis.call('LRANGE', KEYS[1], 0, -1)
+redis.call('DEL', KEYS[1])
+return items
+`;
+
 export class RedisJobBufferStorageStrategy implements JobBufferStorageStrategy {
     private redis: Redis | Cluster;
     private prefix: string;
@@ -61,8 +69,7 @@ export class RedisJobBufferStorageStrategy implements JobBufferStorageStrategy {
         const result: { [bufferId: string]: Job[] } = {};
         for (const id of bufferIds || []) {
             const key = this.keyName(id);
-            const items = await this.redis.lrange(key, 0, -1);
-            await this.redis.del(key);
+            const items = (await this.redis.eval(FLUSH_BUFFER_SCRIPT, 1, key)) as string[];
             result[id] = items.map(item => this.toJob(item));
         }
         return result;
