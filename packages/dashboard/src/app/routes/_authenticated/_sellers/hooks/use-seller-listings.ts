@@ -1,6 +1,5 @@
 import { api } from '@/vdb/graphql/api.js';
 import { usePermissions } from '@/vdb/hooks/use-permissions.js';
-import { useScopeLabels } from '@/vdb/hooks/use-scope-labels.js';
 import { useSetListingStatus } from '@/vdb/hooks/use-set-listing-status.js';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
@@ -40,12 +39,6 @@ export function useSellerListings(sellerId: string) {
     const totalItems = data?.listings.totalItems ?? 0;
     const totalPages = Math.max(1, Math.ceil(totalItems / PAGE_SIZE));
 
-    const storeScopes = useMemo(
-        () => items.map(item => ({ kind: 'STORE' as const, storeId: item.storeId })),
-        [items],
-    );
-    const { labelFor } = useScopeLabels(storeScopes);
-
     const statusMutation = useSetListingStatus({
         invalidateQueryKeys: invalidateKeys,
     });
@@ -59,7 +52,6 @@ export function useSellerListings(sellerId: string) {
         setPage,
         isLoading,
         error,
-        storeLabel: (storeId: string) => labelFor({ kind: 'STORE', storeId }),
         approve: statusMutation.approve,
         pause: statusMutation.pause,
         resume: statusMutation.resume,
