@@ -2,7 +2,6 @@ import { Trans, useLingui } from '@lingui/react/macro';
 import {
     Alert,
     AlertDescription,
-    api,
     Empty,
     EmptyDescription,
     EmptyHeader,
@@ -10,13 +9,16 @@ import {
     EmptyTitle,
     Link,
     Progress,
+    ScopeStorePicker,
     Select,
     SelectContent,
     SelectItem,
     SelectTrigger,
     SelectValue,
     Skeleton,
+    useLocalScope,
     useQuery,
+    useScopedApi,
 } from '@vendure/dashboard';
 import {
     ActivityIcon,
@@ -153,21 +155,30 @@ export function StatsBlock() {
         '30d': t`Last 30 days`,
     };
 
+    const scopedApi = useScopedApi();
+    // The Store picked on the page
+    const storeKey = useLocalScope()?.queryKey;
     const { data, isLoading, error } = useQuery({
-        queryKey: ['mcp-stats', timeRange],
-        queryFn: () => api.query(mcpStatsQuery, { timeRange }),
+        queryKey: ['mcp-stats', timeRange, storeKey],
+        queryFn: () => scopedApi.query(mcpStatsQuery, { timeRange }),
+        // The numbers of one Store must not show under the name of another
+        placeholderData: (previous, previousQuery) =>
+            previousQuery?.queryKey[2] === storeKey ? previous : undefined,
     });
 
     const stats = data?.mcpStats;
 
     if (error) {
         return (
-            <Alert variant="destructive">
-                <TriangleAlert className="h-4 w-4" />
-                <AlertDescription>
-                    <Trans>Error loading MCP statistics: {error.message}</Trans>
-                </AlertDescription>
-            </Alert>
+            <div className="space-y-4">
+                <ScopeStorePicker />
+                <Alert variant="destructive">
+                    <TriangleAlert className="h-4 w-4" />
+                    <AlertDescription>
+                        <Trans>Error loading MCP statistics: {error.message}</Trans>
+                    </AlertDescription>
+                </Alert>
+            </div>
         );
     }
 
@@ -181,24 +192,27 @@ export function StatsBlock() {
                 <div className="text-sm text-muted-foreground">
                     <Trans>Usage over the selected period</Trans>
                 </div>
-                <Select
-                    items={rangeLabels}
-                    value={timeRange}
-                    onValueChange={value => {
-                        if (value) setTimeRange(value);
-                    }}
-                >
-                    <SelectTrigger className="w-40">
-                        <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                        {(Object.keys(rangeLabels) as TimeRange[]).map(key => (
-                            <SelectItem key={key} value={key}>
-                                {rangeLabels[key]}
-                            </SelectItem>
-                        ))}
-                    </SelectContent>
-                </Select>
+                <div className="flex flex-wrap items-center justify-end gap-2">
+                    <ScopeStorePicker />
+                    <Select
+                        items={rangeLabels}
+                        value={timeRange}
+                        onValueChange={value => {
+                            if (value) setTimeRange(value);
+                        }}
+                    >
+                        <SelectTrigger className="w-40">
+                            <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                            {(Object.keys(rangeLabels) as TimeRange[]).map(key => (
+                                <SelectItem key={key} value={key}>
+                                    {rangeLabels[key]}
+                                </SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
+                </div>
             </div>
 
             {isLoading && !stats ? (

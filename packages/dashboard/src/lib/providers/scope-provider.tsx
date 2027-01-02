@@ -11,6 +11,7 @@ import type { PagedListState } from '@/vdb/hooks/use-paged-list.js';
 import { useScopeSellerList, useScopeStoreList } from '@/vdb/hooks/use-scope-lists.js';
 import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
 import {
+    alwaysWorksInAllStores,
     chooseDefaultScope,
     DashboardScope,
     getSavedScopes,
@@ -25,7 +26,7 @@ import {
     toDashboardScope,
     writeStoredScope,
 } from '@/vdb/utils/scope.js';
-import { type QueryFilters, useQuery, useQueryClient } from '@tanstack/react-query';
+import { type QueryClient, type QueryFilters, useQuery, useQueryClient } from '@tanstack/react-query';
 import * as React from 'react';
 
 /**
@@ -69,7 +70,7 @@ export interface ScopeContextValue {
     scope: DashboardScope | undefined;
     /** The Store of the active scope, as the server resolved it. */
     store: ScopeStore | undefined;
-    /** The Market of the active scope: the one picked, or the Store's default Market. */
+    /** The Market of the active scope: the one a page picked, or the Store's default Market. */
     market: ScopeMarket | undefined;
     /** The Seller of a Seller scope. */
     seller: ScopeSeller | undefined;
@@ -82,9 +83,23 @@ export interface ScopeContextValue {
     canUseGlobal: boolean;
     /** What the administrator's role assignments cover. */
     coverage: ScopeCoverage;
-    /** Changes the scope. Queries are refetched when the scope changed. */
+    /**
+     * Changes the scope. Queries are refetched when the scope changed. On a page with a scope of its
+     * own (see {@link LocalScopeProvider}) it changes the page's scope only. It does nothing, with a
+     * warning in the console, when `isScopeFixed` is true.
+     */
     setScope: (scope: DashboardScope) => void;
-    /** Picks a Market of the active Store by code, or the Store's default Market with undefined. */
+    /**
+     * True when `setScope()` can't change the scope: on a page whose own scope is fixed, and outside a
+     * page with a scope of its own for an administrator who always works in all Stores, because
+     * their global role assignments grant everything they may do.
+     */
+    isScopeFixed: boolean;
+    /**
+     * Picks a Market of the page's Store by code, or the Store's default Market with undefined. Only
+     * on a page with a scope of its own (see {@link LocalScopeProvider}): the Dashboard's scope works
+     * in the default Market of its Store.
+     */
     setMarket: (marketCode: string | undefined) => void;
     /** The Stores the administrator covers, unfiltered. */
     stores: PagedListState<ScopeStore>;
@@ -104,12 +119,49 @@ export const ScopeContext = React.createContext<ScopeContextValue | undefined>(u
  */
 const QUERY_KEYS_KEPT_ON_SCOPE_CHANGE: readonly unknown[] = ['scopeStores', 'scopeSellers', 'activeScope'];
 
+const PAGES_IN_ONE_STORE_DOCS =
+    'https://docs.vendure.io/current/framework/extending-the-dashboard/creating-pages#pages-that-work-in-one-store';
+
+function warnMarketIsFixed() {
+    // eslint-disable-next-line no-console
+    console.warn(
+        'setMarket() was called outside a LocalScopeProvider: the Dashboard works in the default Market of its Store, which is kept. ' +
+            `To let the user pick a Market, give the page a scope of its own: ${PAGES_IN_ONE_STORE_DOCS}`,
+    );
+}
+
+/** From this age on, the answers about the scope are read again when a page opens. */
+export const SCOPE_MAX_AGE_MS = 60_000;
+
+/**
+ * Reads the scope and its Stores again in the background, when the last answer is at least
+ * `minAgeMs` old. Another session may have created a Store since then: All Stores works in the
+ * Store of an installation with one Store, and in no Store once there are several. The last answer
+ * stays in use until the new one arrives, and an equal answer renders nothing again.
+ */
+export function refreshScope(queryClient: QueryClient, minAgeMs = 0) {
+    void queryClient.refetchQueries(
+        {
+            type: 'active',
+            predicate: query =>
+                (query.queryKey[0] === 'activeScope' || query.queryKey[0] === 'scopeStores') &&
+                // The first answer is still loading or failed, and loading it again would show that
+                query.state.data !== undefined &&
+                query.isStaleByTime(minAgeMs),
+        },
+        { cancelRefetch: false },
+    );
+}
+
 /**
  * @description
- * Holds the active scope of the Dashboard: global, a Store, or a Seller, with a Market of the
- * Store. It keeps the scope in localStorage, where the API client reads it for the Store, Seller
- * and Market headers, and in the user settings. It chooses the default scope and lists the Stores
+ * Holds the active scope of the Dashboard: global, a Store, or a Seller. It keeps the scope in
+ * localStorage, where the API client reads it for the Store and Seller headers, and in the user
+ * settings. It chooses the default scope and lists the Stores
  * and Sellers the administrator can switch to. It renders nothing of its own.
+ *
+ * An administrator whose global role assignments grant everything they may do always works in the
+ * global scope: each page picks the Store it needs with a {@link LocalScopeProvider}.
  *
  * @docsCategory providers
  * @since 4.0.0
@@ -160,44 +212,41 @@ export function ScopeProvider({ children }: Readonly<{ children: React.ReactNode
         [queryClient, setActiveScope],
     );
 
-    // The Stores and Sellers the server refused in this session, such as a deleted Store, and the
-    // scopes whose Market it refused. They are kept until the page is reloaded.
+    // The Stores and Sellers the server refused in this session, such as a deleted Store. They are
+    // kept until the page is reloaded.
     const [refusedKeys, setRefusedKeys] = React.useState<ReadonlySet<string>>(() => new Set());
-    const [refusedMarketKeys, setRefusedMarketKeys] = React.useState<ReadonlySet<string>>(() => new Set());
     const firstStoreId = [...stores.items.map(s => s.id), ...coverage.storeIds].find(
         id => !refusedKeys.has(getScopeTargetKey({ kind: 'STORE', storeId: id })),
     );
     const firstSellerId = [...sellerIds, ...sellers.items.map(s => s.id)].find(
         id => !refusedKeys.has(getScopeTargetKey({ kind: 'SELLER', sellerId: id })),
     );
-    const scopeChoiceMade = !!scopes && settingsReady && !stores.isLoading;
-    // The only Store the administrator can list, for the scope saved by a Dashboard before 4.0.0. A
-    // global administrator sees every Store, so it is the installation's only Store; the Stores of
-    // another administrator are those they are assigned to.
-    const soleStoreId = stores.totalItems === 1 ? stores.items[0]?.id : undefined;
-    const severalStores = stores.totalItems > 1;
+    const isFixedToAllStores = alwaysWorksInAllStores(coverage);
+    const scopeChoiceMade = !!scopes && settingsReady && (coverage.global || !stores.isLoading);
 
     // Until the saved settings are read, the scope in localStorage sends the request headers, also
     // those of the settings read. The server refuses every request in a scope the administrator
     // doesn't cover, such as the global scope of an administrator of one Store, or no scope at all,
     // which it checks in the default Store. The settings would never be read, and the scope never
-    // chosen. Such a scope is replaced at once with one the role assignments cover, as at login.
+    // chosen. Such a scope is replaced at once with one the role assignments cover, as at login. So
+    // is a Store stored by an administrator who always works in all Stores.
     React.useEffect(() => {
         if (!isAuthenticated || !scopes || settingsReady) {
             return;
         }
         const stored = readStoredScope();
-        const usable = stored
-            ? isScopeCovered(stored, coverage) && !refusedKeys.has(getScopeTargetKey(stored))
-            : coverage.global;
+        const usable = isFixedToAllStores
+            ? stored?.kind === 'GLOBAL'
+            : !!stored && isScopeCovered(stored, coverage) && !refusedKeys.has(getScopeTargetKey(stored));
         if (usable) {
             return;
         }
-        const lastScope = pickLastScope(getSavedScopes(settings), coverage, refusedKeys);
-        // A global administrator's requests need no scope: the choice below waits for the Stores
-        const next = coverage.global
-            ? lastScope
-            : chooseDefaultScope({ lastScope, coverage, firstStoreId, firstSellerId, severalStores });
+        const next = chooseDefaultScope({
+            lastScope: pickLastScope(getSavedScopes(settings), coverage, refusedKeys),
+            coverage,
+            firstStoreId,
+            firstSellerId,
+        });
         if (getScopeKey(next) !== getScopeKey(stored)) {
             // The choice below saves it in the user settings once they are read
             applyScope(next, false);
@@ -208,10 +257,10 @@ export function ScopeProvider({ children }: Readonly<{ children: React.ReactNode
         settingsReady,
         settings,
         coverage,
+        isFixedToAllStores,
         refusedKeys,
         firstStoreId,
         firstSellerId,
-        severalStores,
         applyScope,
     ]);
 
@@ -220,18 +269,11 @@ export function ScopeProvider({ children }: Readonly<{ children: React.ReactNode
         if (!isAuthenticated || !scopeChoiceMade) {
             return;
         }
-        const savedScope = pickLastScope(getSavedScopes(settings, soleStoreId), coverage, refusedKeys);
-        // A refused Market is dropped for this session, but stays saved
-        const lastScope =
-            savedScope && refusedMarketKeys.has(getScopeKey(savedScope))
-                ? { ...savedScope, marketCode: undefined }
-                : savedScope;
         const chosen = chooseDefaultScope({
-            lastScope,
+            lastScope: pickLastScope(getSavedScopes(settings), coverage, refusedKeys),
             coverage,
             firstStoreId,
             firstSellerId,
-            severalStores,
         });
         if (!chosen) {
             return;
@@ -243,10 +285,8 @@ export function ScopeProvider({ children }: Readonly<{ children: React.ReactNode
         if (getScopeKey(chosen) !== scopeKey) {
             setScopeState(chosen);
         }
-        // The login writes the scope to localStorage only, so it is saved here. A scope whose
-        // Market was refused stays saved as it is.
-        const settingsKey = getScopeKey(toDashboardScope(settings.activeScope));
-        if (getScopeKey(chosen) !== settingsKey && !refusedMarketKeys.has(settingsKey)) {
+        // The login writes the scope to localStorage only, so it is saved here
+        if (getScopeKey(chosen) !== getScopeKey(toDashboardScope(settings.activeScope))) {
             setActiveScope(chosen);
         }
     }, [
@@ -255,42 +295,40 @@ export function ScopeProvider({ children }: Readonly<{ children: React.ReactNode
         settings,
         coverage,
         refusedKeys,
-        refusedMarketKeys,
         firstStoreId,
         firstSellerId,
-        soleStoreId,
-        severalStores,
         scopeKey,
         applyScope,
         setActiveScope,
     ]);
 
     // When the server refuses the scope, the scope is chosen again without it: a Store which was
-    // deleted or is no longer covered, or a Market the Store doesn't have. Other errors, such as a
-    // network error, keep the scope.
+    // deleted or is no longer covered. Other errors, such as a network error, keep the scope.
     const activeScopeError = activeScopeQuery.error;
     React.useEffect(() => {
         if (!activeScopeError || !scope) {
             return;
         }
-        const refusal = getScopeRefusal(activeScopeError, scope);
-        if (refusal === 'market') {
-            setRefusedMarketKeys(previous => new Set(previous).add(getScopeKey(scope)));
-            applyScope({ ...scope, marketCode: undefined }, false);
-        } else if (refusal === 'scope' && !refusedKeys.has(getScopeTargetKey(scope))) {
+        const isRefused = getScopeRefusal(activeScopeError, scope) === 'scope';
+        if (isRefused && !refusedKeys.has(getScopeTargetKey(scope))) {
             setRefusedKeys(previous => new Set(previous).add(getScopeTargetKey(scope)));
             void queryClient.invalidateQueries({ queryKey: ['scopeStores'] });
         }
-    }, [activeScopeError, scope, refusedKeys, applyScope, queryClient]);
+    }, [activeScopeError, scope, refusedKeys, queryClient]);
 
-    const setScope = React.useCallback((next: DashboardScope) => applyScope(next), [applyScope]);
-    const setMarket = React.useCallback(
-        (marketCode: string | undefined) => {
-            if (scope?.storeId) {
-                applyScope({ ...scope, marketCode: marketCode || undefined });
+    const setScope = React.useCallback(
+        (next: DashboardScope) => {
+            if (!isFixedToAllStores) {
+                applyScope({ ...next, marketCode: undefined });
+            } else if (next.kind !== 'GLOBAL') {
+                // eslint-disable-next-line no-console
+                console.warn(
+                    'setScope() was called outside a LocalScopeProvider: the global role of this administrator covers all they may do, so they always work in all Stores, which is kept. ' +
+                        `To let them pick a Store, give the page a scope of its own: ${PAGES_IN_ONE_STORE_DOCS}`,
+                );
             }
         },
-        [scope, applyScope],
+        [isFixedToAllStores, applyScope],
     );
 
     const refresh = React.useCallback(() => {
@@ -311,7 +349,8 @@ export function ScopeProvider({ children }: Readonly<{ children: React.ReactNode
             canUseGlobal: coverage.global,
             coverage,
             setScope,
-            setMarket,
+            isScopeFixed: isFixedToAllStores,
+            setMarket: warnMarketIsFixed,
             stores,
             sellers,
             isLoading: isAuthenticated && (scope ? activeScopeQuery.isPending : !scopeChoiceMade),
@@ -321,8 +360,8 @@ export function ScopeProvider({ children }: Readonly<{ children: React.ReactNode
             scope,
             active,
             coverage,
+            isFixedToAllStores,
             setScope,
-            setMarket,
             stores,
             sellers,
             isAuthenticated,

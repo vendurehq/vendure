@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
 import {
+    canPickScopeStore,
+    canSwitchScope,
     chooseDefaultScope,
     chooseLoginScope,
     getSavedScopes,
@@ -10,6 +12,7 @@ import {
     getScopeRefusal,
     getStoreListHeaders,
     isScopeCovered,
+    isStoreRequiredError,
     isWithoutListStore,
     isWithoutStore,
     pickLastScope,
@@ -43,6 +46,24 @@ describe('getScopeCoverage()', () => {
         ).toEqual({ global: false, storeIds: ['2'], sellerIds: ['7'] });
         expect(getScopeCoverage(undefined)).toEqual({ global: false, storeIds: [], sellerIds: [] });
     });
+
+    it('tells whether a Store or Seller assignment grants more than the global ones', () => {
+        const extendsGlobal = (
+            global: string[],
+            storePermissions: string[],
+            sellerPermissions: string[] = [],
+        ) =>
+            getScopeCoverage({
+                global,
+                stores: [{ storeId: '2', permissions: storePermissions }],
+                sellers: [{ sellerId: '7', permissions: sellerPermissions }],
+            }).extendsGlobal;
+        expect(extendsGlobal(['ReadProduct'], ['ReadProduct', 'ReadOrder'])).toBe(true);
+        expect(extendsGlobal(['ReadProduct'], [], ['UpdateProduct'])).toBe(true);
+        expect(extendsGlobal(['ReadProduct', 'ReadOrder'], ['ReadProduct'])).toBeUndefined();
+        expect(extendsGlobal(['SuperAdmin'], ['ReadOrder'])).toBeUndefined();
+        expect(extendsGlobal([], ['ReadOrder'])).toBeUndefined();
+    });
 });
 
 describe('isScopeCovered()', () => {
@@ -71,7 +92,6 @@ describe('chooseDefaultScope()', () => {
                 coverage: storeAdmin,
                 firstStoreId: '2',
                 firstSellerId: undefined,
-                severalStores: true,
             }),
         ).toBe(lastScope);
     });
@@ -83,7 +103,6 @@ describe('chooseDefaultScope()', () => {
                 coverage: storeAdmin,
                 firstStoreId: '2',
                 firstSellerId: undefined,
-                severalStores: true,
             }),
         ).toEqual({ kind: 'STORE', storeId: '2' });
     });
@@ -95,75 +114,42 @@ describe('chooseDefaultScope()', () => {
                 coverage: sellerAdmin,
                 firstStoreId: undefined,
                 firstSellerId: '7',
-                severalStores: true,
             }),
         ).toEqual({ kind: 'SELLER', sellerId: '7' });
     });
 
-    // On a single-Store install the server gives the global scope its Store, and what the admin
-    // creates there stays global
-    it('chooses the global scope for a global admin of a single Store, unless they saved another scope', () => {
-        expect(
-            chooseDefaultScope({
-                lastScope: undefined,
-                coverage: globalAdmin,
-                firstStoreId: '1',
-                firstSellerId: undefined,
-                severalStores: false,
-            }),
-        ).toEqual({ kind: 'GLOBAL' });
-        expect(
-            chooseDefaultScope({
-                lastScope: { kind: 'STORE', storeId: '1' },
-                coverage: globalAdmin,
-                firstStoreId: '1',
-                firstSellerId: undefined,
-                severalStores: false,
-            }),
-        ).toEqual({ kind: 'STORE', storeId: '1' });
+    // Each page picks the Store it needs, so a Store saved by an earlier version is not used again
+    it('always chooses the global scope for a global admin', () => {
+        const input = { coverage: globalAdmin, firstStoreId: '1', firstSellerId: '7' };
+        expect(chooseDefaultScope({ ...input, lastScope: undefined })).toEqual({ kind: 'GLOBAL' });
+        expect(chooseDefaultScope({ ...input, lastScope: { kind: 'STORE', storeId: '1' } })).toEqual({
+            kind: 'GLOBAL',
+        });
     });
 
-    it('chooses the first Store for a Store admin of a single Store', () => {
+    // The global scope checks only the global assignments, so they need a way into their Store
+    it('keeps the last scope of a global admin who may do more in a Store', () => {
+        const input = {
+            coverage: { ...storeAdmin, global: true, extendsGlobal: true },
+            firstStoreId: '1',
+            firstSellerId: '7',
+        };
+        expect(chooseDefaultScope({ ...input, lastScope: undefined })).toEqual({ kind: 'GLOBAL' });
+        expect(chooseDefaultScope({ ...input, lastScope: { kind: 'STORE', storeId: '2' } })).toEqual({
+            kind: 'STORE',
+            storeId: '2',
+        });
+    });
+
+    it('chooses the first Store for a Store admin with no saved scope', () => {
         expect(
             chooseDefaultScope({
                 lastScope: undefined,
                 coverage: storeAdmin,
                 firstStoreId: '2',
                 firstSellerId: undefined,
-                severalStores: false,
             }),
         ).toEqual({ kind: 'STORE', storeId: '2' });
-    });
-
-    // A scope with a Store is never global on the server, also for the default Store
-    it('chooses the first Store for a global admin of several Stores, the global scope without one, unless they saved another scope', () => {
-        expect(
-            chooseDefaultScope({
-                lastScope: undefined,
-                coverage: globalAdmin,
-                firstStoreId: '1',
-                firstSellerId: '7',
-                severalStores: true,
-            }),
-        ).toEqual({ kind: 'STORE', storeId: '1' });
-        expect(
-            chooseDefaultScope({
-                lastScope: undefined,
-                coverage: globalAdmin,
-                firstStoreId: undefined,
-                firstSellerId: '7',
-                severalStores: true,
-            }),
-        ).toEqual({ kind: 'GLOBAL' });
-        expect(
-            chooseDefaultScope({
-                lastScope: { kind: 'STORE', storeId: '1' },
-                coverage: globalAdmin,
-                firstStoreId: '1',
-                firstSellerId: undefined,
-                severalStores: true,
-            }),
-        ).toEqual({ kind: 'STORE', storeId: '1' });
     });
 
     it('chooses nothing without coverage', () => {
@@ -173,7 +159,6 @@ describe('chooseDefaultScope()', () => {
                 coverage: { global: false, storeIds: [], sellerIds: [] },
                 firstStoreId: undefined,
                 firstSellerId: undefined,
-                severalStores: true,
             }),
         ).toBeUndefined();
     });
@@ -319,14 +304,27 @@ describe('chooseLoginScope()', () => {
         expect(chooseLoginScope(scopes([], [], ['7']), [])).toEqual({ kind: 'SELLER', sellerId: '7' });
     });
 
-    // The ScopeProvider picks the first Store once the Stores are loaded
-    it('chooses no scope for a global admin, or their saved Store', () => {
-        expect(chooseLoginScope(scopes(['ReadProduct'], ['2']), [])).toBeUndefined();
-        expect(chooseLoginScope(scopes(['ReadProduct'], []), [])).toBeUndefined();
+    it('chooses the global scope for a global admin, also with a saved Store', () => {
+        expect(chooseLoginScope(scopes(['ReadProduct'], ['2']), [])).toEqual({ kind: 'GLOBAL' });
         expect(chooseLoginScope(scopes(['ReadProduct'], []), [{ kind: 'STORE', storeId: '3' }])).toEqual({
-            kind: 'STORE',
-            storeId: '3',
+            kind: 'GLOBAL',
         });
+    });
+});
+
+describe('isStoreRequiredError()', () => {
+    const extensions = { vendureCode: 'core.request-context-global-without-store' };
+    const other = { extensions: { vendureCode: 'core.internal' } };
+
+    it('finds the error in the request and in any of its fields', () => {
+        expect(isStoreRequiredError({ extensions })).toBe(true);
+        expect(isStoreRequiredError({ ...other, fieldErrors: [other, { extensions }] })).toBe(true);
+    });
+
+    it('is false for any other error', () => {
+        expect(isStoreRequiredError({ ...other, fieldErrors: [other] })).toBe(false);
+        expect(isStoreRequiredError(new TypeError('Failed to fetch'))).toBe(false);
+        expect(isStoreRequiredError(undefined)).toBe(false);
     });
 });
 
@@ -384,46 +382,6 @@ describe('chooseLoginScope() with a Dashboard before 4.0.0', () => {
     });
 });
 
-describe('getSavedScopes() with a single Store', () => {
-    const globalAdminScopes = { global: ['ReadProduct'], stores: [] };
-    const storeAdminScopes = { global: [], stores: [{ storeId: '1', permissions: ['ReadProduct'] }] };
-
-    // The server gives a global context the only Store; a request which names it is not global
-    it('reads the active Channel of a Dashboard before 4.0.0 as the global scope for a global admin', () => {
-        expect(chooseLoginScope(globalAdminScopes, getSavedScopes({ activeChannelId: '1' }, '1'))).toEqual({
-            kind: 'GLOBAL',
-        });
-    });
-
-    it('keeps the active Channel as a Store scope when it is not the only Store, or there are several', () => {
-        expect(chooseLoginScope(storeAdminScopes, getSavedScopes({ activeChannelId: '1' }, '2'))).toEqual({
-            kind: 'STORE',
-            storeId: '1',
-        });
-        expect(
-            pickLastScope(getSavedScopes({ activeChannelId: '1' }), {
-                global: true,
-                storeIds: [],
-                sellerIds: [],
-            }),
-        ).toEqual({ kind: 'STORE', storeId: '1' });
-    });
-
-    it('keeps the scope saved by this Dashboard', () => {
-        const activeScope = { kind: 'STORE', storeId: '1' };
-        expect(
-            chooseLoginScope(globalAdminScopes, getSavedScopes({ activeScope, activeChannelId: '1' }, '1')),
-        ).toEqual(activeScope);
-    });
-
-    it('leaves a Store admin in their Store, as they do not cover the global scope', () => {
-        expect(chooseLoginScope(storeAdminScopes, getSavedScopes({ activeChannelId: '1' }, '1'))).toEqual({
-            kind: 'STORE',
-            storeId: '1',
-        });
-    });
-});
-
 describe('getStoreListHeaders()', () => {
     it('reads the Stores of a Store admin in their first Store', () => {
         expect(getStoreListHeaders(storeAdmin, 'vendure-store')).toEqual({ 'vendure-store': '2' });
@@ -440,5 +398,40 @@ describe('getStoreListHeaders()', () => {
         expect(
             getStoreListHeaders({ global: false, storeIds: [], sellerIds: [] }, 'vendure-store'),
         ).toBeUndefined();
+    });
+});
+
+describe('canPickScopeStore', () => {
+    const coverage = (global: boolean, storeIds: string[]) => ({ global, storeIds, sellerIds: [] });
+
+    it('offers the picker to an administrator with a global role assignment', () => {
+        expect(canPickScopeStore({ kind: 'GLOBAL' }, coverage(true, []))).toBe(true);
+        expect(canPickScopeStore({ kind: 'STORE', storeId: '1' }, coverage(true, []))).toBe(true);
+    });
+
+    it('offers it to an administrator of several Stores', () => {
+        expect(canPickScopeStore({ kind: 'STORE', storeId: '1' }, coverage(false, ['1', '2']))).toBe(true);
+    });
+
+    it('offers nothing to the administrator of one Store or to a Seller', () => {
+        expect(canPickScopeStore({ kind: 'STORE', storeId: '1' }, coverage(false, ['1']))).toBe(false);
+        expect(canPickScopeStore({ kind: 'SELLER', sellerId: '5' }, coverage(true, []))).toBe(false);
+    });
+});
+
+describe('canSwitchScope', () => {
+    it('is true for several Stores or Sellers', () => {
+        expect(canSwitchScope(storeAdmin)).toBe(true);
+        expect(canSwitchScope({ global: false, storeIds: ['2'], sellerIds: ['7'] })).toBe(true);
+    });
+
+    it('is true for a global role assignment next to one which grants more', () => {
+        expect(canSwitchScope({ ...sellerAdmin, global: true, extendsGlobal: true })).toBe(true);
+    });
+
+    it('is false for a single Store or Seller, and with a global role assignment', () => {
+        expect(canSwitchScope(sellerAdmin)).toBe(false);
+        expect(canSwitchScope(globalAdmin)).toBe(false);
+        expect(canSwitchScope({ ...storeAdmin, global: true })).toBe(false);
     });
 });

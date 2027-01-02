@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 import { DEFAULT_STORE_ID } from '../../constants.js';
 import { createCrudTestSuite } from '../../utils/crud-test-factory.js';
 import { withOwnSession } from '../../utils/own-session.js';
-import { ScopeFixtures, startInAllStores } from '../../utils/scope-fixtures.js';
+import { ScopeFixtures } from '../../utils/scope-fixtures.js';
 import { saveScreenshot } from '../../utils/screenshot.js';
 
 test.describe('Customer Groups', () => {
@@ -48,7 +48,6 @@ test('creates a customer group in the customer pool of the Store picked', async 
         created.customerId = createCustomer.id;
         // The page ends in the Store, which is deleted afterwards, so it runs in a session of its own
         await withOwnSession(browser, async page => {
-            await startInAllStores(page);
             await page.goto('/customer-groups/new');
             await page.getByLabel('Name').fill(groupName);
             const create = page.getByRole('button', { name: 'Create', exact: true });

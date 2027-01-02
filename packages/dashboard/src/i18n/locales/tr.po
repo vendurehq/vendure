@@ -321,8 +321,8 @@ msgstr "Stoğu atmak, açık siparişlere ayrılmış stoğu da kaldırır."
 
 #: src/lib/components/layout/content-language-menu.tsx
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Manage Languages"
-msgstr "Dilleri Yönet"
+#~ msgid "Manage Languages"
+#~ msgstr "Dilleri Yönet"
 
 #. placeholder {0}: progress.completed
 #. placeholder {1}: progress.total
@@ -1016,8 +1016,8 @@ msgid "Choose a password to finish setting up your administrator account."
 msgstr "Yönetici hesabınızın kurulumunu tamamlamak için bir şifre belirleyin."
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "You don't have permission to view Market settings"
-msgstr "Pazar ayarlarını görüntüleme izniniz yok"
+#~ msgid "You don't have permission to view Market settings"
+#~ msgstr "Pazar ayarlarını görüntüleme izniniz yok"
 
 #: src/lib/framework/dashboard-widget/latest-orders-widget/index.tsx
 msgid "Could not load orders"
@@ -1189,13 +1189,11 @@ msgid "Default billing"
 msgstr "Varsayılan fatura adresi"
 
 #: src/app/common/role-assignment/scope-picker.tsx
-#: src/app/common/store-filter/store-faceted-filter.tsx
 #: src/app/common/store-filter/use-stores-column.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 #: src/lib/components/shared/owner-label.tsx
 #: src/lib/components/shared/store-selector.tsx
 #: src/lib/hooks/use-scope-labels.ts
-#: src/lib/hooks/use-scope-switcher.ts
 #: src/lib/hooks/use-scope-switcher.ts
 msgid "All Stores"
 msgstr "Tüm mağazalar"
@@ -1944,6 +1942,11 @@ msgstr "Herkese açık"
 msgid "No listings"
 msgstr "Listeleme yok"
 
+#: src/app/routes/_authenticated/_profile/profile.tsx
+#: src/app/routes/_authenticated/_profile/profile.tsx
+msgid "Content language"
+msgstr "İçerik dili"
+
 #. placeholder {0}: formatCurrency(refund.totalRefundableAmount, order.currencyCode)
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "(max: {0})"
@@ -2048,8 +2051,8 @@ msgstr "Bu pazarda yok"
 #~ msgstr "<0/> ile aynı"
 
 #: src/lib/components/layout/content-language-menu.tsx
-msgid "Content:"
-msgstr "İçerik:"
+#~ msgid "Content:"
+#~ msgstr "İçerik:"
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
@@ -2400,8 +2403,8 @@ msgid "No products found"
 msgstr "Ürün bulunamadı"
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Configure available languages for your Stores"
-msgstr "Mağazalarınızda kullanılabilecek dilleri yapılandırın"
+#~ msgid "Configure available languages for your Stores"
+#~ msgstr "Mağazalarınızda kullanılabilecek dilleri yapılandırın"
 
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-column-header.tsx
 msgid "{markets, plural, one {# Market} other {# Markets}} in {stores, plural, one {# Store} other {# Stores}}"
@@ -2905,8 +2908,8 @@ msgid "incl. {rate}% tax ({country})"
 msgstr "%{rate} vergi dahil ({country})"
 
 #: src/lib/components/layout/scope-switcher.tsx
-msgid "Add Store"
-msgstr "Mağaza ekle"
+#~ msgid "Add Store"
+#~ msgstr "Mağaza ekle"
 
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 msgid "Off"
@@ -3190,6 +3193,10 @@ msgstr "Tüm yöneticiler"
 #: src/lib/components/shared/asset/asset-preview.tsx
 msgid "Edit focal point"
 msgstr "Odak noktasını düzenle"
+
+#: src/app/routes/_authenticated/_sales-channels/sales-channels.tsx
+msgid "{salesChannels, plural, one {# Sales Channel} other {# Sales Channels}}"
+msgstr "{salesChannels, plural, one {# satış kanalı} other {# satış kanalı}}"
 
 #~ msgid "No sellers found"
 #~ msgstr "Satıcı bulunamadı"
@@ -3710,8 +3717,8 @@ msgid "The deletion applies to every Store."
 msgstr "Silme işlemi tüm mağazalar için geçerlidir."
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Loading global settings..."
-msgstr "Genel ayarlar yükleniyor..."
+#~ msgid "Loading global settings..."
+#~ msgstr "Genel ayarlar yükleniyor..."
 
 #: src/lib/components/layout/nav-projects.tsx
 msgid "Share Project"
@@ -3874,7 +3881,6 @@ msgstr "Fiyat listelerinde ara…"
 #: src/lib/components/data-table/data-table-filter-dialog.tsx
 #: src/lib/components/data-table/views-sheet.tsx
 #: src/lib/components/data-table/views-sheet.tsx
-#: src/lib/components/layout/manage-languages-dialog.tsx
 #: src/lib/components/shared/asset/asset-focal-point-editor.tsx
 #: src/lib/components/shared/asset/asset-picker-dialog.tsx
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
@@ -3984,6 +3990,7 @@ msgstr "Listelemeler"
 
 #: src/app/common/prices/market-price/set-market-price.tsx
 #: src/app/routes/_authenticated/_orders/orders.tsx
+#: src/lib/components/shared/store-selector.tsx
 msgid "Choose a Store"
 msgstr "Bir mağaza seçin"
 
@@ -5617,8 +5624,8 @@ msgid "Global Settings"
 msgstr "Genel Ayarlar"
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Market Languages"
-msgstr "Pazar dilleri"
+#~ msgid "Market Languages"
+#~ msgstr "Pazar dilleri"
 
 #: src/lib/components/login/forgot-password-form.tsx
 msgid "Forgot your password?"
@@ -5907,6 +5914,10 @@ msgstr "Özellik değerleri ekle"
 #: src/app/common/prices/market-price/market-price-preview.tsx
 msgid "New Market price"
 msgstr "Yeni pazar fiyatı"
+
+#: src/app/routes/_authenticated/_profile/profile.tsx
+msgid "Lists and pages show names and descriptions in this language. You can pick another one on a page."
+msgstr "Listeler ve sayfalar adları ve açıklamaları bu dilde gösterir. Sayfada başka bir dil seçebilirsiniz."
 
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #~ msgid "The sales channel offers only these products and variants."
@@ -6304,8 +6315,8 @@ msgid "Failed to remove countries from zone"
 msgstr "Ülkeler bölgeden kaldırılamadı"
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
-msgid "This customer will belong to the default Store's customer pool. To create a customer for another storefront, switch to that Store first."
-msgstr "Bu müşteri varsayılan mağazanın müşteri havuzuna katılacak. Başka bir mağaza vitrini için müşteri oluşturmak istiyorsanız önce o mağazaya geçin."
+#~ msgid "This customer will belong to the default Store's customer pool. To create a customer for another storefront, switch to that Store first."
+#~ msgstr "Bu müşteri varsayılan mağazanın müşteri havuzuna katılacak. Başka bir mağaza vitrini için müşteri oluşturmak istiyorsanız önce o mağazaya geçin."
 
 #: src/app/routes/_authenticated/_promotions/components/promotion-bulk-actions.tsx
 msgid "promotions"
@@ -6328,6 +6339,10 @@ msgstr "Dün"
 
 #~ msgid "Option name"
 #~ msgstr "Seçenek adı"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "A Seller can't see where this variant sells."
+msgstr "Satıcı, bu varyantın nerede satıldığını göremez."
 
 #: src/app/routes/_authenticated/_roles/components/role-bulk-actions.tsx
 msgid "roles"
@@ -6599,7 +6614,6 @@ msgid "Preview for a guest"
 msgstr "Misafir için önizle"
 
 #: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
-#: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Save Changes"
 msgstr "Değişiklikleri Kaydet"
 
@@ -6698,8 +6712,8 @@ msgstr "{count, plural, one {Seçilen # ürünün} other {Seçilen # ürünün}}
 #~ msgstr ""
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "No global languages configured"
-msgstr "Genel dil yapılandırılmamış"
+#~ msgid "No global languages configured"
+#~ msgstr "Genel dil yapılandırılmamış"
 
 #: src/lib/components/data-table/data-table-views-tabs.tsx
 msgid "View options"
@@ -6738,8 +6752,8 @@ msgid "Password reset verified"
 msgstr "Şifre sıfırlama doğrulandı"
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "These languages will be available for all Stores to use"
-msgstr "Bu diller tüm mağazalar tarafından kullanılabilecek"
+#~ msgid "These languages will be available for all Stores to use"
+#~ msgstr "Bu diller tüm mağazalar tarafından kullanılabilecek"
 
 #: src/app/routes/_authenticated/_option-groups/components/option-group-bulk-actions.tsx
 msgid "option groups"
@@ -7964,8 +7978,8 @@ msgid "Excludes tax, as the Market’s prices do."
 msgstr "Pazarın fiyatları gibi vergi hariçtir."
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Select Available Languages"
-msgstr "Mevcut Dilleri Seç"
+#~ msgid "Select Available Languages"
+#~ msgstr "Mevcut Dilleri Seç"
 
 #: src/app/common/prices/edit-prices-bulk-action.tsx
 #: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
@@ -8117,6 +8131,7 @@ msgstr "Vergi kuralı"
 msgid "Refund pending"
 msgstr "İade beklemede"
 
+#: src/app/routes/_authenticated/_markets/markets.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-column-header.tsx
 msgid "{markets, plural, one {# Market} other {# Markets}}"
 msgstr "{markets, plural, one {# pazar} other {# pazar}}"
@@ -8182,8 +8197,8 @@ msgid "Another price in this save failed."
 msgstr "Bu kaydetmedeki başka bir fiyat kaydedilemedi."
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Select from globally available languages for this Market"
-msgstr "Bu pazar için genel kullanıma açık dillerden seçim yapın"
+#~ msgid "Select from globally available languages for this Market"
+#~ msgstr "Bu pazar için genel kullanıma açık dillerden seçim yapın"
 
 #: src/app/routes/_authenticated/_profile/profile.tsx
 msgid "Your image is cropped to fit wherever it appears."
@@ -8376,7 +8391,7 @@ msgstr "Sonuç bulunamadı."
 #: src/app/common/page-store-label.tsx
 #: src/app/common/prices/market-price/set-market-price.tsx
 #: src/app/common/store-filter/use-store-filter.ts
-#: src/app/common/store-settings-page/settings-page-store-label.tsx
+#: src/app/common/store-settings-page/settings-page-store-field.tsx
 #: src/app/routes/_authenticated/_customer-groups/customer-groups_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_listings/components/new-listing-dialog.tsx
@@ -8386,7 +8401,6 @@ msgstr "Sonuç bulunamadı."
 #: src/app/routes/_authenticated/_orders/orders.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 #: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
-#: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_sellers/components/seller-listings-block.tsx
 #: src/app/routes/_authenticated/_system/settings-store.tsx
@@ -9334,6 +9348,10 @@ msgstr "Düzeni düzenle"
 msgid "This link is invalid or has expired"
 msgstr "Bu bağlantı geçersiz veya süresi dolmuş"
 
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+msgid "This customer will belong to the default Store's customer pool."
+msgstr "Bu müşteri varsayılan mağazanın müşteri havuzuna katılacak."
+
 #: src/lib/components/shared/custom-fields-form.tsx
 msgid "Each Store has its own value. You can set it after you save."
 msgstr "Her mağazanın kendi değeri vardır. Kaydettikten sonra ayarlayabilirsiniz."
@@ -9583,8 +9601,8 @@ msgid "Search Markets..."
 msgstr "Pazarları ara..."
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Available Languages"
-msgstr "Mevcut Diller"
+#~ msgid "Available Languages"
+#~ msgstr "Mevcut Diller"
 
 #: src/lib/components/shared/history-timeline/history-note-entry.tsx
 msgid "Note actions"
@@ -9877,6 +9895,10 @@ msgstr "{totalStores} mağazadan {shownStores} tanesi gösteriliyor."
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
 msgid "New option group"
 msgstr "Yeni seçenek grubu"
+
+#: src/lib/components/shared/custom-fields-form.tsx
+msgid "Each Store has its own value. You can't edit it on this page."
+msgstr "Her mağazanın kendi değeri vardır. Bu sayfada düzenleyemezsiniz."
 
 #~ msgid "Last updated {0}"
 #~ msgstr "Son güncelleme {0}"
@@ -10228,6 +10250,10 @@ msgstr "{listName} içinde {variantName} fiyatı"
 #: src/app/routes/_authenticated/_customer-pools/hooks/use-customer-pool-detail.ts
 msgid "Successfully updated customer pool"
 msgstr "Müşteri havuzu güncellendi"
+
+#: src/lib/components/layout/scope-switcher.tsx
+msgid "Working as"
+msgstr "Çalışma kapsamı"
 
 #: src/app/routes/_authenticated/_stock-locations/components/delete-stock-locations-dialog.tsx
 msgid "Delete stock locations"
@@ -11173,8 +11199,8 @@ msgid "Connect a web shop, app or till that shares this Store's orders and team.
 msgstr "Bu mağazanın siparişlerini ve ekibini paylaşan bir web mağazası, uygulama veya kasa bağlayın."
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Failed to load global settings"
-msgstr "Genel ayarlar yüklenemedi"
+#~ msgid "Failed to load global settings"
+#~ msgstr "Genel ayarlar yüklenemedi"
 
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
@@ -11326,8 +11352,8 @@ msgstr "Mağaza listelemesi güncellenemedi: {0}"
 #~ msgstr ""
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Default Language"
-msgstr "Varsayılan Dil"
+#~ msgid "Default Language"
+#~ msgstr "Varsayılan Dil"
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
@@ -11378,8 +11404,8 @@ msgid "Search collections..."
 msgstr "Koleksiyon ara..."
 
 #: src/lib/components/shared/store-colors-dialog.tsx
-msgid "Use a shared color marker to make Stores easier to recognize."
-msgstr "Mağazaları daha kolay ayırt etmek için ortak bir renk işareti kullanın."
+#~ msgid "Use a shared color marker to make Stores easier to recognize."
+#~ msgstr "Mağazaları daha kolay ayırt etmek için ortak bir renk işareti kullanın."
 
 #: src/lib/components/login/accept-invite-form.tsx
 msgid "This invite link is invalid or has expired"
@@ -12418,8 +12444,8 @@ msgid "Roles and role assignments of a deleted Seller are also deleted."
 msgstr "Silinen bir satıcının rolleri ve rol atamaları da silinir."
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Global Languages"
-msgstr "Genel Diller"
+#~ msgid "Global Languages"
+#~ msgstr "Genel Diller"
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
@@ -12738,6 +12764,10 @@ msgstr "Set güncellendi"
 msgid "Add filters to preview the collection contents."
 msgstr "Koleksiyon içeriğini önizlemek için filtre ekleyin."
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "Pick a Store to see it"
+msgstr "Görmek için bir mağaza seçin"
+
 #~ msgid "Product Option Group"
 #~ msgstr "Ürün Seçenek Grubu"
 
@@ -12910,6 +12940,10 @@ msgstr "promosyon"
 msgid "Add quantity tier"
 msgstr "Miktar kademesi ekle"
 
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+msgid "This customer will belong to the default Store's customer pool. To create a customer for another storefront, pick its Store under \"Working as\" in the sidebar first."
+msgstr "Bu müşteri varsayılan mağazanın müşteri havuzuna katılacak. Başka bir mağaza vitrini için müşteri oluşturmak istiyorsanız önce kenar çubuğundaki \"Çalışma kapsamı\" altından o vitrinin mağazasını seçin."
+
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 #: src/app/routes/_authenticated/_products/components/product-variants-table.tsx
 #~ msgid "Pick a Store to see stock"
@@ -13078,8 +13112,8 @@ msgid "greater than or equal"
 msgstr "büyük eşittir"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-msgid "Pick a Store to see purchasable status"
-msgstr "Satın alınabilirlik durumunu görmek için bir mağaza seçin"
+#~ msgid "Pick a Store to see purchasable status"
+#~ msgstr "Satın alınabilirlik durumunu görmek için bir mağaza seçin"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #~ msgid "Sets the stock level at which this variant is considered to be out of stock. Using a negative value enables backorder support."
@@ -13113,7 +13147,6 @@ msgstr "Eksik fiyatları kontrol etmesi için bir mağaza yöneticisine başvuru
 #~ msgstr "{count, plural, one {# kanal} other {# kanal}}"
 
 #: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
-#: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Saving..."
 msgstr "Kaydediliyor..."
 
@@ -13354,8 +13387,8 @@ msgid "A Seller"
 msgstr "Bir satıcı"
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "You don't have permission to view global language settings"
-msgstr "Genel dil ayarlarını görüntüleme izniniz yok"
+#~ msgid "You don't have permission to view global language settings"
+#~ msgstr "Genel dil ayarlarını görüntüleme izniniz yok"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "Return to the previous scope to finish your price changes."
@@ -13679,8 +13712,8 @@ msgstr "API anahtarı oluşturulamadı"
 
 #: src/lib/components/layout/scope-switcher.tsx
 #: src/lib/components/shared/store-colors-dialog.tsx
-msgid "Customize Store colors"
-msgstr "Mağaza renklerini özelleştir"
+#~ msgid "Customize Store colors"
+#~ msgstr "Mağaza renklerini özelleştir"
 
 #: src/app/routes/_authenticated/_product-variants/components/store-custom-fields.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
@@ -13855,8 +13888,8 @@ msgid "Successfully updated global settings"
 msgstr "Genel ayarlar başarıyla güncellendi"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-msgid "In a Seller scope, switch to a Store to see where this variant sells."
-msgstr "Satıcı kapsamında, bu varyantın nerede satıldığını görmek için bir mağazaya geçin."
+#~ msgid "In a Seller scope, switch to a Store to see where this variant sells."
+#~ msgstr "Satıcı kapsamında, bu varyantın nerede satıldığını görmek için bir mağazaya geçin."
 
 #: src/app/routes/_authenticated/_api-keys/api-keys_.$id.tsx
 msgid "Successfully updated API key"

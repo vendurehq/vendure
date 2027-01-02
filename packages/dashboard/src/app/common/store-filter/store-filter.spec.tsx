@@ -86,11 +86,6 @@ describe('the Store filter of a list', () => {
         expect(onScopeChange).toHaveBeenLastCalledWith(undefined);
     });
 
-    it('filters by "All Stores" when the Dashboard works in one Store', () => {
-        mocks.outerScope = store('1');
-        expect(render(GLOBAL)?.control?.value).toEqual(['all']);
-    });
-
     it('is no filter when it names the scope of the Dashboard', () => {
         mocks.outerScope = store('1');
         expect(render(store('1'))?.control?.value).toBeUndefined();

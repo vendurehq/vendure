@@ -1,12 +1,13 @@
 import { type Browser, expect, type Page, type Request, test } from '@playwright/test';
 
-import { DEFAULT_STORE_SALES_CHANNEL_TOKEN } from '../constants.js';
+import { DEFAULT_STORE_ID, DEFAULT_STORE_SALES_CHANNEL_TOKEN } from '../constants.js';
 import { LoginPage } from '../page-objects/login-page.js';
 
 import { attemptAll } from './clean-up.js';
 import { withOwnSession } from './own-session.js';
-import { E2E_ADMIN_PASSWORD, ScopeFixtures, startInAllStores } from './scope-fixtures.js';
+import { E2E_ADMIN_PASSWORD, ScopeFixtures } from './scope-fixtures.js';
 import { addStoreFilter, storeFilterChip } from './store-filter.js';
+import { pickDefaultContentLanguage, workAs } from './working-as.js';
 
 const RECORD_COUNT = 14;
 const PER_PAGE = 10;
@@ -56,17 +57,6 @@ const currentEntry = async (page: Page) => ({
     url: page.url(),
     index: await page.evaluate(() => history.state.__TSR_index as number),
 });
-
-async function switchToStore(page: Page, storeCode: string) {
-    const switcher = page.getByTestId('scope-switcher');
-    await switcher.getByRole('button').first().click();
-    // A search hides All Stores
-    if (storeCode !== 'All Stores') {
-        await page.getByRole('textbox', { name: 'Search Stores and Sellers' }).fill(storeCode);
-    }
-    await page.getByRole('menuitem', { name: storeCode }).first().click();
-    await expect(switcher).toContainText(storeCode);
-}
 
 /**
  * Returns a wait until no API request has run for half a second. The `networkidle` state does not tell:
@@ -192,7 +182,6 @@ export function createBackToListSuite(config: BackToListConfig) {
         }) => {
             await withRecords(browser, async ({ prefix }) => {
                 await withOwnSession(browser, async page => {
-                    await startInAllStores(page);
                     await page.setViewportSize({ width: 1280, height: 420 });
                     await openList(page, prefix);
                     await page.getByRole('button', { name: 'Go to next page' }).click();
@@ -246,7 +235,6 @@ export function createBackToListSuite(config: BackToListConfig) {
                     // With one Store there is no Store filter
                     await fixtures.createStore(`${prefix}-store`);
                     await withOwnSession(browser, async page => {
-                        await startInAllStores(page);
                         await openList(page, prefix);
                         await addStoreFilter(page, 'default-store');
                         await expect(busy(page)).toHaveCount(0);
@@ -272,7 +260,6 @@ export function createBackToListSuite(config: BackToListConfig) {
         test('focuses the row that took the place of a record that left the list', async ({ browser }) => {
             await withRecords(browser, async ({ fixtures, prefix, ids }) => {
                 await withOwnSession(browser, async page => {
-                    await startInAllStores(page);
                     await openList(page, prefix);
                     const rows = await rowLinks(page).allTextContents();
                     await openRow(page, 3);
@@ -287,7 +274,7 @@ export function createBackToListSuite(config: BackToListConfig) {
             });
         });
 
-        test('shows no rows of the Store or the language that was active before', async ({ browser }) => {
+        test('shows no rows of the language that was the default before', async ({ browser }) => {
             await withRecords(browser, async ({ fixtures, prefix }) => {
                 const { globalSettings } = await fixtures.gql(
                     `query { globalSettings { availableLanguages } }`,
@@ -300,64 +287,83 @@ export function createBackToListSuite(config: BackToListConfig) {
                         }`,
                         { input: { availableLanguages } },
                     );
-                // A customer pool of its own, so that the Store has no customers either
-                const poolId = await fixtures.createCustomerPool(`${prefix}-pool`);
-                const storeCode = `${prefix}-store`;
-                await fixtures.createStore(storeCode, { poolId });
                 await setLanguages([...new Set([...languages, 'de'])]);
-                const storeOf = (request: Request) => request.headers()['vendure-store'];
 
                 try {
                     await withOwnSession(browser, async page => {
-                        await startInAllStores(page);
                         await openList(page, prefix);
-
-                        // Another language, while the list is open
-                        const releaseGerman = await holdList(
-                            page,
-                            request => new URL(request.url()).searchParams.get('languageCode') === 'de',
-                        );
-                        const inGerman = await watchRowsUnder(page, 'content-language-menu', 'German');
-                        await page.getByTestId('content-language-menu').click();
-                        await page.getByRole('menuitem', { name: /^DE/ }).click();
-                        await expect(skeletons(page).first()).toBeVisible();
-                        expect(await inGerman()).toEqual({ switched: true, rows: false });
-                        releaseGerman();
-                        await expect(rowLinks(page)).toHaveCount(PER_PAGE);
-
-                        // Back to the list, after a switch to the Store on the page of the record
-                        const entry = await currentEntry(page);
-                        await openRow(page, 0);
-                        await switchToStore(page, storeCode);
+                        await pickDefaultContentLanguage(page, 'German');
                         const release = await holdList(page);
-                        await goBackTo(page, entry);
+                        await page.goBack();
                         await expect(skeletons(page).first()).toBeVisible();
                         await expect(rowLinks(page)).toHaveCount(0);
-                        await expect(searchInput(page)).toHaveValue('');
+                        const reply = page.waitForResponse(response => isList(response.request()));
                         release();
-                        await expect(busy(page)).toHaveCount(0);
-                        await expect(rowLinks(page)).toHaveCount(0);
-
-                        // A late reply for All Stores comes after the switch to the Store
-                        await switchToStore(page, 'All Stores');
+                        const url = new URL((await reply).request().url());
+                        expect(url.searchParams.get('languageCode')).toBe('de');
                         await expect(rowLinks(page)).not.toHaveCount(0);
-                        const releaseLate = await holdList(page, request => !storeOf(request));
-                        const late = page.waitForResponse(
-                            response => isList(response.request()) && !storeOf(response.request()),
-                        );
-                        await page.getByTestId('dt-column-settings-trigger').click();
-                        await page.getByTestId('dt-refresh-button').click();
-                        const inStore = await watchRowsUnder(page, 'scope-switcher', storeCode);
-                        await switchToStore(page, storeCode);
-                        await expect(busy(page)).toHaveCount(0);
-                        releaseLate();
-                        await (await late).finished();
-                        await page.waitForLoadState('networkidle');
-                        await expect(rowLinks(page)).toHaveCount(0);
-                        expect(await inStore()).toEqual({ switched: true, rows: false });
                     });
                 } finally {
                     await setLanguages(languages);
+                }
+            });
+        });
+
+        test('shows no rows of the Store that was active before', async ({ browser }) => {
+            await withRecords(browser, async ({ fixtures, prefix }) => {
+                // A customer pool of its own, so that the Store has no customers either
+                const poolId = await fixtures.createCustomerPool(`${prefix}-pool`);
+                const storeCode = `${prefix}-store`;
+                const storeId = await fixtures.createStore(storeCode, { poolId });
+                const roleId = await fixtures.createRole({
+                    code: `${prefix}-role`,
+                    description: `${config.title} of two Stores`,
+                    permissions: config.permissions,
+                });
+                await fixtures.createAdministrator(`${prefix}-staff`, [
+                    { roleId, scope: { kind: 'STORE', storeId: DEFAULT_STORE_ID } },
+                    { roleId, scope: { kind: 'STORE', storeId } },
+                ]);
+                const isInDefaultStore = (request: Request) =>
+                    request.headers()['vendure-store'] === DEFAULT_STORE_ID;
+
+                const { page, close } = await fixtures.signIn(browser, `${prefix}-staff@test.com`);
+                try {
+                    await workAs(page, 'default-store');
+                    await openList(page, prefix);
+
+                    // Back to the list, after a switch to the other Store on the page of the record
+                    const entry = await currentEntry(page);
+                    await openRow(page, 0);
+                    await workAs(page, storeCode);
+                    const release = await holdList(page);
+                    await goBackTo(page, entry);
+                    await expect(skeletons(page).first()).toBeVisible();
+                    await expect(rowLinks(page)).toHaveCount(0);
+                    await expect(searchInput(page)).toHaveValue('');
+                    release();
+                    await expect(busy(page)).toHaveCount(0);
+                    await expect(rowLinks(page)).toHaveCount(0);
+
+                    // A late reply for the default Store comes after the switch to the other one
+                    await workAs(page, 'default-store');
+                    await expect(rowLinks(page)).not.toHaveCount(0);
+                    const releaseLate = await holdList(page, isInDefaultStore);
+                    const late = page.waitForResponse(
+                        response => isList(response.request()) && isInDefaultStore(response.request()),
+                    );
+                    await page.getByTestId('dt-column-settings-trigger').click();
+                    await page.getByTestId('dt-refresh-button').click();
+                    const inStore = await watchRowsUnder(page, 'scope-switcher', storeCode);
+                    await workAs(page, storeCode);
+                    await expect(busy(page)).toHaveCount(0);
+                    releaseLate();
+                    await (await late).finished();
+                    await page.waitForLoadState('networkidle');
+                    await expect(rowLinks(page)).toHaveCount(0);
+                    expect(await inStore()).toEqual({ switched: true, rows: false });
+                } finally {
+                    await close();
                 }
             });
         });
@@ -408,7 +414,6 @@ export function createBackToListSuite(config: BackToListConfig) {
         }) => {
             await withRecords(browser, async ({ prefix }) => {
                 await withOwnSession(browser, async page => {
-                    await startInAllStores(page);
                     await openList(page, prefix);
                     await openRow(page, 0);
                     let refused = true;

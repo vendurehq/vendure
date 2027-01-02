@@ -22,7 +22,7 @@ import {
 
 const { query, role } = vi.hoisted(() => ({
     query: vi.fn(),
-    role: { permissions: true, scope: 'GLOBAL' as 'GLOBAL' | 'STORE' | 'SELLER' },
+    role: { permissions: true, scope: 'GLOBAL' as 'GLOBAL' | 'STORE' | 'SELLER', hasStores: true },
 }));
 vi.mock('@/vdb/graphql/api.js', () => ({ api: { query }, WITHOUT_SCOPE_HEADERS: { global: '1' } }));
 vi.mock('@/vdb/hooks/use-auth.js', () => ({ useAuth: () => ({ user: { id: 'editor' } }) }));
@@ -30,7 +30,7 @@ vi.mock('@/vdb/hooks/use-scope.js', () => ({
     useScope: () => ({
         scope: { kind: role.scope, storeId: 'eu' },
         store: role.scope === 'STORE' ? { id: 'eu', code: 'europe' } : undefined,
-        stores: { items: [{ id: 'eu', code: 'europe' }], hasNextPage: false },
+        stores: { items: role.hasStores ? [{ id: 'eu', code: 'europe' }] : [], hasNextPage: false },
         setScope: () => {},
         isLoading: false,
     }),
@@ -117,7 +117,7 @@ describe('VariantAvailability', () => {
 
     beforeEach(() => {
         vi.resetAllMocks();
-        Object.assign(role, { permissions: true, scope: 'GLOBAL' });
+        Object.assign(role, { permissions: true, scope: 'GLOBAL', hasStores: true });
         listings = [
             { status: 'LISTED', store: { id: 'eu', code: 'europe' } },
             { status: 'NOT_LISTED', store: { id: 'us', code: 'americas' } },
@@ -513,15 +513,19 @@ describe('VariantAvailability', () => {
     });
 
     // The Seller scope is the cause, not the role
-    it('asks for a Store in a Seller scope, and nothing of the server', async () => {
+    it('says that a Seller sees no Stores, and asks nothing of the server', async () => {
+        Object.assign(role, { scope: 'SELLER', hasStores: false });
+        await render();
+        expect(screen.getByText("A Seller can't see where this variant sells.")).toBeTruthy();
+        expect(screen.queryByText('Your role cannot check where this variant sells.')).toBeNull();
+        expect(screen.queryByTestId('pick-a-store-prompt')).toBeNull();
+        expect(query).not.toHaveBeenCalled();
+    });
+
+    it('offers the Stores of an administrator of a Seller and a Store', async () => {
         role.scope = 'SELLER';
         await render();
-        expect(
-            screen.getByText('In a Seller scope, switch to a Store to see where this variant sells.'),
-        ).toBeTruthy();
-        expect(screen.queryByText('Your role cannot check where this variant sells.')).toBeNull();
         expect(screen.getByTestId('pick-a-store-prompt')).toBeTruthy();
-        expect(query).not.toHaveBeenCalled();
     });
 
     // An answer the server did not give blames no cause

@@ -2,70 +2,85 @@ import { DetailPageButton } from '@/vdb/components/shared/detail-page-button.js'
 import { Button } from '@/vdb/components/ui/button.js';
 import { ActionBarItem } from '@/vdb/framework/layout-engine/action-bar-item-wrapper.js';
 import { ListPage } from '@/vdb/framework/page/list-page.js';
-import { Trans, useLingui } from '@lingui/react/macro';
+import { useScopedApi } from '@/vdb/hooks/use-scoped-api.js';
+import { Plural, Trans, useLingui } from '@lingui/react/macro';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { PlusIcon } from 'lucide-react';
 
 import { AssortmentLabel } from '../../../common/market-setup/assortment-label.js';
-import { validateSettingsPageSearch } from '../../../common/store-search.js';
-import { SettingsPageStoreLabel } from '../../../common/store-settings-page/settings-page-store-label.js';
-import { SettingsPageStorePicker } from '../../../common/store-settings-page/settings-page-store-picker.js';
-import { SettingsPageStoreScope } from '../../../common/store-settings-page/settings-page-store-scope.js';
-import { SettingsPageStore } from '../../../common/store-settings-page/settings-page-store.js';
+import { useStoreFilter } from '../../../common/store-filter/use-store-filter.js';
+import { StoreGroupsScope } from '../../../common/store-groups/store-groups-scope.js';
+import { useStoreGroups } from '../../../common/store-groups/use-store-groups.js';
+import { validateStoreListSearch } from '../../../common/store-search.js';
 
 import { DeleteSalesChannelsBulkAction } from './components/sales-channel-bulk-actions.js';
-import { salesChannelListQuery } from './sales-channels.graphql.js';
+import { salesChannelListQuery, salesChannelTotalsOfStoresDocument } from './sales-channels.graphql.js';
 
 export const Route = createFileRoute('/_authenticated/_sales-channels/sales-channels')({
     component: SalesChannelListPage,
-    // The Store whose items an administrator of all Stores lists
-    validateSearch: validateSettingsPageSearch,
+    // The Store by which the list is filtered
+    validateSearch: validateStoreListSearch,
     loader: () => ({ breadcrumb: () => <Trans>Sales Channels</Trans> }),
 });
 
 function SalesChannelListPage() {
-    const search = Route.useSearch();
     return (
-        <SettingsPageStoreScope record="SalesChannel" pickedStoreId={search.store}>
-            {settingsPageStore => <SalesChannelList settingsPageStore={settingsPageStore} />}
-        </SettingsPageStoreScope>
+        <StoreGroupsScope record="SalesChannel">
+            <SalesChannelList />
+        </StoreGroupsScope>
     );
 }
 
-// The server lists the SalesChannels of the active Store, or for an administrator of all Stores
-// those of the Store picked on the page
-function SalesChannelList({ settingsPageStore }: Readonly<{ settingsPageStore: SettingsPageStore }>) {
+function SalesChannelList() {
     const { t } = useLingui();
-    const { storeId } = settingsPageStore;
-    if (!settingsPageStore.ready) {
-        return null;
-    }
+    const scopedApi = useScopedApi();
+    const storeFilter = useStoreFilter();
+    const storeGroups = useStoreGroups({
+        loadTotals: async (storeIds, filter) => {
+            const { stores } = await scopedApi.query(salesChannelTotalsOfStoresDocument, {
+                stores: { filter: { id: { in: storeIds } }, take: storeIds.length },
+                salesChannels: { filter, take: 1 },
+            });
+            return Object.fromEntries(
+                stores.items.map(({ id, salesChannels }) => [id, salesChannels.totalItems]),
+            );
+        },
+        renderTotal: salesChannels => (
+            <Plural value={salesChannels} one="# Sales Channel" other="# Sales Channels" />
+        ),
+    });
     return (
         <ListPage
             pageId="sales-channel-list"
             title={<Trans>Sales Channels</Trans>}
             listQuery={salesChannelListQuery}
             route={Route}
-            transformVariables={variables => ({ ...variables, storeId })}
-            transformQueryKey={queryKey => [...queryKey, storeId]}
+            {...storeGroups.listProps}
+            transformVariables={variables =>
+                storeGroups.transformVariables(storeFilter.transformVariables(variables))
+            }
+            facetedFilters={storeFilter.facetedFilters}
+            additionalColumns={storeFilter.additionalColumns}
             defaultVisibility={{
                 code: true,
                 token: true,
                 isDefault: true,
                 assortment: true,
                 defaultMarket: true,
-                storeId: false,
+                ...storeFilter.defaultVisibility,
             }}
             searchPlaceholder={t`Search Sales Channels...`}
             onSearchTermChange={searchTerm => ({ code: { contains: searchTerm } })}
             customizeColumns={{
+                ...storeGroups.customizeColumns,
                 code: {
-                    // The Store keeps the record's page in the scope of this list
+                    meta: { dependencies: ['storeId'] },
+                    // The record's page works in the Store of the record
                     cell: ({ row }) => (
                         <DetailPageButton
                             id={row.original.id}
                             label={row.original.code}
-                            search={storeId ? { store: storeId } : undefined}
+                            search={{ store: row.original.storeId }}
                         />
                     ),
                 },
@@ -74,20 +89,11 @@ function SalesChannelList({ settingsPageStore }: Readonly<{ settingsPageStore: S
             }}
             bulkActions={[{ component: DeleteSalesChannelsBulkAction }]}
         >
-            {settingsPageStore.needsStore ? (
-                <ActionBarItem itemId="store-picker">
-                    <SettingsPageStorePicker value={storeId} />
-                </ActionBarItem>
-            ) : settingsPageStore.storeId ? (
-                <ActionBarItem itemId="store-label">
-                    <SettingsPageStoreLabel storeId={settingsPageStore.storeId} withHeading />
-                </ActionBarItem>
-            ) : null}
             <ActionBarItem
                 itemId="create-button"
                 requiresPermission={['CreateSettings', 'CreateSalesChannel']}
             >
-                <Button render={<Link to="./new" search={{ store: storeId }} />}>
+                <Button render={<Link to="./new" search={storeGroups.newRecordSearch} />}>
                     <PlusIcon className="mr-2 h-4 w-4" />
                     <Trans>New Sales Channel</Trans>
                 </Button>

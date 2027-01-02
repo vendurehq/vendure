@@ -1,14 +1,13 @@
 import { expect, test } from '@playwright/test';
 
 import { createCrudTestSuite } from '../../utils/crud-test-factory.js';
-import { ScopeFixtures, startInAllStores } from '../../utils/scope-fixtures.js';
+import { ScopeFixtures } from '../../utils/scope-fixtures.js';
 import { saveScreenshot } from '../../utils/screenshot.js';
 
 // CustomerPools (phase 10, P10-2), which global administrators manage.
 
 test.describe('Customer pools', () => {
     test.describe.configure({ mode: 'serial' });
-    test.beforeEach(async ({ page }) => startInAllStores(page));
 
     createCrudTestSuite({
         entityName: 'customer pool',
@@ -24,8 +23,6 @@ test.describe('Customer pools', () => {
 });
 
 test.describe('Customer pool stores', () => {
-    test.beforeEach(async ({ page }) => startInAllStores(page));
-
     test('should list the stores which use the pool', async ({ page, browser }) => {
         const suffix = `${Date.now()}-${Math.round(Math.random() * 1000)}`;
         const fixtures = await ScopeFixtures.open(browser);

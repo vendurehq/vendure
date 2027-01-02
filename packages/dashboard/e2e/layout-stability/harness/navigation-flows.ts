@@ -3,6 +3,7 @@ import { type Browser, type BrowserContext, expect, type Locator, type Page } fr
 import { LoginPage } from '../../page-objects/login-page.js';
 import { attemptAll, cleanUpOnFailure, withCleanUp } from '../../utils/clean-up.js';
 import { ScopeFixtures } from '../../utils/scope-fixtures.js';
+import { pickDefaultContentLanguage } from '../../utils/working-as.js';
 
 import { LIST_PAGE_ANCHORS, SHELL_ANCHORS, TABLE } from './anchors.js';
 import { stepMetrics, type StepResult } from './navigation-metrics.js';
@@ -29,11 +30,10 @@ const QUIET_MS = 500;
 
 type StorageState = Awaited<ReturnType<BrowserContext['storageState']>>;
 
-/** The Dashboard's Store and content language, as a signed-in browser has them. */
+/** The Dashboard's content language, as a signed-in browser has it. */
 export interface NavigationScope {
     name: string;
     language: string;
-    storeId?: string;
     storageState: StorageState;
 }
 
@@ -51,10 +51,10 @@ export interface NavigationData {
     /** All Stores in English. */
     allStores: NavigationScope;
     /**
-     * Creates a Store and gives its scope, in German. Only for a run without other specs: the Store
-     * and the language change the pages that those specs measure.
+     * Gives All Stores in German. Only for a run without other specs: the language changes the
+     * pages that those specs measure.
      */
-    addGermanStore(): Promise<NavigationScope>;
+    addGermanScope(): Promise<NavigationScope>;
     /** The ids of the children of a Collection, in the order of the server. */
     childIds(parentId: string): Promise<string[]>;
     /** Puts the moved Collection back. */
@@ -138,51 +138,28 @@ async function fillNavigationData(
         return { ...parent, children };
     };
 
-    // German must stay in the GlobalSettings until the clean-up. The Dashboard resets the content
-    // language on a reload when only the Market has it.
-    const addGermanStore = async () => {
+    const superadmin = { username: 'superadmin', password: 'superadmin' };
+
+    // German must stay in the GlobalSettings until the clean-up: the Dashboard resets the default
+    // content language when no Market and no setting has it.
+    const addGermanScope = async () => {
         const { globalSettings } = await fixtures.gql(`query { globalSettings { availableLanguages } }`);
         const before: string[] = globalSettings.availableLanguages;
         created.languages = before;
-        const storeCode = `${prefix.toLowerCase().replace(/\s+/g, '-')}-store`;
         await setLanguages([...new Set([...before, 'de'])]);
-        const { zones } = await fixtures.gql(
-            `query { zones(options: { filter: { name: { eq: "Europe" } } }) { items { id } } }`,
-        );
-        const { createStore } = await fixtures.gql(
-            `mutation ($input: CreateStoreInput!) { createStore(input: $input) { id } }`,
-            {
-                input: {
-                    code: storeCode,
-                    token: storeCode,
-                    defaultLanguageCode: 'en',
-                    availableLanguageCodes: ['en', 'de'],
-                    pricesIncludeTax: false,
-                    currencyCode: 'USD',
-                    // The Store shows the global Collections of the fixture
-                    globalCatalog: 'ALL_EXCEPT',
-                    defaultTaxZoneId: zones.items[0].id,
-                    defaultShippingZoneId: zones.items[0].id,
-                },
-            },
-        );
-        fixtures.storeIds.push(createStore.id);
-        return pickScope(
-            browser,
-            'Store, de',
-            'de',
-            async (page, pick) => {
-                await pick(storeCode);
-                const language = page.getByTestId('content-language-menu');
-                await language.click();
-                await page.getByRole('menuitem', { name: /^DE/ }).click();
-                await expect(language).toContainText('German');
-            },
-            createStore.id,
-        );
+        return signIn(browser, {
+            name: 'All Stores, de',
+            language: 'de',
+            credentials: superadmin,
+            prepare: page => pickDefaultContentLanguage(page, 'German'),
+        });
     };
 
-    const allStores = await pickScope(browser, 'All Stores, en', 'en', (_, pick) => pick('All Stores'));
+    const allStores = await signIn(browser, {
+        name: 'All Stores, en',
+        language: 'en',
+        credentials: superadmin,
+    });
 
     // Both parents first, so that a spec that runs at the same time rarely puts a Collection between
     const rootA = await createCollection(`${prefix} parent A`);
@@ -206,7 +183,7 @@ async function fillNavigationData(
         parentA,
         parentB,
         allStores,
-        addGermanStore,
+        addGermanScope,
         childIds,
         async restoreTree() {
             await fixtures.gql(
@@ -225,34 +202,26 @@ async function fillNavigationData(
     };
 }
 
-/** Signs in and picks a scope with the controls of the sidebar. */
-async function pickScope(
+/** Signs in, and keeps the session for the journeys. */
+async function signIn(
     browser: Browser,
-    name: string,
-    language: string,
-    choose: (page: Page, pick: (option: string) => Promise<void>) => Promise<void>,
-    storeId?: string,
+    options: Omit<NavigationScope, 'storageState'> & {
+        credentials: { username: string; password: string };
+        prepare?: (page: Page) => Promise<void>;
+    },
 ): Promise<NavigationScope> {
-    // A session of its own: the clean-up deletes the Store, and the sessions that worked in it
+    const { credentials, prepare, ...scope } = options;
+    // A session of its own, with its own default content language
     const context = await browser.newContext({ storageState: { cookies: [], origins: [] } });
     return withCleanUp(
         async () => {
             const page = await context.newPage();
             const login = new LoginPage(page);
             await login.goto();
-            await login.login('superadmin', 'superadmin');
+            await login.login(credentials.username, credentials.password);
             await expect(page).not.toHaveURL(/\/login/, { timeout: 15_000 });
-
-            const switcher = page.getByTestId('scope-switcher');
-            await choose(page, async option => {
-                await switcher.getByRole('button').first().click();
-                await page
-                    .getByRole('textbox', { name: 'Search Stores and Sellers' })
-                    .fill(option === 'All Stores' ? '' : option);
-                await page.getByRole('menuitem', { name: option }).first().click();
-                await expect(switcher).toContainText(option);
-            });
-            return { name, language, storeId, storageState: await context.storageState() };
+            await prepare?.(page);
+            return { ...scope, storageState: await context.storageState() };
         },
         () => context.close(),
     );
@@ -384,9 +353,7 @@ function restored(
     return {
         url: end.url === before.url,
         rows: sameRows(end, before),
-        scope: requests.every(
-            r => r.language === scope.language && (r.scope['vendure-store'] ?? undefined) === scope.storeId,
-        ),
+        scope: requests.every(r => r.language === scope.language && !r.scope['vendure-store']),
         scrollBefore: before.scrollTop,
         scrollAfter: end.scrollTop,
         focusBefore: before.focus,

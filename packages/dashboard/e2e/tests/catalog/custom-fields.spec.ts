@@ -1,11 +1,11 @@
-import { type Locator, type Page, expect, test } from '@playwright/test';
+import { type Browser, type Locator, type Page, expect, test } from '@playwright/test';
 
 import { DEFAULT_STORE_ID, DEFAULT_STORE_SALES_CHANNEL_TOKEN } from '../../constants.js';
 import { BaseDetailPage } from '../../page-objects/detail-page.base.js';
 import { BaseListPage } from '../../page-objects/list-page.base.js';
 import { chooseOption } from '../../utils/base-ui-popups.js';
 import { withOwnSession } from '../../utils/own-session.js';
-import { ScopeFixtures, startInAllStores } from '../../utils/scope-fixtures.js';
+import { ScopeFixtures } from '../../utils/scope-fixtures.js';
 import { saveScreenshot } from '../../utils/screenshot.js';
 import { emulateTouchScreen } from '../../utils/touch-screen.js';
 import { VendureAdminClient } from '../../utils/vendure-admin-client.js';
@@ -743,71 +743,66 @@ test.describe('Price list custom fields', () => {
 test.describe('Store-scoped custom fields', () => {
     test.describe.configure({ mode: 'serial' });
     const storeCode = `e2e-store-scoped-${Date.now()}`;
+    let fixtures: ScopeFixtures;
     let storeId = '';
     let productId = '';
+    let twoStoreAdmin = '';
 
-    const readNote = async (
-        client: VendureAdminClient,
-        salesChannelToken = DEFAULT_STORE_SALES_CHANNEL_TOKEN,
-    ) =>
+    const setNote = (storeNote: string, salesChannelToken: string) =>
+        fixtures.gql(
+            `mutation ($input: UpdateProductInput!) { updateProduct(input: $input) { id } }`,
+            { input: { id: productId, customFields: { storeNote } } },
+            salesChannelToken,
+        );
+
+    const readNote = async (salesChannelToken: string) =>
         (
-            await client.gql(
+            await fixtures.gql(
                 `query ($id: ID!) { product(id: $id) { customFields { storeNote } } }`,
                 { id: productId },
                 salesChannelToken,
             )
         ).product?.customFields.storeNote;
 
-    /** Selects the Store with the scope switcher, which refetches the page's data. */
-    async function selectStore(page: Page, code: string) {
-        await page.getByTestId('scope-switcher').getByRole('button').first().click();
-        await page.getByRole('textbox', { name: 'Search Stores and Sellers' }).fill(code);
-        await page.getByRole('menuitem', { name: code }).click();
-        await page.waitForLoadState('networkidle');
-    }
-
     test.beforeAll(async ({ browser }) => {
-        const page = await browser.newPage();
-        const client = new VendureAdminClient(page);
-        await client.login();
+        fixtures = await ScopeFixtures.open(browser);
         // The hint is only shown when there is more than one Store
-        storeId = (await client.createStore(storeCode)).id;
-        const { products } = await client.gql(
-            `query { products(options: { filter: { name: { eq: "Laptop" } } }) { items { id } } }`,
-        );
-        productId = products.items[0].id;
-        await client.gql(
+        storeId = await fixtures.createStore(storeCode);
+        // A product of their own: the tests above change the one they share while these tests run
+        ({ productId } = await fixtures.createProduct(`E2E Store Scoped ${storeCode}`));
+        await fixtures.gql(
             `mutation ($input: SetProductsStoreListingInput!) {
                 setProductsStoreListing(input: $input) { storeId }
             }`,
-            { input: { storeIds: [storeId], productIds: [productId], status: 'LISTED' } },
+            {
+                input: {
+                    storeIds: [DEFAULT_STORE_ID, storeId],
+                    productIds: [productId],
+                    status: 'LISTED',
+                },
+            },
         );
-        await client.gql(
-            `mutation ($input: UpdateProductInput!) { updateProduct(input: $input) { id } }`,
-            { input: { id: productId, customFields: { storeNote: 'Note in the other Store' } } },
-            storeCode,
-        );
-        await page.close();
+        await setNote('Note in the other Store', storeCode);
+        const roleId = await fixtures.createRole({
+            code: `${storeCode}-role`,
+            description: 'Catalog of two Stores',
+            permissions: ['ReadCatalog', 'UpdateCatalog', 'ReadSettings', 'ReadStore'],
+        });
+        await fixtures.createAdministrator(`${storeCode}-admin`, [
+            { roleId, scope: { kind: 'STORE', storeId: DEFAULT_STORE_ID } },
+            { roleId, scope: { kind: 'STORE', storeId } },
+        ]);
+        twoStoreAdmin = `${storeCode}-admin@test.com`;
     });
 
-    test.afterAll(async ({ browser }) => {
-        const page = await browser.newPage();
-        const client = new VendureAdminClient(page);
-        await client.login();
-        await client.gql(
-            `mutation ($input: UpdateProductInput!) { updateProduct(input: $input) { id } }`,
-            { input: { id: productId, customFields: { storeNote: null } } },
-            DEFAULT_STORE_SALES_CHANNEL_TOKEN,
-        );
-        await client.deleteStore(storeId);
-        await page.close();
+    test.afterAll(async () => {
+        await fixtures.cleanUp();
     });
 
-    // Its own session: switching to the Store makes it the session's active Store, and the
-    // Store is deleted afterwards
-    test('shows and saves the value of the active Store', async ({ browser }) => {
-        await withOwnSession(browser, async page => {
-            await goToFirstProduct(page);
+    test('shows and saves the value of the Store the administrator works in', async ({ browser }) => {
+        const { page, close } = await fixtures.signIn(browser, twoStoreAdmin);
+        try {
+            await page.goto(`/products/${productId}`);
             const dp = detailPage(page);
             const noteItem = dp.formItem('Store Note');
             const noteInput = noteItem.getByRole('textbox');
@@ -817,28 +812,25 @@ test.describe('Store-scoped custom fields', () => {
             await expect(noteInput).toHaveValue('');
 
             await noteInput.fill('Note in the default Store');
-            await Promise.all([
-                page.waitForResponse(
-                    response =>
-                        response.url().includes('/admin-api') &&
-                        response.request().postData()?.includes('UpdateProduct') === true &&
-                        response.status() === 200,
-                ),
+            const [response] = await Promise.all([
+                page.waitForResponse(r => !!r.request().postData()?.includes('mutation UpdateProduct')),
                 page.getByRole('button', { name: 'Update', exact: true }).click(),
             ]);
+            expect((await response.json()).errors).toBeUndefined();
 
-            const client = new VendureAdminClient(page);
-            await client.login();
-            expect(await readNote(client)).toBe('Note in the default Store');
-            expect(await readNote(client, storeCode)).toBe('Note in the other Store');
+            expect(await readNote(DEFAULT_STORE_SALES_CHANNEL_TOKEN)).toBe('Note in the default Store');
+            expect(await readNote(storeCode)).toBe('Note in the other Store');
 
             // Switching Store shows that Store's value, without reloading the page
-            await selectStore(page, storeCode);
+            await page.getByRole('button', { name: /^Working as/ }).click();
+            await page.getByRole('menuitem', { name: storeCode }).click();
             await expect(noteInput).toHaveValue('Note in the other Store', { timeout: 10_000 });
             await expect(noteItem.getByTestId('store-scoped-hint')).toHaveText(
                 `Applies to ${storeCode} only. Each Store has its own value.`,
             );
-        });
+        } finally {
+            await close();
+        }
     });
 
     test('does not mark ordinary custom fields as Store-scoped', async ({ page }) => {
@@ -892,20 +884,25 @@ test.describe('Store-scoped custom fields in All Stores', () => {
     const storeCode = `e2e-store-note-${stamp}`;
     const PROMPT = 'Each Store has its own value. Pick a Store to edit it.';
     const NEW_RECORD_HINT = 'Each Store has its own value. You can set it after you save.';
+    const TINY_PNG = Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
+        'base64',
+    );
 
     /** A record with a Store-scoped custom field, and the field of its page which the tests change. */
     interface StoreNoteRecord {
         name: string;
-        path: string;
+        url: (id: string) => string;
         query: string;
         field: string;
         /** Reads the changed field from the record. */
         read: (record: any) => string;
     }
+    const ids: Record<string, string> = {};
     const records: StoreNoteRecord[] = [
         {
             name: 'product',
-            path: '/products',
+            url: id => `/products/${id}`,
             query: 'product(id: $id) { customFields { storeNote infoUrl } }',
             // Another custom field, so the page sends the `customFields` input
             field: 'Info URL',
@@ -913,31 +910,65 @@ test.describe('Store-scoped custom fields in All Stores', () => {
         },
         {
             name: 'collection',
-            path: '/collections',
+            url: id => `/collections/${id}`,
             query: 'collection(id: $id) { name customFields { storeNote } }',
             field: 'Name',
             read: collection => collection.name,
         },
         {
             name: 'customer',
-            path: '/customers',
+            url: id => `/customers/${id}`,
             query: 'customer(id: $id) { firstName customFields { storeNote } }',
             field: 'First name',
             read: customer => customer.firstName,
         },
         {
             name: 'stock location',
-            path: '/stock-locations',
+            url: id => `/stock-locations/${id}`,
             query: 'stockLocation(id: $id) { name customFields { storeNote } }',
             field: 'Name',
             read: location => location.name,
+        },
+        {
+            name: 'asset',
+            url: id => `/assets/${id}`,
+            query: 'asset(id: $id) { name customFields { storeNote } }',
+            field: 'Display name',
+            read: asset => asset.name,
+        },
+        {
+            name: 'facet',
+            url: id => `/facets/${id}`,
+            query: 'facet(id: $id) { name customFields { storeNote } }',
+            field: 'Name',
+            read: facet => facet.name,
+        },
+        {
+            name: 'facet value',
+            url: id => `/facets/${ids.facet}/values/${id}`,
+            query: 'facetValue(id: $id) { name customFields { storeNote } }',
+            field: 'Name',
+            read: value => value.name,
+        },
+        {
+            name: 'option group',
+            url: id => `/option-groups/${id}`,
+            query: 'productOptionGroup(id: $id) { name customFields { storeNote } }',
+            field: 'Name',
+            read: group => group.name,
+        },
+        {
+            name: 'option',
+            url: id => `/option-groups/${ids['option group']}/options/${id}`,
+            query: 'productOption(id: $id) { name customFields { storeNote } }',
+            field: 'Name',
+            read: option => option.name,
         },
     ];
 
     let fixtures: ScopeFixtures;
     let storeId = '';
     let sellerName = '';
-    const ids: Record<string, string> = {};
 
     const formItem = (page: Page, label: string) =>
         page.locator('[data-slot="field"]').filter({
@@ -1021,30 +1052,108 @@ test.describe('Store-scoped custom fields in All Stores', () => {
         ids.collection = createCollection.id;
         ids.customer = createCustomer.id;
         ids['stock location'] = createStockLocation.id;
+
+        await createBaseData(browser);
     });
+
+    /** Creates a global asset, facet and option group, each with a note in the Store. */
+    async function createBaseData(browser: Browser) {
+        const code = `e2e-store-note-${stamp}`;
+        const translations = [{ languageCode: 'en', name: code }];
+        const { createFacet, createProductOptionGroup } = await fixtures.gql(
+            `mutation ($facet: CreateFacetInput!, $group: CreateProductOptionGroupInput!) {
+                createFacet(input: $facet) { id values { id } }
+                createProductOptionGroup(input: $group) { id options { id } }
+            }`,
+            {
+                facet: { code, isPrivate: false, translations, values: [{ code, translations }] },
+                group: { code, translations, options: [{ code, translations }] },
+            },
+        );
+        ids.facet = createFacet.id;
+        ids['facet value'] = createFacet.values[0].id;
+        ids['option group'] = createProductOptionGroup.id;
+        ids.option = createProductOptionGroup.options[0].id;
+        await fixtures.gql(
+            `mutation ($product: ID!, $group: ID!) {
+                addOptionGroupToProduct(productId: $product, optionGroupId: $group) { id }
+            }`,
+            { product: ids.product, group: ids['option group'] },
+        );
+
+        const page = await browser.newPage();
+        await page.goto('/assets');
+        await page
+            .locator('input[type="file"]')
+            .setInputFiles({ name: `${code}.png`, mimeType: 'image/png', buffer: TINY_PNG });
+        await expect(page.getByRole('checkbox', { name: `Toggle selection for ${code}.png` })).toBeVisible();
+        await page.close();
+        const { assets } = await fixtures.gql(
+            `query ($name: String!) { assets(options: { filter: { name: { eq: $name } } }) { items { id } } }`,
+            { name: `${code}.png` },
+        );
+        ids.asset = assets.items[0].id;
+
+        const withNote = (name: string) => ({
+            id: ids[name],
+            customFields: { storeNote: 'Note in the Store' },
+        });
+        await fixtures.gql(
+            `mutation (
+                $asset: UpdateAssetInput!
+                $facet: UpdateFacetInput!
+                $value: UpdateFacetValueInput!
+                $group: UpdateProductOptionGroupInput!
+                $option: UpdateProductOptionInput!
+            ) {
+                updateAsset(input: $asset) { id }
+                updateFacet(input: $facet) { id }
+                updateFacetValue(input: $value) { id }
+                updateProductOptionGroup(input: $group) { id }
+                updateProductOption(input: $option) { id }
+            }`,
+            {
+                asset: withNote('asset'),
+                facet: withNote('facet'),
+                value: withNote('facet value'),
+                group: withNote('option group'),
+                option: withNote('option'),
+            },
+            storeCode,
+        );
+    }
 
     test.afterAll(async () => {
         await fixtures.gql(
-            `mutation ($collection: ID!, $customer: ID!, $location: ID!) {
+            `mutation ($collection: ID!, $customer: ID!, $location: ID!, $asset: ID!, $facet: ID!, $group: ID!) {
                 deleteCollection(id: $collection) { result }
                 deleteCustomer(id: $customer) { result }
                 deleteStockLocation(input: { id: $location }) { result }
+                deleteAsset(input: { assetId: $asset, force: true }) { result }
+                deleteFacet(id: $facet, force: true) { result }
+                deleteProductOptionGroup(id: $group, force: true) { result }
             }`,
-            { collection: ids.collection, customer: ids.customer, location: ids['stock location'] },
+            {
+                collection: ids.collection,
+                customer: ids.customer,
+                location: ids['stock location'],
+                asset: ids.asset,
+                facet: ids.facet,
+                group: ids['option group'],
+            },
         );
         await fixtures.cleanUp();
     });
 
     for (const record of records) {
         // Its own session: it works in the Store, which is deleted afterwards
-        test(`updates a ${record.name} without the field, then the field in a picked Store`, async ({
+        test(`updates the ${record.name} without the field, then the field in a picked Store`, async ({
             browser,
         }) => {
             const id = ids[record.name];
-            const changed = `e2e-changed-${stamp}`;
+            const changed = `e2e-changed-${record.name.replace(' ', '-')}-${stamp}`;
             await withOwnSession(browser, async page => {
-                await startInAllStores(page);
-                await page.goto(`${record.path}/${id}`);
+                await page.goto(record.url(id));
                 await expect(noteInput(page)).toBeDisabled();
                 await expect(noteItem(page).getByRole('button', { name: PROMPT })).toBeVisible();
 
@@ -1061,7 +1170,7 @@ test.describe('Store-scoped custom fields in All Stores', () => {
                 await expect(noteItem(page).getByTestId('store-scoped-hint')).toContainText(storeCode);
                 await noteInput(page).fill('Edited note');
                 await save(page, 'Update', 'Successfully updated');
-                // The message of the first save can still be on screen, so it does not show the end of this one
+                // The message of the first save may still show
                 await expect
                     .poll(async () => (await readInStore(record, id)).customFields.storeNote)
                     .toBe('Edited note');
@@ -1082,7 +1191,6 @@ test.describe('Store-scoped custom fields in All Stores', () => {
             return productVariant.customFields.storeNote;
         };
         await withOwnSession(browser, async page => {
-            await startInAllStores(page);
             await page.goto(`/product-variants/${ids.variant}`);
             const block = page.getByTestId('store-custom-fields');
             await expect(block).toBeVisible({ timeout: 15_000 });
@@ -1153,41 +1261,120 @@ test.describe('Store-scoped custom fields in All Stores', () => {
         });
     });
 
-    test('asks before a picked Store drops unsaved changes of a collection, and goes back to All Stores', async ({
+    for (const record of records.filter(r => ['collection', 'facet', 'option group'].includes(r.name))) {
+        test(`asks before a picked Store drops unsaved changes of the ${record.name}, and goes back to All Stores`, async ({
+            browser,
+        }) => {
+            await withOwnSession(browser, async page => {
+                await page.goto(record.url(ids[record.name]));
+                const nameInput = formItem(page, 'Name').getByRole('textbox');
+                await expect(nameInput).toHaveValue(/.+/);
+                const savedName = await nameInput.inputValue();
+                await nameInput.fill('Unsaved name');
+
+                await pickStoreInPrompt(page);
+                const dialog = page.getByRole('dialog', { name: 'Confirm navigation' });
+                await expect(dialog).toBeVisible();
+                await dialog.getByRole('button', { name: 'Cancel' }).click();
+                await expect(page).not.toHaveURL(storeUrl());
+                await expect(nameInput).toHaveValue('Unsaved name');
+
+                await pickStoreInPrompt(page);
+                await dialog.getByRole('button', { name: 'Confirm' }).click();
+                await expect(page).toHaveURL(storeUrl());
+                await expect(page.getByTestId('page-store-label')).toContainText(storeCode);
+                await expect(noteInput(page)).toBeEnabled();
+                await expect(nameInput).toHaveValue(savedName);
+
+                await page.goBack();
+                await expect(page).not.toHaveURL(storeUrl());
+                await expect(page.getByTestId('page-store-label')).toHaveCount(0);
+                await expect(noteInput(page)).toBeDisabled();
+            });
+        });
+    }
+
+    async function expectPageInStore(page: Page, path: string | RegExp) {
+        await expect(page).toHaveURL(url =>
+            typeof path === 'string' ? url.pathname.endsWith(path) : path.test(url.pathname),
+        );
+        await expect(page).toHaveURL(storeUrl());
+        await expect(page.getByTestId('page-store-label')).toContainText(storeCode);
+    }
+
+    /** The name of a record created above, which the update tests change. */
+    async function nameOf(name: string) {
+        const record = records.find(r => r.name === name) as StoreNoteRecord;
+        return record.read(await readInStore(record, ids[name]));
+    }
+
+    /** Creates a record with the page's "Add" link, and expects both its pages to be in the Store. */
+    async function addInStore(page: Page, link: string, listPath: string, toast: string) {
+        await page.getByRole('main').getByRole('link', { name: link }).click();
+        await expectPageInStore(page, `${listPath}/new`);
+        // The URL changes first: until the new page shows, the fields are those of the page before
+        await expect(page.getByRole('button', { name: 'Create', exact: true })).toBeVisible();
+        await formItem(page, 'Name').getByRole('textbox').fill(`E2E New In Store ${stamp}`);
+        await save(page, 'Create', toast);
+        await expectPageInStore(page, new RegExp(`${listPath}/(?!new)[^/]+$`));
+    }
+
+    test('keeps the picked Store between a facet and its values', async ({ browser }) => {
+        await withOwnSession(browser, async page => {
+            const facetPath = `/facets/${ids.facet}`;
+            await page.goto(`${facetPath}?store=${storeId}`);
+            await page
+                .getByRole('main')
+                .getByRole('link', { name: await nameOf('facet value') })
+                .click();
+            await expectPageInStore(page, `${facetPath}/values/${ids['facet value']}`);
+
+            await page
+                .getByRole('navigation', { name: 'breadcrumb' })
+                .getByRole('link', { name: await nameOf('facet') })
+                .click();
+            await expectPageInStore(page, facetPath);
+            await addInStore(
+                page,
+                'Add facet value',
+                `${facetPath}/values`,
+                'Successfully created facet value',
+            );
+        });
+    });
+
+    test('keeps the picked Store between products, variants, option groups and options', async ({
         browser,
     }) => {
         await withOwnSession(browser, async page => {
-            await startInAllStores(page);
-            await page.goto(`/collections/${ids.collection}`);
-            const nameInput = formItem(page, 'Name').getByRole('textbox');
-            await expect(nameInput).toHaveValue(/.+/);
-            const savedName = await nameInput.inputValue();
-            await nameInput.fill('Unsaved name');
+            const main = page.getByRole('main');
+            const groupPath = `/option-groups/${ids['option group']}`;
+            const groupName = await nameOf('option group');
 
-            await pickStoreInPrompt(page);
-            const dialog = page.getByRole('dialog', { name: 'Confirm navigation' });
-            await expect(dialog).toBeVisible();
-            await dialog.getByRole('button', { name: 'Cancel' }).click();
-            await expect(page).not.toHaveURL(storeUrl());
-            await expect(nameInput).toHaveValue('Unsaved name');
+            await page.goto(`/product-variants/${ids.variant}?store=${storeId}`);
+            await main.getByRole('link', { name: groupName }).click();
+            await expectPageInStore(page, groupPath);
 
-            await pickStoreInPrompt(page);
-            await dialog.getByRole('button', { name: 'Confirm' }).click();
+            await main.getByRole('link', { name: `E2E Store Note ${stamp}` }).click();
+            await expect(page).toHaveURL(url => url.pathname.endsWith(`/products/${ids.product}`));
             await expect(page).toHaveURL(storeUrl());
-            await expect(page.getByTestId('page-store-label')).toContainText(storeCode);
-            await expect(noteInput(page)).toBeEnabled();
-            await expect(nameInput).toHaveValue(savedName);
 
-            await page.goBack();
-            await expect(page).not.toHaveURL(storeUrl());
-            await expect(page.getByTestId('page-store-label')).toHaveCount(0);
-            await expect(noteInput(page)).toBeDisabled();
+            await main.getByRole('link', { name: `Edit option group ${groupName}` }).click();
+            await expectPageInStore(page, groupPath);
+            await main.getByRole('link', { name: await nameOf('option') }).click();
+            await expectPageInStore(page, `${groupPath}/options/${ids.option}`);
+
+            await page.goto(`${groupPath}?store=${storeId}`);
+            await addInStore(
+                page,
+                'Add product option',
+                `${groupPath}/options`,
+                'Successfully created product option',
+            );
         });
     });
 
     test('creates a product and a collection without the field', async ({ page }) => {
-        await startInAllStores(page);
-
         await page.goto('/products/new');
         await formItem(page, 'Product name').getByRole('textbox').fill(`E2E New Store Note ${stamp}`);
         await expect(noteInput(page)).toBeDisabled();
@@ -1216,7 +1403,6 @@ test.describe('Store-scoped custom fields in All Stores', () => {
         browser,
     }) => {
         await withOwnSession(browser, async page => {
-            await startInAllStores(page);
             const create = async (name: string) => {
                 await formItem(page, 'Name').getByRole('textbox').fill(name);
                 await save(page, 'Create', 'Successfully created stock location');
@@ -1254,7 +1440,6 @@ test.describe('Store-scoped custom fields in All Stores', () => {
 
     test('creates a customer with the field once its Store is picked', async ({ browser }) => {
         await withOwnSession(browser, async page => {
-            await startInAllStores(page);
             await page.goto('/customers/new');
             await expect(noteInput(page)).toBeDisabled();
             await expect(noteItem(page)).toContainText(NEW_RECORD_HINT);

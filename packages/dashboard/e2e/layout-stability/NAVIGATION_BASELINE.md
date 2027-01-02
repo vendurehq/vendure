@@ -16,7 +16,7 @@ cd packages/dashboard
 CI=true bunx playwright test --config e2e/playwright.config.ts navigation.spec --project=layout-stability --reporter=list
 ```
 
-`navigation-baseline.spec.ts` takes the timings. It runs only on request. 30 samples take about one hour. The number of samples must be a whole number from 1. Run it alone: it creates a Store and adds a language to the global settings, and other specs would see both.
+`navigation-baseline.spec.ts` takes the timings. It runs only on request. 30 samples take about one hour. The number of samples must be a whole number from 1. Run it alone: it adds a language to the global settings, and other specs would see it.
 
 ```bash
 cd packages/dashboard
@@ -38,7 +38,7 @@ The output folder then contains:
 ## Protocol
 
 - **Fixture.** The spec creates its data and deletes it at the end: 40 products with 20 on each page, and two root Collections with 25 children each. The tree loads 20 children at a time.
-- **Conditions.** Products in All Stores in English, Collections in All Stores in English, and Collections in one Store in German. Each runs without a delay and with 750 ms added to each Admin API answer. One sample of each condition runs in turn, so that a busy minute does not fall on one condition only.
+- **Conditions.** Products in All Stores in English, Collections in All Stores in English, and Collections in All Stores in German. The results below have Collections in one Store in German instead: an administrator of all Stores could still work in one Store then. Each runs without a delay and with 750 ms added to each Admin API answer. One sample of each condition runs in turn, so that a busy minute does not fall on one condition only.
 - **First and return.** Each sample starts in a new browser context that is signed in. A step marked `document` or `first` has no cached data for its page. A step marked `return` shows data that the same context loaded before.
 - **Start.** The time stamp of the click or of the Space key that drops the row, the call of `history.back()`, or the start of the document.
 - **End.** The first animation frame that has the correct path, the expected record and a control that the user can use. A list is correct when the row ids and their order are correct. A record is correct when the heading and the name field contain its name. A move also needs its message.

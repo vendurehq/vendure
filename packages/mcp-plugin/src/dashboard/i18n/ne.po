@@ -296,6 +296,9 @@ msgstr ""
 msgid "The client will act on this store:"
 msgstr ""
 
+msgid "Choose the Store the client may act on, or all Stores."
+msgstr "क्लाइन्टले काम गर्न सक्ने स्टोर वा सबै स्टोरहरू छान्नुहोस्।"
+
 msgid "The client will act across all stores (global scope)."
 msgstr ""
 

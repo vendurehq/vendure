@@ -2,14 +2,13 @@ import type { FacetedFilter } from '@/vdb/components/data-table/data-table.js';
 import type { ColumnDefWithMetaDependencies } from '@/vdb/components/shared/paginated-list-data-table.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
 import { useStoreCount } from '@/vdb/hooks/use-store-count.js';
-import { getScopeTargetKey } from '@/vdb/utils/scope.js';
+import { canPickScopeStore, getScopeTargetKey } from '@/vdb/utils/scope.js';
 import { useLingui } from '@lingui/react/macro';
 import { useMemo } from 'react';
 
 import { hiddenFilterColumn, stripListFilter } from '../list-filter.js';
 import { getStoreSearch, getStoreSearchScope } from '../store-search.js';
 
-import { canPickScopeStore } from './can-pick-store.js';
 import { StoreFacetedFilter } from './store-faceted-filter.js';
 import { useStoreFilterScope } from './store-filter-scope.js';
 
@@ -23,7 +22,7 @@ const HIDDEN: Record<string, boolean> = { [STORE_FILTER_ID]: false };
 
 /**
  * Returns what a list in a `StoreFilterScope` needs for its Store filter. Without the filter, the
- * list shows the records of the Dashboard's scope: every Store, or the Store picked in the sidebar.
+ * list shows the records of the Dashboard's scope: every Store, or the Store of "Working as".
  * There is no filter in a shop with one Store, for an administrator of one Store, and for a Seller.
  *
  * Spread the returned objects into the props of the list, and pass the list's own

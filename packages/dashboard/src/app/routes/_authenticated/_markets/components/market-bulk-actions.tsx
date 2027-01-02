@@ -15,7 +15,7 @@ export const DeleteMarketsBulkAction: BulkActionComponent<any> = ({ selection, t
             entityName={t`markets`}
             description={<Trans>Price lists that apply only to deleted Markets are disabled.</Trans>}
             requiredPermissions={['DeleteSettings', 'DeleteMarket']}
-            // The Market picker lists the active Store's Markets
+            // The scope holds the active Store's default Market
             onSuccess={refresh}
             selection={selection}
             table={table}

@@ -2,7 +2,6 @@ import { Trans, useLingui } from '@lingui/react/macro';
 import {
     Alert,
     AlertDescription,
-    api,
     Badge,
     Button,
     Card,
@@ -14,16 +13,22 @@ import {
     StoreCodeLabel,
     CopyableText,
     DashboardRouteDefinition,
+    type DashboardScope,
+    LocalScopeProvider,
     PermissionGuard,
+    ScopeStorePicker,
     Separator,
     Skeleton,
     useAuth,
+    useLocalScope,
     useMutation,
     useQuery,
     useScope,
+    useScopedApi,
     z,
 } from '@vendure/dashboard';
 import { AlertTriangleIcon, ArrowRightIcon, ShieldCheckIcon } from 'lucide-react';
+import { useState } from 'react';
 
 import { OAUTH_ENDPOINT_PATHS } from '../shared/endpoint-paths';
 import { isLoopbackHostname } from '../shared/loopback';
@@ -160,8 +165,15 @@ function ConsentDetails({
     const signedInAccount = user
         ? { name: `${user.firstName} ${user.lastName}`.trim(), emailAddress: user.emailAddress }
         : undefined;
-    // The grant is bound to whichever store the dashboard's scope selector is on.
-    const { store } = useScope();
+    // The grant is bound to the Store picked on this page, or to the one the administrator works in.
+    const { scope: pageScope, store, stores } = useScope();
+    // An administrator of all Stores says how far the access goes: it must not cover all Stores by default
+    const isPickedOnPage = useLocalScope()?.isCovered ?? false;
+    const mustPickStore =
+        info.toolset === 'admin' &&
+        !isPickedOnPage &&
+        pageScope?.kind === 'GLOBAL' &&
+        (stores.isLoading || stores.totalItems > 1);
 
     const redirectHost = hostnameOf(info.redirect_uri);
     const isCimdClient = info.client_id_source === 'cimd';
@@ -213,7 +225,7 @@ function ConsentDetails({
                         <Button variant="outline" disabled={isPending} onClick={onDeny}>
                             <Trans>Deny</Trans>
                         </Button>
-                        <Button disabled={isPending} onClick={onApprove}>
+                        <Button disabled={isPending || mustPickStore} onClick={onApprove}>
                             <Trans>Approve</Trans>
                         </Button>
                     </CardFooter>
@@ -274,25 +286,51 @@ function ConsentDetails({
                 <span className="text-sm text-muted-foreground">{scope.grant}</span>
             </div>
             {info.toolset === 'admin' ? (
-                store ? (
+                <div className="space-y-2">
+                    <ScopeStorePicker isPicked={!mustPickStore} />
                     <p className="text-sm text-muted-foreground">
-                        <Trans>The client will act on this store:</Trans>{' '}
-                        <span className="font-medium text-foreground">
-                            <StoreCodeLabel code={store.code} />
-                        </span>
+                        <AccessScope store={store} mustPickStore={mustPickStore} />
                     </p>
-                ) : (
-                    <p className="text-sm text-muted-foreground">
-                        <Trans>The client will act across all stores (global scope).</Trans>
-                    </p>
-                )
+                </div>
             ) : null}
         </ConsentShell>
     );
 }
 
+function AccessScope({ store, mustPickStore }: { store?: { code: string }; mustPickStore: boolean }) {
+    if (mustPickStore) {
+        return <Trans>Choose the Store the client may act on, or all Stores.</Trans>;
+    }
+    if (!store) {
+        return <Trans>The client will act across all stores (global scope).</Trans>;
+    }
+    return (
+        <>
+            <Trans>The client will act on this store:</Trans>{' '}
+            <span className="font-medium text-foreground">
+                <StoreCodeLabel code={store.code} />
+            </span>
+        </>
+    );
+}
+
+/** Runs the request in the Store picked on the page, which the server binds the grant to. */
+function ConsentPage({ requestToken }: { requestToken: string }) {
+    const [scope, setScope] = useState<DashboardScope>();
+    return (
+        <LocalScopeProvider scope={scope} onScopeChange={setScope}>
+            <PermissionGuard requires={['UpdateMcpServer']}>
+                <div className="flex justify-center p-8">
+                    <ConsentCard requestToken={requestToken} />
+                </div>
+            </PermissionGuard>
+        </LocalScopeProvider>
+    );
+}
+
 function ConsentCard({ requestToken }: { requestToken: string }) {
     const { t } = useLingui();
+    const scopedApi = useScopedApi();
 
     const {
         data: info,
@@ -317,7 +355,8 @@ function ConsentCard({ requestToken }: { requestToken: string }) {
     });
 
     const authorize = useMutation({
-        mutationFn: (approved: boolean) => api.mutate(authorizeMcpClientMutation, { requestToken, approved }),
+        mutationFn: (approved: boolean) =>
+            scopedApi.mutate(authorizeMcpClientMutation, { requestToken, approved }),
         onSuccess: data => {
             window.location.href = data.authorizeMcpClient.redirectUrl;
         },
@@ -369,12 +408,6 @@ export const mcpAuthorizeRoute: DashboardRouteDefinition = {
     validateSearch: search => z.object({ request_token: z.string() }).parse(search),
     component: route => {
         const { request_token: requestToken } = route.useSearch();
-        return (
-            <PermissionGuard requires={['UpdateMcpServer']}>
-                <div className="flex justify-center p-8">
-                    <ConsentCard requestToken={requestToken} />
-                </div>
-            </PermissionGuard>
-        );
+        return <ConsentPage requestToken={requestToken} />;
     },
 };

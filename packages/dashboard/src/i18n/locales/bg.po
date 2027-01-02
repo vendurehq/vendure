@@ -321,8 +321,8 @@ msgstr "Отписването премахва и наличността, за�
 
 #: src/lib/components/layout/content-language-menu.tsx
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Manage Languages"
-msgstr "Управление на езици"
+#~ msgid "Manage Languages"
+#~ msgstr "Управление на езици"
 
 #. placeholder {0}: progress.completed
 #. placeholder {1}: progress.total
@@ -1022,8 +1022,8 @@ msgid "Choose a password to finish setting up your administrator account."
 msgstr "Изберете парола, за да завършите настройката на администраторския си профил."
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "You don't have permission to view Market settings"
-msgstr "Нямате право да преглеждате настройките на пазара"
+#~ msgid "You don't have permission to view Market settings"
+#~ msgstr "Нямате право да преглеждате настройките на пазара"
 
 #: src/lib/framework/dashboard-widget/latest-orders-widget/index.tsx
 msgid "Could not load orders"
@@ -1195,13 +1195,11 @@ msgid "Default billing"
 msgstr "Адрес за фактуриране по подразбиране"
 
 #: src/app/common/role-assignment/scope-picker.tsx
-#: src/app/common/store-filter/store-faceted-filter.tsx
 #: src/app/common/store-filter/use-stores-column.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 #: src/lib/components/shared/owner-label.tsx
 #: src/lib/components/shared/store-selector.tsx
 #: src/lib/hooks/use-scope-labels.ts
-#: src/lib/hooks/use-scope-switcher.ts
 #: src/lib/hooks/use-scope-switcher.ts
 msgid "All Stores"
 msgstr "Всички магазини"
@@ -1950,6 +1948,11 @@ msgstr "Публично"
 msgid "No listings"
 msgstr "Няма оферти"
 
+#: src/app/routes/_authenticated/_profile/profile.tsx
+#: src/app/routes/_authenticated/_profile/profile.tsx
+msgid "Content language"
+msgstr "Език на съдържанието"
+
 #. placeholder {0}: formatCurrency(refund.totalRefundableAmount, order.currencyCode)
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "(max: {0})"
@@ -2054,8 +2057,8 @@ msgstr "Извън този пазар"
 #~ msgstr "Същото като в <0/>"
 
 #: src/lib/components/layout/content-language-menu.tsx
-msgid "Content:"
-msgstr "Съдържание:"
+#~ msgid "Content:"
+#~ msgstr "Съдържание:"
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
@@ -2406,8 +2409,8 @@ msgid "No products found"
 msgstr "Няма намерени продукти"
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Configure available languages for your Stores"
-msgstr "Настройте достъпните езици за магазините си"
+#~ msgid "Configure available languages for your Stores"
+#~ msgstr "Настройте достъпните езици за магазините си"
 
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-column-header.tsx
 msgid "{markets, plural, one {# Market} other {# Markets}} in {stores, plural, one {# Store} other {# Stores}}"
@@ -2911,8 +2914,8 @@ msgid "incl. {rate}% tax ({country})"
 msgstr "с включен данък {rate}% ({country})"
 
 #: src/lib/components/layout/scope-switcher.tsx
-msgid "Add Store"
-msgstr "Добавяне на магазин"
+#~ msgid "Add Store"
+#~ msgstr "Добавяне на магазин"
 
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 msgid "Off"
@@ -3196,6 +3199,10 @@ msgstr "Всички администратори"
 #: src/lib/components/shared/asset/asset-preview.tsx
 msgid "Edit focal point"
 msgstr "Редактиране на фокусната точка"
+
+#: src/app/routes/_authenticated/_sales-channels/sales-channels.tsx
+msgid "{salesChannels, plural, one {# Sales Channel} other {# Sales Channels}}"
+msgstr "{salesChannels, plural, one {# канал за продажби} other {# канала за продажби}}"
 
 #~ msgid "No sellers found"
 #~ msgstr "Няма намерени продавачи"
@@ -3719,8 +3726,8 @@ msgid "The deletion applies to every Store."
 msgstr "Изтриването важи за всички магазини."
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Loading global settings..."
-msgstr "Глобалните настройки се зареждат..."
+#~ msgid "Loading global settings..."
+#~ msgstr "Глобалните настройки се зареждат..."
 
 #: src/lib/components/layout/nav-projects.tsx
 msgid "Share Project"
@@ -3883,7 +3890,6 @@ msgstr "Търсене на ценови листи…"
 #: src/lib/components/data-table/data-table-filter-dialog.tsx
 #: src/lib/components/data-table/views-sheet.tsx
 #: src/lib/components/data-table/views-sheet.tsx
-#: src/lib/components/layout/manage-languages-dialog.tsx
 #: src/lib/components/shared/asset/asset-focal-point-editor.tsx
 #: src/lib/components/shared/asset/asset-picker-dialog.tsx
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
@@ -3993,6 +3999,7 @@ msgstr "Оферти"
 
 #: src/app/common/prices/market-price/set-market-price.tsx
 #: src/app/routes/_authenticated/_orders/orders.tsx
+#: src/lib/components/shared/store-selector.tsx
 msgid "Choose a Store"
 msgstr "Изберете магазин"
 
@@ -5629,8 +5636,8 @@ msgid "Global Settings"
 msgstr "Глобални настройки"
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Market Languages"
-msgstr "Езици на пазара"
+#~ msgid "Market Languages"
+#~ msgstr "Езици на пазара"
 
 #: src/lib/components/login/forgot-password-form.tsx
 msgid "Forgot your password?"
@@ -5919,6 +5926,10 @@ msgstr "Добавете стойности на аспекти"
 #: src/app/common/prices/market-price/market-price-preview.tsx
 msgid "New Market price"
 msgstr "Нова цена за пазара"
+
+#: src/app/routes/_authenticated/_profile/profile.tsx
+msgid "Lists and pages show names and descriptions in this language. You can pick another one on a page."
+msgstr "Списъците и страниците показват имената и описанията на този език. Можете да изберете друг език на самата страница."
 
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #~ msgid "The sales channel offers only these products and variants."
@@ -6319,8 +6330,8 @@ msgid "Failed to remove countries from zone"
 msgstr "Неуспешно премахване на държави от зоната"
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
-msgid "This customer will belong to the default Store's customer pool. To create a customer for another storefront, switch to that Store first."
-msgstr "Клиентът ще бъде част от клиентската база на магазина по подразбиране. За да създадете клиент за друга витрина, първо превключете към съответния магазин."
+#~ msgid "This customer will belong to the default Store's customer pool. To create a customer for another storefront, switch to that Store first."
+#~ msgstr "Клиентът ще бъде част от клиентската база на магазина по подразбиране. За да създадете клиент за друга витрина, първо превключете към съответния магазин."
 
 #: src/app/routes/_authenticated/_promotions/components/promotion-bulk-actions.tsx
 msgid "promotions"
@@ -6343,6 +6354,10 @@ msgstr "Вчера"
 
 #~ msgid "Option name"
 #~ msgstr "Име на опцията"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "A Seller can't see where this variant sells."
+msgstr "Продавачът не може да вижда къде се продава този вариант."
 
 #: src/app/routes/_authenticated/_roles/components/role-bulk-actions.tsx
 msgid "roles"
@@ -6614,7 +6629,6 @@ msgid "Preview for a guest"
 msgstr "Преглед за гост"
 
 #: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
-#: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Save Changes"
 msgstr "Запазване на промените"
 
@@ -6713,8 +6727,8 @@ msgstr "Изберете един или повече магазини, в ко�
 #~ msgstr ""
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "No global languages configured"
-msgstr "Няма конфигурирани глобални езици"
+#~ msgid "No global languages configured"
+#~ msgstr "Няма конфигурирани глобални езици"
 
 #: src/lib/components/data-table/data-table-views-tabs.tsx
 msgid "View options"
@@ -6753,8 +6767,8 @@ msgid "Password reset verified"
 msgstr "Новата парола е потвърдена"
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "These languages will be available for all Stores to use"
-msgstr "Тези езици ще бъдат достъпни за всички магазини"
+#~ msgid "These languages will be available for all Stores to use"
+#~ msgstr "Тези езици ще бъдат достъпни за всички магазини"
 
 #: src/app/routes/_authenticated/_option-groups/components/option-group-bulk-actions.tsx
 msgid "option groups"
@@ -7979,8 +7993,8 @@ msgid "Excludes tax, as the Market’s prices do."
 msgstr "Без данък, както цените на пазара."
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Select Available Languages"
-msgstr "Изберете Налични езици"
+#~ msgid "Select Available Languages"
+#~ msgstr "Изберете Налични езици"
 
 #: src/app/common/prices/edit-prices-bulk-action.tsx
 #: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
@@ -8132,6 +8146,7 @@ msgstr "Данъчен режим"
 msgid "Refund pending"
 msgstr "Изчакващо възстановяване"
 
+#: src/app/routes/_authenticated/_markets/markets.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-column-header.tsx
 msgid "{markets, plural, one {# Market} other {# Markets}}"
 msgstr "{markets, plural, one {# пазар} other {# пазара}}"
@@ -8197,8 +8212,8 @@ msgid "Another price in this save failed."
 msgstr "Друга цена в това запазване не беше запазена."
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Select from globally available languages for this Market"
-msgstr "Изберете езици за този пазар измежду глобално достъпните езици"
+#~ msgid "Select from globally available languages for this Market"
+#~ msgstr "Изберете езици за този пазар измежду глобално достъпните езици"
 
 #: src/app/routes/_authenticated/_profile/profile.tsx
 msgid "Your image is cropped to fit wherever it appears."
@@ -8391,7 +8406,7 @@ msgstr "Няма намерени резултати."
 #: src/app/common/page-store-label.tsx
 #: src/app/common/prices/market-price/set-market-price.tsx
 #: src/app/common/store-filter/use-store-filter.ts
-#: src/app/common/store-settings-page/settings-page-store-label.tsx
+#: src/app/common/store-settings-page/settings-page-store-field.tsx
 #: src/app/routes/_authenticated/_customer-groups/customer-groups_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_listings/components/new-listing-dialog.tsx
@@ -8401,7 +8416,6 @@ msgstr "Няма намерени резултати."
 #: src/app/routes/_authenticated/_orders/orders.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 #: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
-#: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_sellers/components/seller-listings-block.tsx
 #: src/app/routes/_authenticated/_system/settings-store.tsx
@@ -9352,6 +9366,10 @@ msgstr "Редактирай оформлението"
 msgid "This link is invalid or has expired"
 msgstr "Тази връзка е невалидна или е изтекла"
 
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+msgid "This customer will belong to the default Store's customer pool."
+msgstr "Клиентът ще бъде част от клиентската база на магазина по подразбиране."
+
 #: src/lib/components/shared/custom-fields-form.tsx
 msgid "Each Store has its own value. You can set it after you save."
 msgstr "Всеки магазин има своя стойност. Можете да я зададете след запазване."
@@ -9601,8 +9619,8 @@ msgid "Search Markets..."
 msgstr "Търсене на пазари..."
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Available Languages"
-msgstr "Налични езици"
+#~ msgid "Available Languages"
+#~ msgstr "Налични езици"
 
 #: src/lib/components/shared/history-timeline/history-note-entry.tsx
 msgid "Note actions"
@@ -9898,6 +9916,10 @@ msgstr "Показани са {shownStores} от {totalStores} магазина.
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
 msgid "New option group"
 msgstr "Нова група опции"
+
+#: src/lib/components/shared/custom-fields-form.tsx
+msgid "Each Store has its own value. You can't edit it on this page."
+msgstr "Всеки магазин има своя стойност. Не можете да я редактирате на тази страница."
 
 #~ msgid "Last updated {0}"
 #~ msgstr "Последна актуализация {0}"
@@ -10249,6 +10271,10 @@ msgstr "Цена на {variantName} в {listName}"
 #: src/app/routes/_authenticated/_customer-pools/hooks/use-customer-pool-detail.ts
 msgid "Successfully updated customer pool"
 msgstr "Клиентската база е актуализирана"
+
+#: src/lib/components/layout/scope-switcher.tsx
+msgid "Working as"
+msgstr "Работите като"
 
 #: src/app/routes/_authenticated/_stock-locations/components/delete-stock-locations-dialog.tsx
 msgid "Delete stock locations"
@@ -11197,8 +11223,8 @@ msgid "Connect a web shop, app or till that shares this Store's orders and team.
 msgstr "Свържете онлайн магазин, приложение или каса, които споделят поръчките и екипа на този магазин."
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Failed to load global settings"
-msgstr "Неуспешно зареждане на глобалните настройки"
+#~ msgid "Failed to load global settings"
+#~ msgstr "Неуспешно зареждане на глобалните настройки"
 
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
@@ -11350,8 +11376,8 @@ msgstr "Неуспешна актуализация на офертата на �
 #~ msgstr ""
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Default Language"
-msgstr "Език по подразбиране"
+#~ msgid "Default Language"
+#~ msgstr "Език по подразбиране"
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
@@ -11402,8 +11428,8 @@ msgid "Search collections..."
 msgstr "Търсене на колекции..."
 
 #: src/lib/components/shared/store-colors-dialog.tsx
-msgid "Use a shared color marker to make Stores easier to recognize."
-msgstr "Използвайте общ цветен маркер, за да разпознавате магазините по-лесно."
+#~ msgid "Use a shared color marker to make Stores easier to recognize."
+#~ msgstr "Използвайте общ цветен маркер, за да разпознавате магазините по-лесно."
 
 #: src/lib/components/login/accept-invite-form.tsx
 msgid "This invite link is invalid or has expired"
@@ -12445,8 +12471,8 @@ msgid "Roles and role assignments of a deleted Seller are also deleted."
 msgstr "Ролите и присвояванията на роли на изтрит продавач също се изтриват."
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Global Languages"
-msgstr "Глобални езици"
+#~ msgid "Global Languages"
+#~ msgstr "Глобални езици"
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
@@ -12765,6 +12791,10 @@ msgstr "Комплектът е актуализиран"
 msgid "Add filters to preview the collection contents."
 msgstr "Добавете филтри, за да прегледате съдържанието на колекцията."
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "Pick a Store to see it"
+msgstr "Изберете магазин, за да го видите"
+
 #~ msgid "Product Option Group"
 #~ msgstr "Група продуктови опции"
 
@@ -12937,6 +12967,10 @@ msgstr "промоции"
 msgid "Add quantity tier"
 msgstr "Добавяне на праг за количество"
 
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+msgid "This customer will belong to the default Store's customer pool. To create a customer for another storefront, pick its Store under \"Working as\" in the sidebar first."
+msgstr "Клиентът ще бъде част от клиентската база на магазина по подразбиране. За да създадете клиент за друга витрина, първо изберете нейния магазин под „Работите като“ в страничната лента."
+
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 #: src/app/routes/_authenticated/_products/components/product-variants-table.tsx
 #~ msgid "Pick a Store to see stock"
@@ -13105,8 +13139,8 @@ msgid "greater than or equal"
 msgstr "по-голямо или равно"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-msgid "Pick a Store to see purchasable status"
-msgstr "Изберете магазин, за да видите възможността за покупка"
+#~ msgid "Pick a Store to see purchasable status"
+#~ msgstr "Изберете магазин, за да видите възможността за покупка"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #~ msgid "Sets the stock level at which this variant is considered to be out of stock. Using a negative value enables backorder support."
@@ -13140,7 +13174,6 @@ msgstr "Помолете администратор на магазина да �
 #~ msgstr "{count, plural, one {# канал} other {# канала}}"
 
 #: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
-#: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Saving..."
 msgstr "Запазва се..."
 
@@ -13387,8 +13420,8 @@ msgid "A Seller"
 msgstr "Продавач"
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "You don't have permission to view global language settings"
-msgstr "Нямате разрешение да видите глобалните езикови настройки"
+#~ msgid "You don't have permission to view global language settings"
+#~ msgstr "Нямате разрешение да видите глобалните езикови настройки"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "Return to the previous scope to finish your price changes."
@@ -13712,8 +13745,8 @@ msgstr "Неуспешно създаване на API key"
 
 #: src/lib/components/layout/scope-switcher.tsx
 #: src/lib/components/shared/store-colors-dialog.tsx
-msgid "Customize Store colors"
-msgstr "Персонализиране на цветовете на магазина"
+#~ msgid "Customize Store colors"
+#~ msgstr "Персонализиране на цветовете на магазина"
 
 #: src/app/routes/_authenticated/_product-variants/components/store-custom-fields.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
@@ -13888,8 +13921,8 @@ msgid "Successfully updated global settings"
 msgstr "Успешно актуализирани глобални настройки"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-msgid "In a Seller scope, switch to a Store to see where this variant sells."
-msgstr "В обхват на продавач превключете към магазин, за да видите къде се продава този вариант."
+#~ msgid "In a Seller scope, switch to a Store to see where this variant sells."
+#~ msgstr "В обхват на продавач превключете към магазин, за да видите къде се продава този вариант."
 
 #: src/app/routes/_authenticated/_api-keys/api-keys_.$id.tsx
 msgid "Successfully updated API key"

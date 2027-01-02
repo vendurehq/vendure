@@ -5,7 +5,7 @@ import { BaseListPage } from '../../page-objects/list-page.base.js';
 import { createBackToListSuite, deleteCustomer } from '../../utils/back-to-list-suite.js';
 import { createCrudTestSuite } from '../../utils/crud-test-factory.js';
 import { withOwnSession } from '../../utils/own-session.js';
-import { ScopeFixtures, startInAllStores } from '../../utils/scope-fixtures.js';
+import { ScopeFixtures } from '../../utils/scope-fixtures.js';
 import { saveScreenshot } from '../../utils/screenshot.js';
 import { VendureAdminClient } from '../../utils/vendure-admin-client.js';
 
@@ -443,7 +443,6 @@ test('should create a new customer in the Store picked on its page', async ({ br
         const storeId = await fixtures.createStore(storeCode, { poolId });
         // The page ends in the Store, which is deleted afterwards, so it runs in a session of its own
         await withOwnSession(browser, async page => {
-            await startInAllStores(page);
             await page.goto('/customers/new');
             await page.getByLabel('First name').fill('Store');
             await page.getByLabel('Last name').fill('Picked');

@@ -1,6 +1,5 @@
 import { Trans, useLingui } from '@lingui/react/macro';
 import {
-    api,
     Button,
     Dialog,
     DialogContent,
@@ -12,6 +11,7 @@ import {
     Label,
     toast,
     useMutation,
+    useScopedApi,
     type VariablesOf,
 } from '@vendure/dashboard';
 import { SendIcon } from 'lucide-react';
@@ -50,6 +50,7 @@ function SendTestEmailDialog({
     onClose,
 }: Readonly<{ input: SendTestEmailInput; label: string; onClose: () => void }>) {
     const { t } = useLingui();
+    const api = useScopedApi();
     const [to, setTo] = useState(() => window.localStorage.getItem(LAST_RECIPIENT_KEY) ?? '');
     const send = useMutation({
         mutationFn: () => api.mutate(sendTestEmailMutation, { input: { ...input, to: to.trim() } }),

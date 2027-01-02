@@ -12,8 +12,6 @@ import { getNavMenuConfig } from '@/vdb/framework/nav-menu/nav-menu-extensions.j
 import { useLingui } from '@lingui/react/macro';
 import * as React from 'react';
 
-import { ContentLanguageMenu } from './content-language-menu.js';
-import { MarketPicker } from './market-picker.js';
 import { ScopeSwitcher } from './scope-switcher.js';
 
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
@@ -24,10 +22,9 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
     return (
         extensionsLoaded && (
             <Sidebar collapsible="icon" variant="sidebar" {...props} side="start">
-                <SidebarHeader>
+                {/* Most administrators work in one scope and have no switcher, so no room is kept for it */}
+                <SidebarHeader className="empty:hidden">
                     <ScopeSwitcher />
-                    <MarketPicker />
-                    <ContentLanguageMenu />
                 </SidebarHeader>
                 <SidebarContent>
                     <NavMain items={sections} />

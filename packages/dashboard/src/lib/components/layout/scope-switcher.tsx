@@ -1,5 +1,3 @@
-import { PermissionGuard } from '@/vdb/components/shared/permission-guard.js';
-import { StoreColorsDialog } from '@/vdb/components/shared/store-colors-dialog.js';
 import { StoreIdentity } from '@/vdb/components/shared/store-identity.js';
 import {
     DropdownMenu,
@@ -12,19 +10,20 @@ import {
 } from '@/vdb/components/ui/dropdown-menu.js';
 import { Input } from '@/vdb/components/ui/input.js';
 import { ScrollArea } from '@/vdb/components/ui/scroll-area.js';
-import { SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from '@/vdb/components/ui/sidebar.js';
+import { SidebarGroupLabel, SidebarMenu, SidebarMenuItem, useSidebar } from '@/vdb/components/ui/sidebar.js';
 import { ScopeSwitcherGroup, ScopeSwitcherOption, useScopeSwitcher } from '@/vdb/hooks/use-scope-switcher.js';
 import { useStoreColors } from '@/vdb/hooks/use-store-colors.js';
 import { Trans, useLingui } from '@lingui/react/macro';
-import { Link } from '@tanstack/react-router';
-import { ChevronsUpDown, Palette, Plus } from 'lucide-react';
-import { useState } from 'react';
+import { SidebarIdentityButton, SidebarIdentityText } from '@vendure-io/ui/components/atoms/sidebar';
+import { useId } from 'react';
 
 /**
  * @description
- * Switches the scope of the Dashboard: "All Stores", a Store or a Seller. Renders nothing when
- * the administrator reaches one scope only. The data and actions come from
- * {@link useScopeSwitcher}, so a redesign replaces this component only.
+ * "Working as": picks the Store or Seller an administrator with several of them works in, or all
+ * Stores for one with a global role who may do more in a Store. Renders nothing for an administrator
+ * whose global role grants everything they may do, who always works in all Stores, and for one who
+ * reaches a single Store or Seller. The data and actions come from {@link useScopeSwitcher}, so a
+ * redesign replaces this component only.
  *
  * @docsCategory components
  * @docsPage ScopeSwitcher
@@ -34,8 +33,9 @@ export function ScopeSwitcher() {
     const { t } = useLingui();
     const { isMobile } = useSidebar();
     const switcher = useScopeSwitcher();
-    const { getColor, canEdit, isAvailable } = useStoreColors();
-    const [showColorsDialog, setShowColorsDialog] = useState(false);
+    const { getColor } = useStoreColors();
+    const labelId = useId();
+    const activeId = useId();
 
     if (switcher.isHidden) {
         return null;
@@ -56,7 +56,6 @@ export function ScopeSwitcher() {
     const renderGroup = (label: React.ReactNode, group: ScopeSwitcherGroup) =>
         group.options.length > 0 && (
             <DropdownMenuGroup>
-                <DropdownMenuSeparator />
                 <DropdownMenuLabel className="text-muted-foreground text-xs">{label}</DropdownMenuLabel>
                 {group.options.map(renderOption)}
                 {group.hasNextPage && (
@@ -77,23 +76,19 @@ export function ScopeSwitcher() {
         switcher.sellers.options.length === 0;
 
     return (
-        <>
-            <SidebarMenu data-testid="scope-switcher">
+        <div data-testid="scope-switcher">
+            {/* The header has 2px less padding than the menu groups: start at their labels and icons */}
+            <SidebarGroupLabel id={labelId} className="px-3">
+                <Trans>Working as</Trans>
+            </SidebarGroupLabel>
+            <SidebarMenu>
                 <SidebarMenuItem>
                     <DropdownMenu onOpenChange={open => !open && switcher.setSearchTerm('')}>
                         <DropdownMenuTrigger
-                            render={
-                                <SidebarMenuButton
-                                    size="lg"
-                                    className="bg-background border border-border/60 data-open:bg-sidebar-accent data-open:text-sidebar-accent-foreground"
-                                />
-                            }
+                            render={<SidebarIdentityButton aria-labelledby={`${labelId} ${activeId}`} />}
                         >
                             <StoreIdentity color={getColor(switcher.activeStoreId ?? '')} />
-                            <span className="truncate flex-1 text-left text-sm font-semibold">
-                                {switcher.activeLabel}
-                            </span>
-                            <ChevronsUpDown className="ml-auto" />
+                            <SidebarIdentityText id={activeId} title={switcher.activeLabel} />
                         </DropdownMenuTrigger>
                         <DropdownMenuContent
                             className="w-(--anchor-width) min-w-72 rounded-lg pt-0 pr-0"
@@ -121,44 +116,19 @@ export function ScopeSwitcher() {
                                     !switcher.searchTerm &&
                                     renderOption(switcher.allStores)}
                                 {renderGroup(<Trans>Stores</Trans>, switcher.stores)}
+                                {switcher.stores.options.length > 0 &&
+                                    switcher.sellers.options.length > 0 && <DropdownMenuSeparator />}
                                 {renderGroup(<Trans>Sellers</Trans>, switcher.sellers)}
                                 {noMatches && (
                                     <div className="p-2 text-sm text-muted-foreground">
                                         <Trans>No matches</Trans>
                                     </div>
                                 )}
-                                {isAvailable && canEdit ? (
-                                    <>
-                                        <DropdownMenuSeparator />
-                                        <DropdownMenuItem
-                                            className="gap-2 p-2"
-                                            onClick={() => setShowColorsDialog(true)}
-                                        >
-                                            <Palette className="size-4" />
-                                            <Trans>Customize Store colors</Trans>
-                                        </DropdownMenuItem>
-                                    </>
-                                ) : null}
-                                <PermissionGuard requires={['CreateStore']}>
-                                    <DropdownMenuSeparator />
-                                    <DropdownMenuItem
-                                        className="gap-2 p-2 cursor-pointer"
-                                        render={<Link to={'/stores/new'} />}
-                                    >
-                                        <div className="bg-background flex size-6 items-center justify-center rounded-md border">
-                                            <Plus className="size-4" />
-                                        </div>
-                                        <div className="text-muted-foreground font-medium">
-                                            <Trans>Add Store</Trans>
-                                        </div>
-                                    </DropdownMenuItem>
-                                </PermissionGuard>
                             </ScrollArea>
                         </DropdownMenuContent>
                     </DropdownMenu>
                 </SidebarMenuItem>
             </SidebarMenu>
-            <StoreColorsDialog open={showColorsDialog} onOpenChange={setShowColorsDialog} />
-        </>
+        </div>
     );
 }

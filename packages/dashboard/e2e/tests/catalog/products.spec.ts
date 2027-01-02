@@ -3,7 +3,7 @@ import path from 'path';
 
 import { DEFAULT_STORE_ID } from '../../constants.js';
 import { createCrudTestSuite } from '../../utils/crud-test-factory.js';
-import { ScopeFixtures, setDashboardScope } from '../../utils/scope-fixtures.js';
+import { ScopeFixtures } from '../../utils/scope-fixtures.js';
 import { saveScreenshot } from '../../utils/screenshot.js';
 import { emulateTouchScreen } from '../../utils/touch-screen.js';
 import { VendureAdminClient } from '../../utils/vendure-admin-client.js';
@@ -1669,7 +1669,6 @@ test.describe('Stores block on the product detail page', () => {
             const { page, close } = await fixtures.signIn(browser, email);
             try {
                 await page.goto(`/products/${productId}`);
-                await setDashboardScope(page, { kind: 'GLOBAL' });
                 const block = page.getByTestId('product-stores-block');
                 await expect(block).toBeVisible();
 

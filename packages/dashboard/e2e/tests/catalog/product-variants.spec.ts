@@ -6,12 +6,7 @@ import { BaseListPage } from '../../page-objects/list-page.base.js';
 import { closePopup } from '../../utils/base-ui-popups.js';
 import { withOwnSession } from '../../utils/own-session.js';
 import { serveSettingsStore } from '../../utils/saved-views.js';
-import {
-    ScopeFixtures,
-    setDashboardScope,
-    showOnlyDefaultStore,
-    startInAllStores,
-} from '../../utils/scope-fixtures.js';
+import { ScopeFixtures, showOnlyDefaultStore } from '../../utils/scope-fixtures.js';
 import { saveScreenshot } from '../../utils/screenshot.js';
 import {
     addStoreFilter,
@@ -1862,7 +1857,6 @@ test.describe('Availability card on the product variant detail page', () => {
             const { page, close } = await fixtures.signIn(browser, email);
             try {
                 await page.goto(`/product-variants/${variantId}`);
-                await setDashboardScope(page, { kind: 'GLOBAL' });
                 const manyStores = await fixtures.hasManyStores(variantId);
                 const row = await availabilityRow(page, storeCode, manyStores.all);
                 await expect(row).toHaveAttribute('data-status', 'NOT_LISTED');
@@ -1915,7 +1909,6 @@ test.describe('purchasable status of variants', () => {
                     title: 'Product Variants',
                     newButtonLabel: 'New',
                 });
-                await setDashboardScope(page, { kind: 'GLOBAL' });
                 // The purchasable status is per Store, so it is shown in the default Store
                 await page.goto(`/product-variants?store=${await fixtures.defaultStoreId()}`);
                 await lp.expectLoaded();
@@ -1977,7 +1970,6 @@ test.describe('purchasable status of variants', () => {
             const { page, close } = await fixtures.signIn(browser, email);
             try {
                 await page.goto(`/product-variants/${variantId}`);
-                await setDashboardScope(page, { kind: 'STORE', storeId, marketCode });
                 await page.getByRole('tab', { name: 'Buyer preview' }).click();
                 const status = page
                     .getByTestId('variant-availability')
@@ -2040,7 +2032,6 @@ test.describe('purchasable status of variants', () => {
             const { page, close } = await fixtures.signIn(browser, email);
             try {
                 await page.goto(`/product-variants/${variantId}`);
-                await setDashboardScope(page, { kind: 'STORE', storeId });
                 await page.getByRole('tab', { name: 'Buyer preview' }).click();
                 const preview = page.getByTestId('variant-availability');
                 const row = (marketCode: string) =>
@@ -2234,7 +2225,6 @@ test.describe('purchasable status of variants', () => {
                     newButtonLabel: 'New',
                 });
                 const purchasableChip = page.locator('[data-slot="chip-edit"]', { hasText: 'Purchasable' });
-                await setDashboardScope(page, { kind: 'GLOBAL' });
                 // The purchasable status is per Store, so it is shown in the default Store
                 await page.goto(`/product-variants?store=${await fixtures.defaultStoreId()}`);
                 await lp.expectLoaded();
@@ -2438,7 +2428,6 @@ test.describe('the Store whose prices the variants show', () => {
             await fixtures.createProduct(variantName, { salesChannelToken: storeCode });
 
             await withOwnSession(browser, async page => {
-                await startInAllStores(page);
                 await page.goto(`/product-variants?store=${storeId}`);
                 const lp = new BaseListPage(page, {
                     path: '/product-variants',
@@ -2512,7 +2501,6 @@ test.describe('the Store whose prices the variants show', () => {
                     },
                 });
             });
-            await startInAllStores(page);
             await page.goto(`/product-variants${search}`);
         }
 
@@ -2588,7 +2576,6 @@ test.describe('the Store whose prices the variants show', () => {
             const { productId } = await fixtures.createProduct(productName, { salesChannelToken: storeCode });
 
             await withOwnSession(browser, async page => {
-                await startInAllStores(page);
                 await page.goto(`/products/${productId}`);
                 const row = page.locator('tbody tr').filter({ hasText: productName });
                 await expect(row).toContainText('$10.00', { timeout: 15_000 });
@@ -2601,7 +2588,6 @@ test.describe('the Store whose prices the variants show', () => {
                 await expect(row).toContainText('$');
                 await expect(row).not.toContainText(storeCode);
                 await expect(page).not.toHaveURL(/[?&]store=/);
-                await expect(page.getByTestId('scope-switcher')).not.toContainText(storeCode);
                 await row.evaluate(element => element.scrollIntoView({ block: 'center' }));
                 await saveScreenshot(page, 'oss-2005-8-product-variants-table-store');
             });
@@ -2624,7 +2610,6 @@ test.describe('the Store whose prices the variants show', () => {
             });
 
             await withOwnSession(browser, async page => {
-                await startInAllStores(page);
                 const lp = new BaseListPage(page, {
                     path: `/product-variants?store=${storeId}`,
                     title: 'Product Variants',
@@ -2679,7 +2664,6 @@ test.describe('the Store whose prices the variants show', () => {
             });
 
             await withOwnSession(browser, async page => {
-                await startInAllStores(page);
                 await page.goto(`/product-variants/${variantId}?store=${storeId}`);
                 const { all: manyStores } = await fixtures.hasManyStores(variantId);
                 await expect(await availabilityRow(page, storeCode, manyStores)).toBeVisible();
@@ -2687,7 +2671,7 @@ test.describe('the Store whose prices the variants show', () => {
                 await expect(page.getByTestId('store-picker')).toHaveCount(0);
                 // The Stores share their stock settings, so the page can name the inherited one
                 await expect(page.locator('#field-trackInventory')).toContainText('Inherit from Store (');
-                await expect(page.getByTestId('scope-switcher')).not.toContainText(storeCode);
+                await expect(page.getByTestId('scope-switcher')).toHaveCount(0);
                 await saveScreenshot(page, 'variant-page-all-stores');
 
                 // The product of the variant opens in the Store of the link

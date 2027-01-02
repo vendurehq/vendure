@@ -321,8 +321,8 @@ msgstr "Bekor qilish ochiq buyurtmalarga ajratilgan zaxirani ham olib tashlaydi.
 
 #: src/lib/components/layout/content-language-menu.tsx
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Manage Languages"
-msgstr "Tillarni boshqarish"
+#~ msgid "Manage Languages"
+#~ msgstr "Tillarni boshqarish"
 
 #. placeholder {0}: progress.completed
 #. placeholder {1}: progress.total
@@ -1001,8 +1001,8 @@ msgid "Choose a password to finish setting up your administrator account."
 msgstr "Administrator hisobini sozlashni yakunlash uchun parol tanlang."
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "You don't have permission to view Market settings"
-msgstr "Bozor sozlamalarini ko‘rishga ruxsatingiz yo‘q"
+#~ msgid "You don't have permission to view Market settings"
+#~ msgstr "Bozor sozlamalarini ko‘rishga ruxsatingiz yo‘q"
 
 #: src/lib/framework/dashboard-widget/latest-orders-widget/index.tsx
 msgid "Could not load orders"
@@ -1171,13 +1171,11 @@ msgid "Default billing"
 msgstr "Standart hisob-kitob manzili"
 
 #: src/app/common/role-assignment/scope-picker.tsx
-#: src/app/common/store-filter/store-faceted-filter.tsx
 #: src/app/common/store-filter/use-stores-column.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 #: src/lib/components/shared/owner-label.tsx
 #: src/lib/components/shared/store-selector.tsx
 #: src/lib/hooks/use-scope-labels.ts
-#: src/lib/hooks/use-scope-switcher.ts
 #: src/lib/hooks/use-scope-switcher.ts
 msgid "All Stores"
 msgstr "Barcha do‘konlar"
@@ -1926,6 +1924,11 @@ msgstr "Ommaviy"
 msgid "No listings"
 msgstr "Savdoga qo‘yilgan mahsulotlar yo‘q"
 
+#: src/app/routes/_authenticated/_profile/profile.tsx
+#: src/app/routes/_authenticated/_profile/profile.tsx
+msgid "Content language"
+msgstr "Kontent tili"
+
 #. placeholder {0}: formatCurrency(refund.totalRefundableAmount, order.currencyCode)
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "(max: {0})"
@@ -2030,8 +2033,8 @@ msgstr "Bu bozorda yo‘q"
 #~ msgstr "<0/> bilan bir xil"
 
 #: src/lib/components/layout/content-language-menu.tsx
-msgid "Content:"
-msgstr "Tarkib:"
+#~ msgid "Content:"
+#~ msgstr "Tarkib:"
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
@@ -2382,8 +2385,8 @@ msgid "No products found"
 msgstr "Mahsulotlar topilmadi"
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Configure available languages for your Stores"
-msgstr "Do‘konlarda foydalanish mumkin bo‘lgan tillarni sozlang"
+#~ msgid "Configure available languages for your Stores"
+#~ msgstr "Do‘konlarda foydalanish mumkin bo‘lgan tillarni sozlang"
 
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-column-header.tsx
 msgid "{markets, plural, one {# Market} other {# Markets}} in {stores, plural, one {# Store} other {# Stores}}"
@@ -2881,8 +2884,8 @@ msgid "incl. {rate}% tax ({country})"
 msgstr "{rate}% soliq bilan ({country})"
 
 #: src/lib/components/layout/scope-switcher.tsx
-msgid "Add Store"
-msgstr "Do‘kon qo‘shish"
+#~ msgid "Add Store"
+#~ msgstr "Do‘kon qo‘shish"
 
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 msgid "Off"
@@ -3163,6 +3166,10 @@ msgstr "Barcha administratorlar"
 #: src/lib/components/shared/asset/asset-preview.tsx
 msgid "Edit focal point"
 msgstr "Fokus nuqtasini tahrirlash"
+
+#: src/app/routes/_authenticated/_sales-channels/sales-channels.tsx
+msgid "{salesChannels, plural, one {# Sales Channel} other {# Sales Channels}}"
+msgstr "{salesChannels, plural, one {# savdo kanali} other {# savdo kanali}}"
 
 #: src/lib/components/shared/asset/asset-preview-dialog.tsx
 msgid "Asset"
@@ -3674,8 +3681,8 @@ msgid "The deletion applies to every Store."
 msgstr "O'chirish barcha do'konlarga taalluqli."
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Loading global settings..."
-msgstr "Global sozlamalar yuklanmoqda..."
+#~ msgid "Loading global settings..."
+#~ msgstr "Global sozlamalar yuklanmoqda..."
 
 #: src/lib/components/layout/nav-projects.tsx
 msgid "Share Project"
@@ -3838,7 +3845,6 @@ msgstr "Narxlar ro‘yxatini qidirish…"
 #: src/lib/components/data-table/data-table-filter-dialog.tsx
 #: src/lib/components/data-table/views-sheet.tsx
 #: src/lib/components/data-table/views-sheet.tsx
-#: src/lib/components/layout/manage-languages-dialog.tsx
 #: src/lib/components/shared/asset/asset-focal-point-editor.tsx
 #: src/lib/components/shared/asset/asset-picker-dialog.tsx
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
@@ -3945,6 +3951,7 @@ msgstr "Savdoga qo‘yilgan mahsulotlar"
 
 #: src/app/common/prices/market-price/set-market-price.tsx
 #: src/app/routes/_authenticated/_orders/orders.tsx
+#: src/lib/components/shared/store-selector.tsx
 msgid "Choose a Store"
 msgstr "Do‘konni tanlang"
 
@@ -5565,8 +5572,8 @@ msgid "Global Settings"
 msgstr "Global sozlamalar"
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Market Languages"
-msgstr "Bozor tillari"
+#~ msgid "Market Languages"
+#~ msgstr "Bozor tillari"
 
 #: src/lib/components/login/forgot-password-form.tsx
 msgid "Forgot your password?"
@@ -5849,6 +5856,10 @@ msgstr "Faset qiymatlarini qoʻshish"
 #: src/app/common/prices/market-price/market-price-preview.tsx
 msgid "New Market price"
 msgstr "Yangi bozor narxi"
+
+#: src/app/routes/_authenticated/_profile/profile.tsx
+msgid "Lists and pages show names and descriptions in this language. You can pick another one on a page."
+msgstr "Ro‘yxatlar va sahifalar nomlar va tavsiflarni shu tilda ko‘rsatadi. Sahifada boshqa tilni tanlashingiz mumkin."
 
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #~ msgid "The sales channel offers only these products and variants."
@@ -6242,8 +6253,8 @@ msgid "Failed to remove countries from zone"
 msgstr "Hududdan mamlakatlarni olib tashlab boʻlmadi"
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
-msgid "This customer will belong to the default Store's customer pool. To create a customer for another storefront, switch to that Store first."
-msgstr "Bu mijoz standart do‘konning mijozlar havzasiga qo‘shiladi. Boshqa do‘kon vitrinasi uchun mijoz yaratishdan oldin o‘sha do‘konga o‘ting."
+#~ msgid "This customer will belong to the default Store's customer pool. To create a customer for another storefront, switch to that Store first."
+#~ msgstr "Bu mijoz standart do‘konning mijozlar havzasiga qo‘shiladi. Boshqa do‘kon vitrinasi uchun mijoz yaratishdan oldin o‘sha do‘konga o‘ting."
 
 #: src/app/routes/_authenticated/_promotions/components/promotion-bulk-actions.tsx
 msgid "promotions"
@@ -6263,6 +6274,10 @@ msgstr "Bugun"
 msgctxt "date-range"
 msgid "Yesterday"
 msgstr "Kecha"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "A Seller can't see where this variant sells."
+msgstr "Sotuvchi bu variant qayerda sotilishini ko‘ra olmaydi."
 
 #: src/app/routes/_authenticated/_roles/components/role-bulk-actions.tsx
 msgid "roles"
@@ -6531,7 +6546,6 @@ msgid "Preview for a guest"
 msgstr "Mehmon sifatida ko'rish"
 
 #: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
-#: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Save Changes"
 msgstr "Oʻzgarishlarni saqlash"
 
@@ -6630,8 +6644,8 @@ msgstr "{count, plural, one {Tanlangan # ta mahsulot} other {Tanlangan # ta mahs
 #~ msgstr ""
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "No global languages configured"
-msgstr "Hech qanday global til sozlanmagan"
+#~ msgid "No global languages configured"
+#~ msgstr "Hech qanday global til sozlanmagan"
 
 #: src/lib/components/data-table/data-table-views-tabs.tsx
 msgid "View options"
@@ -6670,8 +6684,8 @@ msgid "Password reset verified"
 msgstr "Parolni tiklash tasdiqlandi"
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "These languages will be available for all Stores to use"
-msgstr "Bu tillardan barcha do‘konlar foydalana oladi"
+#~ msgid "These languages will be available for all Stores to use"
+#~ msgstr "Bu tillardan barcha do‘konlar foydalana oladi"
 
 #: src/app/routes/_authenticated/_option-groups/components/option-group-bulk-actions.tsx
 msgid "option groups"
@@ -7890,8 +7904,8 @@ msgid "Excludes tax, as the Market’s prices do."
 msgstr "Bozor narxlari kabi soliqsiz."
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Select Available Languages"
-msgstr "Mavjud tillarni tanlang"
+#~ msgid "Select Available Languages"
+#~ msgstr "Mavjud tillarni tanlang"
 
 #: src/app/common/prices/edit-prices-bulk-action.tsx
 #: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
@@ -8040,6 +8054,7 @@ msgstr "Soliq qoidasi"
 msgid "Refund pending"
 msgstr "Pul qaytarilishi kutilmoqda"
 
+#: src/app/routes/_authenticated/_markets/markets.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-column-header.tsx
 msgid "{markets, plural, one {# Market} other {# Markets}}"
 msgstr "{markets, plural, one {# bozor} other {# bozor}}"
@@ -8105,8 +8120,8 @@ msgid "Another price in this save failed."
 msgstr "Ushbu saqlashdagi boshqa narx saqlanmadi."
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Select from globally available languages for this Market"
-msgstr "Bu bozor uchun global tillardan tanlang"
+#~ msgid "Select from globally available languages for this Market"
+#~ msgstr "Bu bozor uchun global tillardan tanlang"
 
 #: src/app/routes/_authenticated/_profile/profile.tsx
 msgid "Your image is cropped to fit wherever it appears."
@@ -8299,7 +8314,7 @@ msgstr "Natija topilmadi."
 #: src/app/common/page-store-label.tsx
 #: src/app/common/prices/market-price/set-market-price.tsx
 #: src/app/common/store-filter/use-store-filter.ts
-#: src/app/common/store-settings-page/settings-page-store-label.tsx
+#: src/app/common/store-settings-page/settings-page-store-field.tsx
 #: src/app/routes/_authenticated/_customer-groups/customer-groups_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_listings/components/new-listing-dialog.tsx
@@ -8309,7 +8324,6 @@ msgstr "Natija topilmadi."
 #: src/app/routes/_authenticated/_orders/orders.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 #: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
-#: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_sellers/components/seller-listings-block.tsx
 #: src/app/routes/_authenticated/_system/settings-store.tsx
@@ -9239,6 +9253,10 @@ msgstr "Tartibni tahrirlash"
 msgid "This link is invalid or has expired"
 msgstr "Bu havola yaroqsiz yoki muddati o'tgan"
 
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+msgid "This customer will belong to the default Store's customer pool."
+msgstr "Bu mijoz standart do‘konning mijozlar havzasiga qo‘shiladi."
+
 #: src/lib/components/shared/custom-fields-form.tsx
 msgid "Each Store has its own value. You can set it after you save."
 msgstr "Har bir do'konning o'z qiymati bor. Uni saqlagandan keyin belgilashingiz mumkin."
@@ -9485,8 +9503,8 @@ msgid "Search Markets..."
 msgstr "Bozorlarni qidirish..."
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Available Languages"
-msgstr "Mavjud tillar"
+#~ msgid "Available Languages"
+#~ msgstr "Mavjud tillar"
 
 #: src/lib/components/shared/history-timeline/history-note-entry.tsx
 msgid "Note actions"
@@ -9776,6 +9794,10 @@ msgstr "{totalStores} ta do'kondan {shownStores} tasi ko'rsatilmoqda."
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
 msgid "New option group"
 msgstr "Yangi optsiya guruhi"
+
+#: src/lib/components/shared/custom-fields-form.tsx
+msgid "Each Store has its own value. You can't edit it on this page."
+msgstr "Har bir do‘konning o‘z qiymati bor. Uni bu sahifada tahrirlab bo‘lmaydi."
 
 #: src/lib/components/login/accept-invite-form.tsx
 #: src/lib/components/login/forgot-password-form.tsx
@@ -10118,6 +10140,10 @@ msgstr "{listName} ro‘yxatida {variantName} narxi"
 #: src/app/routes/_authenticated/_customer-pools/hooks/use-customer-pool-detail.ts
 msgid "Successfully updated customer pool"
 msgstr "Mijozlar havzasi yangilandi"
+
+#: src/lib/components/layout/scope-switcher.tsx
+msgid "Working as"
+msgstr "Ish doirasi"
 
 #: src/app/routes/_authenticated/_stock-locations/components/delete-stock-locations-dialog.tsx
 msgid "Delete stock locations"
@@ -11054,8 +11080,8 @@ msgid "Connect a web shop, app or till that shares this Store's orders and team.
 msgstr "Ushbu do'konning buyurtmalari va jamoasidan umumiy foydalanadigan veb-do'kon, ilova yoki kassani ulang."
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Failed to load global settings"
-msgstr "Global sozlamalarni yuklab bo'lmadi"
+#~ msgid "Failed to load global settings"
+#~ msgstr "Global sozlamalarni yuklab bo'lmadi"
 
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
@@ -11198,8 +11224,8 @@ msgstr "Do‘konning savdo taklifini yangilab bo‘lmadi: {0}"
 #~ msgstr ""
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Default Language"
-msgstr "Standart til"
+#~ msgid "Default Language"
+#~ msgstr "Standart til"
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
@@ -11250,8 +11276,8 @@ msgid "Search collections..."
 msgstr "To'plamlarni qidirish..."
 
 #: src/lib/components/shared/store-colors-dialog.tsx
-msgid "Use a shared color marker to make Stores easier to recognize."
-msgstr "Do‘konlarni ajratish oson bo‘lishi uchun umumiy rangli belgidan foydalaning."
+#~ msgid "Use a shared color marker to make Stores easier to recognize."
+#~ msgstr "Do‘konlarni ajratish oson bo‘lishi uchun umumiy rangli belgidan foydalaning."
 
 #: src/lib/components/login/accept-invite-form.tsx
 msgid "This invite link is invalid or has expired"
@@ -12281,8 +12307,8 @@ msgid "Roles and role assignments of a deleted Seller are also deleted."
 msgstr "O'chirilgan sotuvchining rollari va rol tayinlovlari ham o'chiriladi."
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Global Languages"
-msgstr "Global tillar"
+#~ msgid "Global Languages"
+#~ msgstr "Global tillar"
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
@@ -12598,6 +12624,10 @@ msgstr "Komplekt yangilandi"
 msgid "Add filters to preview the collection contents."
 msgstr "To'plam tarkibini ko'rish uchun filtrlar qo'shing."
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "Pick a Store to see it"
+msgstr "Ko‘rish uchun do‘konni tanlang"
+
 #: src/app/routes/_authenticated/_shipping-methods/components/test-order-builder.tsx
 msgid "Subtotal"
 msgstr "Oraliq jami"
@@ -12767,6 +12797,10 @@ msgstr "aksiya"
 msgid "Add quantity tier"
 msgstr "Miqdor pog‘onasini qo‘shish"
 
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+msgid "This customer will belong to the default Store's customer pool. To create a customer for another storefront, pick its Store under \"Working as\" in the sidebar first."
+msgstr "Bu mijoz standart do‘konning mijozlar havzasiga qo‘shiladi. Boshqa do‘kon vitrinasi uchun mijoz yaratishdan oldin yon paneldagi “Ish doirasi” bo‘limida uning do‘konini tanlang."
+
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 #: src/app/routes/_authenticated/_products/components/product-variants-table.tsx
 #~ msgid "Pick a Store to see stock"
@@ -12935,8 +12969,8 @@ msgid "greater than or equal"
 msgstr "dan katta yoki teng"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-msgid "Pick a Store to see purchasable status"
-msgstr "Sotib olish holatini ko'rish uchun do'kon tanlang"
+#~ msgid "Pick a Store to see purchasable status"
+#~ msgstr "Sotib olish holatini ko'rish uchun do'kon tanlang"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #~ msgid "Sets the stock level at which this variant is considered to be out of stock. Using a negative value enables backorder support."
@@ -12967,7 +13001,6 @@ msgstr "Do'kon administratoridan yetishmayotgan narxlarni tekshirishni so'rang."
 #~ msgstr "{count, plural, one {# ta kanal} other {# ta kanal}}"
 
 #: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
-#: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Saving..."
 msgstr "Saqlanmoqda..."
 
@@ -13205,8 +13238,8 @@ msgid "A Seller"
 msgstr "Bitta sotuvchi"
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "You don't have permission to view global language settings"
-msgstr "Sizda global til sozlamalarini ko'rish ruxsati yo'q"
+#~ msgid "You don't have permission to view global language settings"
+#~ msgstr "Sizda global til sozlamalarini ko'rish ruxsati yo'q"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "Return to the previous scope to finish your price changes."
@@ -13527,8 +13560,8 @@ msgstr "API kalitini yaratish amalga oshmadi"
 
 #: src/lib/components/layout/scope-switcher.tsx
 #: src/lib/components/shared/store-colors-dialog.tsx
-msgid "Customize Store colors"
-msgstr "Do‘kon ranglarini sozlash"
+#~ msgid "Customize Store colors"
+#~ msgstr "Do‘kon ranglarini sozlash"
 
 #: src/app/routes/_authenticated/_product-variants/components/store-custom-fields.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
@@ -13703,8 +13736,8 @@ msgid "Successfully updated global settings"
 msgstr "Global sozlamalar muvaffaqiyatli yangilandi"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-msgid "In a Seller scope, switch to a Store to see where this variant sells."
-msgstr "Sotuvchi qamrovida bu variant qayerda sotilishini ko'rish uchun do'konga o'ting."
+#~ msgid "In a Seller scope, switch to a Store to see where this variant sells."
+#~ msgstr "Sotuvchi qamrovida bu variant qayerda sotilishini ko'rish uchun do'konga o'ting."
 
 #: src/app/routes/_authenticated/_api-keys/api-keys_.$id.tsx
 msgid "Successfully updated API key"

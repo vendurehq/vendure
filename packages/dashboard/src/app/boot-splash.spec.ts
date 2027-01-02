@@ -76,25 +76,26 @@ describe('removeBootSplashWhenResolved', () => {
 // OSS-1508 — the boot screen shows the app shell only for a signed-in load
 describe('rememberBootShell', () => {
     const hint = () => JSON.parse(localStorage.getItem(LS_KEY_BOOT_SHELL) ?? 'null');
+    const shell = { dir: 'ltr', filters: 1, switcher: true } as const;
 
     afterEach(() => {
         localStorage.removeItem(LS_KEY_BOOT_SHELL);
         vi.restoreAllMocks();
     });
 
-    it('keeps the base path, without its trailing slash, the direction and the filter count while signed in', () => {
-        rememberBootShell('authenticated', '/dashboard/', 'ltr', 0);
-        expect(hint()).toEqual({ base: '/dashboard', dir: 'ltr', filters: 0 });
-        rememberBootShell('authenticated', '/', 'rtl', 2);
-        expect(hint()).toEqual({ base: '', dir: 'rtl', filters: 2 });
+    it('keeps the base path, without its trailing slash, and what the shell shows while signed in', () => {
+        rememberBootShell('authenticated', '/dashboard/', { dir: 'ltr', filters: 0, switcher: false });
+        expect(hint()).toEqual({ base: '/dashboard', dir: 'ltr', filters: 0, switcher: false });
+        rememberBootShell('authenticated', '/', { dir: 'rtl', filters: 2, switcher: true });
+        expect(hint()).toEqual({ base: '', dir: 'rtl', filters: 2, switcher: true });
     });
 
     it('removes it on sign-out and keeps it while the session is checked', () => {
-        rememberBootShell('authenticated', '/dashboard', 'ltr', 1);
-        rememberBootShell('initial', '/dashboard', 'ltr', 1);
-        rememberBootShell('verifying', '/dashboard', 'ltr', 1);
-        expect(hint()).toEqual({ base: '/dashboard', dir: 'ltr', filters: 1 });
-        rememberBootShell('unauthenticated', '/dashboard', 'ltr', 1);
+        rememberBootShell('authenticated', '/dashboard', shell);
+        rememberBootShell('initial', '/dashboard', { ...shell, switcher: false });
+        rememberBootShell('verifying', '/dashboard', { ...shell, switcher: false });
+        expect(hint()).toEqual({ base: '/dashboard', ...shell });
+        rememberBootShell('unauthenticated', '/dashboard', shell);
         expect(hint()).toBeNull();
     });
 
@@ -103,7 +104,7 @@ describe('rememberBootShell', () => {
             throw new DOMException('full', 'QuotaExceededError');
         });
         vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-        expect(() => rememberBootShell('authenticated', '/dashboard', 'ltr', 0)).not.toThrow();
+        expect(() => rememberBootShell('authenticated', '/dashboard', shell)).not.toThrow();
     });
 });
 
@@ -112,9 +113,11 @@ describe('removeBootSplash', () => {
         document.body.innerHTML = '<div id="boot-splash"></div>';
         document.documentElement.setAttribute('data-boot-shell', 'home');
         document.documentElement.setAttribute('data-boot-filters', '1');
+        document.documentElement.setAttribute('data-boot-switcher', '');
         removeBootSplash();
         expect(document.getElementById('boot-splash')).toBeNull();
         expect(document.documentElement.hasAttribute('data-boot-shell')).toBe(false);
         expect(document.documentElement.hasAttribute('data-boot-filters')).toBe(false);
+        expect(document.documentElement.hasAttribute('data-boot-switcher')).toBe(false);
     });
 });

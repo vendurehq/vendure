@@ -350,7 +350,7 @@ export function VariantPriceInput({
             allowEmpty
             value={value === '' ? undefined : Number(value)}
             onChange={(minorUnits?: number) => onChange(minorUnits === undefined ? '' : String(minorUnits))}
-            // An empty currency hides the symbol that MoneyInput would take from the sidebar Market.
+            // An empty currency hides the symbol that MoneyInput would take from the active Market.
             currency={currency ?? ''}
             disabled={!currency}
         />

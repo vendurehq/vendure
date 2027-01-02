@@ -321,8 +321,8 @@ msgstr "丢弃还会移除已分配给未完成订单的库存。"
 
 #: src/lib/components/layout/content-language-menu.tsx
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Manage Languages"
-msgstr "管理语言"
+#~ msgid "Manage Languages"
+#~ msgstr "管理语言"
 
 #. placeholder {0}: progress.completed
 #. placeholder {1}: progress.total
@@ -1016,8 +1016,8 @@ msgid "Choose a password to finish setting up your administrator account."
 msgstr "请设置密码以完成管理员账户设置。"
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "You don't have permission to view Market settings"
-msgstr "您无权查看市场设置"
+#~ msgid "You don't have permission to view Market settings"
+#~ msgstr "您无权查看市场设置"
 
 #: src/lib/framework/dashboard-widget/latest-orders-widget/index.tsx
 msgid "Could not load orders"
@@ -1189,13 +1189,11 @@ msgid "Default billing"
 msgstr "默认账单地址"
 
 #: src/app/common/role-assignment/scope-picker.tsx
-#: src/app/common/store-filter/store-faceted-filter.tsx
 #: src/app/common/store-filter/use-stores-column.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 #: src/lib/components/shared/owner-label.tsx
 #: src/lib/components/shared/store-selector.tsx
 #: src/lib/hooks/use-scope-labels.ts
-#: src/lib/hooks/use-scope-switcher.ts
 #: src/lib/hooks/use-scope-switcher.ts
 msgid "All Stores"
 msgstr "所有店铺"
@@ -1944,6 +1942,11 @@ msgstr "公开"
 msgid "No listings"
 msgstr "暂无上架记录"
 
+#: src/app/routes/_authenticated/_profile/profile.tsx
+#: src/app/routes/_authenticated/_profile/profile.tsx
+msgid "Content language"
+msgstr "内容语言"
+
 #. placeholder {0}: formatCurrency(refund.totalRefundableAmount, order.currencyCode)
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "(max: {0})"
@@ -2048,8 +2051,8 @@ msgstr "不在此市场中"
 #~ msgstr "与 <0/> 相同"
 
 #: src/lib/components/layout/content-language-menu.tsx
-msgid "Content:"
-msgstr "内容:"
+#~ msgid "Content:"
+#~ msgstr "内容:"
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
@@ -2400,8 +2403,8 @@ msgid "No products found"
 msgstr "未找到产品"
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Configure available languages for your Stores"
-msgstr "配置店铺可用的语言"
+#~ msgid "Configure available languages for your Stores"
+#~ msgstr "配置店铺可用的语言"
 
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-column-header.tsx
 msgid "{markets, plural, one {# Market} other {# Markets}} in {stores, plural, one {# Store} other {# Stores}}"
@@ -2905,8 +2908,8 @@ msgid "incl. {rate}% tax ({country})"
 msgstr "含 {rate}% 税费（{country}）"
 
 #: src/lib/components/layout/scope-switcher.tsx
-msgid "Add Store"
-msgstr "添加店铺"
+#~ msgid "Add Store"
+#~ msgstr "添加店铺"
 
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 msgid "Off"
@@ -3190,6 +3193,10 @@ msgstr "所有管理员"
 #: src/lib/components/shared/asset/asset-preview.tsx
 msgid "Edit focal point"
 msgstr "编辑焦点"
+
+#: src/app/routes/_authenticated/_sales-channels/sales-channels.tsx
+msgid "{salesChannels, plural, one {# Sales Channel} other {# Sales Channels}}"
+msgstr "{salesChannels, plural, other {# 个销售渠道}}"
 
 #~ msgid "No sellers found"
 #~ msgstr "未找到卖家"
@@ -3710,8 +3717,8 @@ msgid "The deletion applies to every Store."
 msgstr "删除适用于所有店铺。"
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Loading global settings..."
-msgstr "正在加载全局设置..."
+#~ msgid "Loading global settings..."
+#~ msgstr "正在加载全局设置..."
 
 #: src/lib/components/layout/nav-projects.tsx
 msgid "Share Project"
@@ -3874,7 +3881,6 @@ msgstr "搜索价目表…"
 #: src/lib/components/data-table/data-table-filter-dialog.tsx
 #: src/lib/components/data-table/views-sheet.tsx
 #: src/lib/components/data-table/views-sheet.tsx
-#: src/lib/components/layout/manage-languages-dialog.tsx
 #: src/lib/components/shared/asset/asset-focal-point-editor.tsx
 #: src/lib/components/shared/asset/asset-picker-dialog.tsx
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
@@ -3984,6 +3990,7 @@ msgstr "上架记录"
 
 #: src/app/common/prices/market-price/set-market-price.tsx
 #: src/app/routes/_authenticated/_orders/orders.tsx
+#: src/lib/components/shared/store-selector.tsx
 msgid "Choose a Store"
 msgstr "选择店铺"
 
@@ -5617,8 +5624,8 @@ msgid "Global Settings"
 msgstr "全局设置"
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Market Languages"
-msgstr "市场语言"
+#~ msgid "Market Languages"
+#~ msgstr "市场语言"
 
 #: src/lib/components/login/forgot-password-form.tsx
 msgid "Forgot your password?"
@@ -5907,6 +5914,10 @@ msgstr "添加属性值"
 #: src/app/common/prices/market-price/market-price-preview.tsx
 msgid "New Market price"
 msgstr "新市场价格"
+
+#: src/app/routes/_authenticated/_profile/profile.tsx
+msgid "Lists and pages show names and descriptions in this language. You can pick another one on a page."
+msgstr "列表和页面以此语言显示名称和描述。您可以在页面上选择其他语言。"
 
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #~ msgid "The sales channel offers only these products and variants."
@@ -6304,8 +6315,8 @@ msgid "Failed to remove countries from zone"
 msgstr "从区域移除国家/地区失败"
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
-msgid "This customer will belong to the default Store's customer pool. To create a customer for another storefront, switch to that Store first."
-msgstr "此客户将加入默认店铺的客户池。若要为其他店铺前台创建客户，请先切换到该店铺。"
+#~ msgid "This customer will belong to the default Store's customer pool. To create a customer for another storefront, switch to that Store first."
+#~ msgstr "此客户将加入默认店铺的客户池。若要为其他店铺前台创建客户，请先切换到该店铺。"
 
 #: src/app/routes/_authenticated/_promotions/components/promotion-bulk-actions.tsx
 msgid "promotions"
@@ -6328,6 +6339,10 @@ msgstr "昨天"
 
 #~ msgid "Option name"
 #~ msgstr "选项名称"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "A Seller can't see where this variant sells."
+msgstr "卖家无法查看此变体在哪里销售。"
 
 #: src/app/routes/_authenticated/_roles/components/role-bulk-actions.tsx
 msgid "roles"
@@ -6599,7 +6614,6 @@ msgid "Preview for a guest"
 msgstr "以访客身份预览"
 
 #: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
-#: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Save Changes"
 msgstr "保存更改"
 
@@ -6698,8 +6712,8 @@ msgstr "请选择一个或多个店铺，恢复销售{count, plural, one {所选
 #~ msgstr ""
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "No global languages configured"
-msgstr "未配置全局语言"
+#~ msgid "No global languages configured"
+#~ msgstr "未配置全局语言"
 
 #: src/lib/components/data-table/data-table-views-tabs.tsx
 msgid "View options"
@@ -6738,8 +6752,8 @@ msgid "Password reset verified"
 msgstr "密码重置已验证"
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "These languages will be available for all Stores to use"
-msgstr "所有店铺均可使用这些语言"
+#~ msgid "These languages will be available for all Stores to use"
+#~ msgstr "所有店铺均可使用这些语言"
 
 #: src/app/routes/_authenticated/_option-groups/components/option-group-bulk-actions.tsx
 msgid "option groups"
@@ -7964,8 +7978,8 @@ msgid "Excludes tax, as the Market’s prices do."
 msgstr "不含税，与市场价格一致。"
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Select Available Languages"
-msgstr "选择可用语言"
+#~ msgid "Select Available Languages"
+#~ msgstr "选择可用语言"
 
 #: src/app/common/prices/edit-prices-bulk-action.tsx
 #: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
@@ -8117,6 +8131,7 @@ msgstr "计税方式"
 msgid "Refund pending"
 msgstr "退款待处理"
 
+#: src/app/routes/_authenticated/_markets/markets.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-column-header.tsx
 msgid "{markets, plural, one {# Market} other {# Markets}}"
 msgstr "{markets, plural, other {# 个市场}}"
@@ -8182,8 +8197,8 @@ msgid "Another price in this save failed."
 msgstr "此次保存中的另一个价格未能保存。"
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Select from globally available languages for this Market"
-msgstr "从全局可用语言中选择此市场的语言"
+#~ msgid "Select from globally available languages for this Market"
+#~ msgstr "从全局可用语言中选择此市场的语言"
 
 #: src/app/routes/_authenticated/_profile/profile.tsx
 msgid "Your image is cropped to fit wherever it appears."
@@ -8376,7 +8391,7 @@ msgstr "未找到结果。"
 #: src/app/common/page-store-label.tsx
 #: src/app/common/prices/market-price/set-market-price.tsx
 #: src/app/common/store-filter/use-store-filter.ts
-#: src/app/common/store-settings-page/settings-page-store-label.tsx
+#: src/app/common/store-settings-page/settings-page-store-field.tsx
 #: src/app/routes/_authenticated/_customer-groups/customer-groups_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_listings/components/new-listing-dialog.tsx
@@ -8386,7 +8401,6 @@ msgstr "未找到结果。"
 #: src/app/routes/_authenticated/_orders/orders.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 #: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
-#: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_sellers/components/seller-listings-block.tsx
 #: src/app/routes/_authenticated/_system/settings-store.tsx
@@ -9334,6 +9348,10 @@ msgstr "编辑布局"
 msgid "This link is invalid or has expired"
 msgstr "此链接无效或已过期"
 
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+msgid "This customer will belong to the default Store's customer pool."
+msgstr "此客户将加入默认店铺的客户池。"
+
 #: src/lib/components/shared/custom-fields-form.tsx
 msgid "Each Store has its own value. You can set it after you save."
 msgstr "每个店铺都有自己的值。您可以在保存后设置。"
@@ -9583,8 +9601,8 @@ msgid "Search Markets..."
 msgstr "搜索市场..."
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Available Languages"
-msgstr "可用语言"
+#~ msgid "Available Languages"
+#~ msgstr "可用语言"
 
 #: src/lib/components/shared/history-timeline/history-note-entry.tsx
 msgid "Note actions"
@@ -9877,6 +9895,10 @@ msgstr "显示 {totalStores} 个店铺中的 {shownStores} 个。"
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
 msgid "New option group"
 msgstr "新建选项组"
+
+#: src/lib/components/shared/custom-fields-form.tsx
+msgid "Each Store has its own value. You can't edit it on this page."
+msgstr "每个店铺都有自己的值。您无法在此页面编辑。"
 
 #~ msgid "Last updated {0}"
 #~ msgstr "上次更新 {0}"
@@ -10228,6 +10250,10 @@ msgstr "{variantName} 在 {listName} 中的价格"
 #: src/app/routes/_authenticated/_customer-pools/hooks/use-customer-pool-detail.ts
 msgid "Successfully updated customer pool"
 msgstr "客户池更新成功"
+
+#: src/lib/components/layout/scope-switcher.tsx
+msgid "Working as"
+msgstr "当前工作身份"
 
 #: src/app/routes/_authenticated/_stock-locations/components/delete-stock-locations-dialog.tsx
 msgid "Delete stock locations"
@@ -11173,8 +11199,8 @@ msgid "Connect a web shop, app or till that shares this Store's orders and team.
 msgstr "连接共享此店铺订单和团队的网店、应用或收银台。"
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Failed to load global settings"
-msgstr "加载全局设置失败"
+#~ msgid "Failed to load global settings"
+#~ msgstr "加载全局设置失败"
 
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
@@ -11326,8 +11352,8 @@ msgstr "更新店铺上架记录失败：{0}"
 #~ msgstr ""
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Default Language"
-msgstr "默认语言"
+#~ msgid "Default Language"
+#~ msgstr "默认语言"
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
@@ -11378,8 +11404,8 @@ msgid "Search collections..."
 msgstr "搜索集合..."
 
 #: src/lib/components/shared/store-colors-dialog.tsx
-msgid "Use a shared color marker to make Stores easier to recognize."
-msgstr "使用共享颜色标记，方便识别不同店铺。"
+#~ msgid "Use a shared color marker to make Stores easier to recognize."
+#~ msgstr "使用共享颜色标记，方便识别不同店铺。"
 
 #: src/lib/components/login/accept-invite-form.tsx
 msgid "This invite link is invalid or has expired"
@@ -12418,8 +12444,8 @@ msgid "Roles and role assignments of a deleted Seller are also deleted."
 msgstr "已删除卖家的角色和角色分配也会被删除。"
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Global Languages"
-msgstr "全局语言"
+#~ msgid "Global Languages"
+#~ msgstr "全局语言"
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
@@ -12738,6 +12764,10 @@ msgstr "套件已更新"
 msgid "Add filters to preview the collection contents."
 msgstr "添加筛选器以预览集合内容。"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "Pick a Store to see it"
+msgstr "选择店铺以查看"
+
 #~ msgid "Product Option Group"
 #~ msgstr "商品选项组"
 
@@ -12910,6 +12940,10 @@ msgstr "促销"
 msgid "Add quantity tier"
 msgstr "添加数量阶梯"
 
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+msgid "This customer will belong to the default Store's customer pool. To create a customer for another storefront, pick its Store under \"Working as\" in the sidebar first."
+msgstr "此客户将加入默认店铺的客户池。若要为其他店铺前台创建客户，请先在侧边栏的“当前工作身份”中选择其店铺。"
+
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 #: src/app/routes/_authenticated/_products/components/product-variants-table.tsx
 #~ msgid "Pick a Store to see stock"
@@ -13078,8 +13112,8 @@ msgid "greater than or equal"
 msgstr "大于或等于"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-msgid "Pick a Store to see purchasable status"
-msgstr "选择店铺以查看可购买状态"
+#~ msgid "Pick a Store to see purchasable status"
+#~ msgstr "选择店铺以查看可购买状态"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #~ msgid "Sets the stock level at which this variant is considered to be out of stock. Using a negative value enables backorder support."
@@ -13113,7 +13147,6 @@ msgstr "请联系店铺管理员检查缺失价格。"
 #~ msgstr "{count, plural, other {# 个渠道}}"
 
 #: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
-#: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Saving..."
 msgstr "正在保存..."
 
@@ -13354,8 +13387,8 @@ msgid "A Seller"
 msgstr "某个卖家"
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "You don't have permission to view global language settings"
-msgstr "您没有查看全局语言设置的权限"
+#~ msgid "You don't have permission to view global language settings"
+#~ msgstr "您没有查看全局语言设置的权限"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "Return to the previous scope to finish your price changes."
@@ -13679,8 +13712,8 @@ msgstr "创建 API Key 失败"
 
 #: src/lib/components/layout/scope-switcher.tsx
 #: src/lib/components/shared/store-colors-dialog.tsx
-msgid "Customize Store colors"
-msgstr "自定义店铺颜色"
+#~ msgid "Customize Store colors"
+#~ msgstr "自定义店铺颜色"
 
 #: src/app/routes/_authenticated/_product-variants/components/store-custom-fields.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
@@ -13855,8 +13888,8 @@ msgid "Successfully updated global settings"
 msgstr "已成功更新全局设置"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-msgid "In a Seller scope, switch to a Store to see where this variant sells."
-msgstr "在卖家范围内，请切换到店铺，查看此变体在哪里销售。"
+#~ msgid "In a Seller scope, switch to a Store to see where this variant sells."
+#~ msgstr "在卖家范围内，请切换到店铺，查看此变体在哪里销售。"
 
 #: src/app/routes/_authenticated/_api-keys/api-keys_.$id.tsx
 msgid "Successfully updated API key"

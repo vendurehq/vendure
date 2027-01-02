@@ -231,6 +231,33 @@ export interface RowFocus {
 }
 
 /**
+ * Shows the rows of a list in groups, each under a heading row, such as the Markets of all Stores
+ * by Store. The list must sort its rows by `field` first. A group that goes on on the next page gets
+ * its heading there again.
+ *
+ * @internal
+ */
+export interface ListRowGroups {
+    /** The field of a row which holds the id of its group, such as `storeId`. The list always loads it. */
+    field: string;
+    /**
+     * Loads the number of rows of the given groups on all pages, by the id of the group. `filter` is
+     * the filter of the list. It is not called when one page shows all rows.
+     */
+    loadTotals: (groupIds: string[], filter: any) => Promise<Record<string, number>>;
+    renderHeading: (heading: ListRowGroupHeading) => React.ReactNode;
+}
+
+/** @internal */
+export interface ListRowGroupHeading {
+    groupId: string;
+    /** The groups of all rows on the page, to look up their names in one request. */
+    groupIds: string[];
+    /** The number of rows of the group on all pages, or undefined when it could not be loaded. */
+    total: number | undefined;
+}
+
+/**
  * @description
  * Props to configure the {@link PaginatedListDataTable} component.
  *
@@ -480,6 +507,13 @@ export interface PaginatedListDataTableProps<
     rowsScope?: LocalScopeRequest;
     /**
      * @description
+     * Shows the rows in groups, each under a heading row.
+     *
+     * @internal
+     */
+    rowGroups?: ListRowGroups;
+    /**
+     * @description
      * Optional callback invoked whenever the table is refreshed via the Refresh button or
      * registered refresher.
      *
@@ -499,6 +533,30 @@ export interface PaginatedListDataTableProps<
 }
 
 export const PaginatedListDataTableKey = 'PaginatedListDataTable';
+
+/** The key of the group totals in the result of a list with `rowGroups`. */
+const GROUP_TOTALS = '__groupTotals';
+
+/** The paginated list in the result of a list query, such as `products`. */
+function getListAtPath(result: unknown, path: string[]): any {
+    return path.reduce((value: any, key) => value?.[key], result);
+}
+
+/** The number of rows of each group on the page. A failed request only leaves out the numbers. */
+async function getGroupTotals(
+    { field, loadTotals }: ListRowGroups,
+    list: { items: any[]; totalItems: number } | undefined,
+    filter: unknown,
+): Promise<Record<string, number>> {
+    const counts: Record<string, number> = {};
+    for (const item of list?.items ?? []) {
+        counts[item[field]] = (counts[item[field]] ?? 0) + 1;
+    }
+    if (!list?.items.length || list.items.length === list.totalItems) {
+        return counts;
+    }
+    return loadTotals(Object.keys(counts), filter).catch(() => ({}));
+}
 
 /** Names the list and the scope of a query, whatever page, filters and columns it asks for. */
 interface RowsMeta extends Record<string, unknown> {
@@ -702,6 +760,7 @@ export function PaginatedListDataTable<
     searchTerm: controlledSearchTerm,
     rowFocus,
     rowsScope,
+    rowGroups,
     onRefresh,
 }: Readonly<PaginatedListDataTableProps<T, U, V, AC>>) {
     const [searchTerm, setSearchTerm] = React.useState<string>('');
@@ -785,6 +844,9 @@ export function PaginatedListDataTable<
             isCustomField: (c.meta as any)?.isCustomField ?? false,
             dependencies: (c.meta as any)?.dependencies ?? [],
         }));
+    if (rowGroups) {
+        visibleColumns.push({ name: rowGroups.field, isCustomField: false, dependencies: [] });
+    }
     const minimalListQuery = includeOnlySelectedListFields(extendedListQuery, visibleColumns);
 
     const filter = columnFilters?.length
@@ -812,6 +874,7 @@ export function PaginatedListDataTable<
         filter,
         debouncedSearchTerm,
         ...(localScopeKey ? [localScopeKey] : []),
+        ...(rowGroups ? [{ rowGroups: rowGroups.field }] : []),
     ];
     const queryKey = transformQueryKey ? transformQueryKey(defaultQueryKey) : defaultQueryKey;
     // While a query loads, the table keeps the rows it shows, but never those of another page
@@ -824,7 +887,7 @@ export function PaginatedListDataTable<
     };
 
     const { data, isFetching, isPlaceholderData, isError, error, refetch } = useQuery({
-        queryFn: () => {
+        queryFn: async () => {
             // Always invoke onSearchTermChange so callers can use it as a
             // state-sync hook (e.g. collections.tsx gates drag-and-drop on the
             // current search term). Discard its filter contribution when the
@@ -845,7 +908,7 @@ export function PaginatedListDataTable<
             } as V;
 
             const transformedVariables = transformVariables ? transformVariables(variables) : variables;
-            return api
+            const result = await api
                 .query(minimalListQuery, transformedVariables, rowsRequest?.requestHeaders)
                 .catch(queryError => {
                     if (rowsMeta && isForbiddenError(queryError)) {
@@ -853,6 +916,13 @@ export function PaginatedListDataTable<
                     }
                     throw queryError;
                 });
+            if (!rowGroups) {
+                return result;
+            }
+            // Loaded with the rows, so that a heading never shows the number of another filter
+            const list = getListAtPath(result, paginatedListObjectPath);
+            const totals = await getGroupTotals(rowGroups, list, transformedVariables.options?.filter);
+            return { ...(result as object), [GROUP_TOTALS]: totals };
         },
         queryKey,
         meta: rowsMeta,
@@ -868,10 +938,8 @@ export function PaginatedListDataTable<
             rowsScopeKey.current = localScopeKey;
         }
     }, [data, isDenied, isPlaceholderData, localScopeKey]);
-    let listData = data as any;
-    for (const path of paginatedListObjectPath) {
-        listData = listData?.[path];
-    }
+    const listData = getListAtPath(data, paginatedListObjectPath);
+    const groupTotals: Record<string, number> = (data as any)?.[GROUP_TOTALS] ?? {};
 
     // Undefined rows draw the skeleton. An error needs the table body so that the
     // search and filters stay editable, but must not record a zero total.
@@ -959,6 +1027,16 @@ export function PaginatedListDataTable<
                         rowCountKey={filtered ? undefined : rowCountKey}
                         skeletonCells={listSkeletons}
                         rowLinks={rowLinks}
+                        rowGroups={
+                            rowGroups && {
+                                getGroupId: row => String(row[rowGroups.field]),
+                                renderHeading: heading =>
+                                    rowGroups.renderHeading({
+                                        ...heading,
+                                        total: groupTotals[heading.groupId],
+                                    }),
+                            }
+                        }
                         setTableOptions={setTableOptions}
                         onRefresh={refetchPaginatedList}
                         onReorder={onReorder}

@@ -560,4 +560,68 @@ describe('PaginatedListDataTable', () => {
         await act(async () => params.retry());
         await expectText('Spiky Cactus');
     });
+
+    describe('with rowGroups', () => {
+        const products = (items: Array<[name: string, sku: string]>, totalItems: number) => ({
+            products: { items: items.map(([name, sku]) => ({ id: name, name, sku })), totalItems },
+        });
+        const loadTotals = vi.fn();
+        const rowGroups: TableProps['rowGroups'] = {
+            field: 'sku',
+            loadTotals,
+            renderHeading: ({ groupId, groupIds, total }) =>
+                `${groupId} of ${groupIds.join('+')}: ${total ?? 'unknown'}`,
+        };
+        const rows = () => Array.from(container.querySelectorAll('tbody tr'), row => row.textContent);
+
+        beforeEach(() => loadTotals.mockReset());
+
+        it('puts a heading above the first row of each group, and loads the field of the groups', async () => {
+            query.mockResolvedValueOnce(
+                products(
+                    [
+                        ['Aloe', 'a'],
+                        ['Agave', 'a'],
+                        ['Bonsai', 'b'],
+                    ],
+                    3,
+                ),
+            );
+            await renderTable({ rowGroups });
+            await expectText('Aloe');
+            expect(rows()).toEqual([
+                'a of a+b: 2',
+                expect.stringContaining('Aloe'),
+                expect.stringContaining('Agave'),
+                'b of a+b: 1',
+                expect.stringContaining('Bonsai'),
+            ]);
+            expect(print(query.mock.calls[0][0])).toContain('sku');
+            // The page shows all rows, so their number is known
+            expect(loadTotals).not.toHaveBeenCalled();
+        });
+
+        it('shows the number of rows on all pages, for the filter of the list', async () => {
+            query.mockResolvedValueOnce(products([['Aloe', 'a']], 30));
+            loadTotals.mockResolvedValueOnce({ a: 12 });
+            const filter = { name: { contains: 'a' } };
+            await renderTable({
+                rowGroups,
+                transformVariables: variables => ({
+                    ...variables,
+                    options: { ...variables.options, filter },
+                }),
+            });
+            await expectText('a of a: 12');
+            expect(loadTotals).toHaveBeenCalledWith(['a'], filter);
+        });
+
+        it('keeps the rows and the headings when the numbers cannot be loaded', async () => {
+            query.mockResolvedValueOnce(products([['Aloe', 'a']], 30));
+            loadTotals.mockRejectedValueOnce(failure);
+            await renderTable({ rowGroups });
+            await expectText('a of a: unknown');
+            expect(container.textContent).toContain('Aloe');
+        });
+    });
 });

@@ -8,7 +8,7 @@ import {
     expectPopupClosed,
     expectPopupOpen,
 } from '../../utils/base-ui-popups.js';
-import { ScopeFixtures, setDashboardScope, startInAllStores } from '../../utils/scope-fixtures.js';
+import { ScopeFixtures, startInStore } from '../../utils/scope-fixtures.js';
 import { saveScreenshot } from '../../utils/screenshot.js';
 
 const detailPage = (page: Page) =>
@@ -535,7 +535,6 @@ test.describe('Role owners and assignment scopes', () => {
     });
 
     test('a global admin creates a Seller-owned role in the Dashboard', async ({ page }) => {
-        await startInAllStores(page);
         const description = `E2E picked-owner role ${suffix}`;
         const dp = detailPage(page);
         await dp.gotoNew();
@@ -698,16 +697,14 @@ test.describe('A new role created in another Store than the sidebar', () => {
         await fixtures?.cleanUp();
     });
 
-    test('creates a role in their Store with the sidebar on a Store where they may not', async ({
-        browser,
-    }) => {
+    test('creates a role in their Store while working in a Store where they may not', async ({ browser }) => {
         const session = await fixtures.signIn(browser, email);
         const { page } = session;
         try {
+            await startInStore(page, storeBId);
             await page.goto('/roles');
-            await setDashboardScope(page, { kind: 'STORE', storeId: storeBId });
-            // The sidebar is on Store B, where they may not create roles
-            await expect(page.getByRole('button', { name: storeB, exact: true })).toBeVisible();
+            // They work in Store B, where they may not create roles
+            await expect(page.getByRole('button', { name: `Working as ${storeB}` })).toBeVisible();
             const newButton = page.getByRole('link', { name: 'New Role' });
             await expect(newButton).toBeVisible();
             await newButton.click();

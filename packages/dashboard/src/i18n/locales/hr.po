@@ -321,8 +321,8 @@ msgstr "Odbacivanje uklanja i zalihe dodijeljene otvorenim narudžbama."
 
 #: src/lib/components/layout/content-language-menu.tsx
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Manage Languages"
-msgstr "Upravljaj jezicima"
+#~ msgid "Manage Languages"
+#~ msgstr "Upravljaj jezicima"
 
 #. placeholder {0}: progress.completed
 #. placeholder {1}: progress.total
@@ -1016,8 +1016,8 @@ msgid "Choose a password to finish setting up your administrator account."
 msgstr "Odaberite lozinku kako biste dovršili postavljanje administratorskog računa."
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "You don't have permission to view Market settings"
-msgstr "Nemate dopuštenje za pregled postavki tržišta"
+#~ msgid "You don't have permission to view Market settings"
+#~ msgstr "Nemate dopuštenje za pregled postavki tržišta"
 
 #: src/lib/framework/dashboard-widget/latest-orders-widget/index.tsx
 msgid "Could not load orders"
@@ -1189,13 +1189,11 @@ msgid "Default billing"
 msgstr "Zadana adresa za naplatu"
 
 #: src/app/common/role-assignment/scope-picker.tsx
-#: src/app/common/store-filter/store-faceted-filter.tsx
 #: src/app/common/store-filter/use-stores-column.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 #: src/lib/components/shared/owner-label.tsx
 #: src/lib/components/shared/store-selector.tsx
 #: src/lib/hooks/use-scope-labels.ts
-#: src/lib/hooks/use-scope-switcher.ts
 #: src/lib/hooks/use-scope-switcher.ts
 msgid "All Stores"
 msgstr "Sve trgovine"
@@ -1944,6 +1942,11 @@ msgstr "Javno"
 msgid "No listings"
 msgstr "Nema ponuda"
 
+#: src/app/routes/_authenticated/_profile/profile.tsx
+#: src/app/routes/_authenticated/_profile/profile.tsx
+msgid "Content language"
+msgstr "Jezik sadržaja"
+
 #. placeholder {0}: formatCurrency(refund.totalRefundableAmount, order.currencyCode)
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "(max: {0})"
@@ -2048,8 +2051,8 @@ msgstr "Nije na ovom tržištu"
 #~ msgstr "Isto kao u <0/>"
 
 #: src/lib/components/layout/content-language-menu.tsx
-msgid "Content:"
-msgstr "Sadržaj:"
+#~ msgid "Content:"
+#~ msgstr "Sadržaj:"
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
@@ -2400,8 +2403,8 @@ msgid "No products found"
 msgstr "Nisu pronađeni proizvodi"
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Configure available languages for your Stores"
-msgstr "Postavite dostupne jezike za svoje trgovine"
+#~ msgid "Configure available languages for your Stores"
+#~ msgstr "Postavite dostupne jezike za svoje trgovine"
 
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-column-header.tsx
 msgid "{markets, plural, one {# Market} other {# Markets}} in {stores, plural, one {# Store} other {# Stores}}"
@@ -2905,8 +2908,8 @@ msgid "incl. {rate}% tax ({country})"
 msgstr "s porezom od {rate} % ({country})"
 
 #: src/lib/components/layout/scope-switcher.tsx
-msgid "Add Store"
-msgstr "Dodaj trgovinu"
+#~ msgid "Add Store"
+#~ msgstr "Dodaj trgovinu"
 
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 msgid "Off"
@@ -3190,6 +3193,10 @@ msgstr "Svi administratori"
 #: src/lib/components/shared/asset/asset-preview.tsx
 msgid "Edit focal point"
 msgstr "Uredi žarišnu točku"
+
+#: src/app/routes/_authenticated/_sales-channels/sales-channels.tsx
+msgid "{salesChannels, plural, one {# Sales Channel} other {# Sales Channels}}"
+msgstr "{salesChannels, plural, one {# prodajni kanal} few {# prodajna kanala} other {# prodajnih kanala}}"
 
 #~ msgid "No sellers found"
 #~ msgstr "Nisu pronađeni prodavači"
@@ -3710,8 +3717,8 @@ msgid "The deletion applies to every Store."
 msgstr "Brisanje vrijedi za sve trgovine."
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Loading global settings..."
-msgstr "Učitavanje globalnih postavki..."
+#~ msgid "Loading global settings..."
+#~ msgstr "Učitavanje globalnih postavki..."
 
 #: src/lib/components/layout/nav-projects.tsx
 msgid "Share Project"
@@ -3874,7 +3881,6 @@ msgstr "Pretraži cjenike…"
 #: src/lib/components/data-table/data-table-filter-dialog.tsx
 #: src/lib/components/data-table/views-sheet.tsx
 #: src/lib/components/data-table/views-sheet.tsx
-#: src/lib/components/layout/manage-languages-dialog.tsx
 #: src/lib/components/shared/asset/asset-focal-point-editor.tsx
 #: src/lib/components/shared/asset/asset-picker-dialog.tsx
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
@@ -3984,6 +3990,7 @@ msgstr "Ponude"
 
 #: src/app/common/prices/market-price/set-market-price.tsx
 #: src/app/routes/_authenticated/_orders/orders.tsx
+#: src/lib/components/shared/store-selector.tsx
 msgid "Choose a Store"
 msgstr "Odaberite trgovinu"
 
@@ -5617,8 +5624,8 @@ msgid "Global Settings"
 msgstr "Globalne postavke"
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Market Languages"
-msgstr "Jezici tržišta"
+#~ msgid "Market Languages"
+#~ msgstr "Jezici tržišta"
 
 #: src/lib/components/login/forgot-password-form.tsx
 msgid "Forgot your password?"
@@ -5907,6 +5914,10 @@ msgstr "Dodaj vrijednosti svojstava"
 #: src/app/common/prices/market-price/market-price-preview.tsx
 msgid "New Market price"
 msgstr "Nova cijena tržišta"
+
+#: src/app/routes/_authenticated/_profile/profile.tsx
+msgid "Lists and pages show names and descriptions in this language. You can pick another one on a page."
+msgstr "Popisi i stranice prikazuju nazive i opise na ovom jeziku. Na stranici možete odabrati drugi."
 
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #~ msgid "The sales channel offers only these products and variants."
@@ -6304,8 +6315,8 @@ msgid "Failed to remove countries from zone"
 msgstr "Nije uspjelo ukloniti države iz zone"
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
-msgid "This customer will belong to the default Store's customer pool. To create a customer for another storefront, switch to that Store first."
-msgstr "Ovaj će kupac pripadati bazi kupaca zadane trgovine. Da biste stvorili kupca za drugu web-trgovinu, najprije se prebacite na tu trgovinu."
+#~ msgid "This customer will belong to the default Store's customer pool. To create a customer for another storefront, switch to that Store first."
+#~ msgstr "Ovaj će kupac pripadati bazi kupaca zadane trgovine. Da biste stvorili kupca za drugu web-trgovinu, najprije se prebacite na tu trgovinu."
 
 #: src/app/routes/_authenticated/_promotions/components/promotion-bulk-actions.tsx
 msgid "promotions"
@@ -6328,6 +6339,10 @@ msgstr "Jučer"
 
 #~ msgid "Option name"
 #~ msgstr "Naziv opcije"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "A Seller can't see where this variant sells."
+msgstr "Prodavač ne može vidjeti gdje se ova varijanta prodaje."
 
 #: src/app/routes/_authenticated/_roles/components/role-bulk-actions.tsx
 msgid "roles"
@@ -6599,7 +6614,6 @@ msgid "Preview for a guest"
 msgstr "Pregled za gosta"
 
 #: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
-#: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Save Changes"
 msgstr "Spremi izmjene"
 
@@ -6698,8 +6712,8 @@ msgstr "Odaberite jednu ili više trgovina u kojima želite nastaviti prodaju {c
 #~ msgstr ""
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "No global languages configured"
-msgstr "Nisu konfigurirani globalni jezici"
+#~ msgid "No global languages configured"
+#~ msgstr "Nisu konfigurirani globalni jezici"
 
 #: src/lib/components/data-table/data-table-views-tabs.tsx
 msgid "View options"
@@ -6738,8 +6752,8 @@ msgid "Password reset verified"
 msgstr "Resetiranje lozinke verificirano"
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "These languages will be available for all Stores to use"
-msgstr "Ovi će jezici biti dostupni svim trgovinama"
+#~ msgid "These languages will be available for all Stores to use"
+#~ msgstr "Ovi će jezici biti dostupni svim trgovinama"
 
 #: src/app/routes/_authenticated/_option-groups/components/option-group-bulk-actions.tsx
 msgid "option groups"
@@ -7964,8 +7978,8 @@ msgid "Excludes tax, as the Market’s prices do."
 msgstr "Bez poreza, kao i cijene tržišta."
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Select Available Languages"
-msgstr "Odaberi dostupne jezike"
+#~ msgid "Select Available Languages"
+#~ msgstr "Odaberi dostupne jezike"
 
 #: src/app/common/prices/edit-prices-bulk-action.tsx
 #: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
@@ -8117,6 +8131,7 @@ msgstr "Porezni tretman"
 msgid "Refund pending"
 msgstr "Povrat na čekanju"
 
+#: src/app/routes/_authenticated/_markets/markets.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-column-header.tsx
 msgid "{markets, plural, one {# Market} other {# Markets}}"
 msgstr "{markets, plural, one {# tržište} few {# tržišta} other {# tržišta}}"
@@ -8182,8 +8197,8 @@ msgid "Another price in this save failed."
 msgstr "Druga cijena u ovom spremanju nije spremljena."
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Select from globally available languages for this Market"
-msgstr "Odaberite jezike za ovo tržište među globalno dostupnim jezicima"
+#~ msgid "Select from globally available languages for this Market"
+#~ msgstr "Odaberite jezike za ovo tržište među globalno dostupnim jezicima"
 
 #: src/app/routes/_authenticated/_profile/profile.tsx
 msgid "Your image is cropped to fit wherever it appears."
@@ -8376,7 +8391,7 @@ msgstr "Nema rezultata."
 #: src/app/common/page-store-label.tsx
 #: src/app/common/prices/market-price/set-market-price.tsx
 #: src/app/common/store-filter/use-store-filter.ts
-#: src/app/common/store-settings-page/settings-page-store-label.tsx
+#: src/app/common/store-settings-page/settings-page-store-field.tsx
 #: src/app/routes/_authenticated/_customer-groups/customer-groups_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_listings/components/new-listing-dialog.tsx
@@ -8386,7 +8401,6 @@ msgstr "Nema rezultata."
 #: src/app/routes/_authenticated/_orders/orders.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 #: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
-#: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_sellers/components/seller-listings-block.tsx
 #: src/app/routes/_authenticated/_system/settings-store.tsx
@@ -9334,6 +9348,10 @@ msgstr "Uredi raspored"
 msgid "This link is invalid or has expired"
 msgstr "Ova poveznica nije valjana ili je istekla"
 
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+msgid "This customer will belong to the default Store's customer pool."
+msgstr "Ovaj će kupac pripadati bazi kupaca zadane trgovine."
+
 #: src/lib/components/shared/custom-fields-form.tsx
 msgid "Each Store has its own value. You can set it after you save."
 msgstr "Svaka trgovina ima vlastitu vrijednost. Možete je postaviti nakon spremanja."
@@ -9583,8 +9601,8 @@ msgid "Search Markets..."
 msgstr "Pretraži tržišta..."
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Available Languages"
-msgstr "Dostupni jezici"
+#~ msgid "Available Languages"
+#~ msgstr "Dostupni jezici"
 
 #: src/lib/components/shared/history-timeline/history-note-entry.tsx
 msgid "Note actions"
@@ -9877,6 +9895,10 @@ msgstr "Prikazano {shownStores} od {totalStores} trgovina."
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
 msgid "New option group"
 msgstr "Nova grupa opcija"
+
+#: src/lib/components/shared/custom-fields-form.tsx
+msgid "Each Store has its own value. You can't edit it on this page."
+msgstr "Svaka trgovina ima vlastitu vrijednost. Ne možete je urediti na ovoj stranici."
 
 #~ msgid "Last updated {0}"
 #~ msgstr "Posljednje ažurirano {0}"
@@ -10228,6 +10250,10 @@ msgstr "Cijena za {variantName} u {listName}"
 #: src/app/routes/_authenticated/_customer-pools/hooks/use-customer-pool-detail.ts
 msgid "Successfully updated customer pool"
 msgstr "Baza kupaca je ažurirana"
+
+#: src/lib/components/layout/scope-switcher.tsx
+msgid "Working as"
+msgstr "Radite kao"
 
 #: src/app/routes/_authenticated/_stock-locations/components/delete-stock-locations-dialog.tsx
 msgid "Delete stock locations"
@@ -11173,8 +11199,8 @@ msgid "Connect a web shop, app or till that shares this Store's orders and team.
 msgstr "Povežite web-trgovinu, aplikaciju ili blagajnu koja dijeli narudžbe i tim ove trgovine."
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Failed to load global settings"
-msgstr "Učitavanje globalnih postavki nije uspjelo"
+#~ msgid "Failed to load global settings"
+#~ msgstr "Učitavanje globalnih postavki nije uspjelo"
 
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
@@ -11326,8 +11352,8 @@ msgstr "Ažuriranje ponude trgovine nije uspjelo: {0}"
 #~ msgstr ""
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Default Language"
-msgstr "Zadani jezik"
+#~ msgid "Default Language"
+#~ msgstr "Zadani jezik"
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
@@ -11378,8 +11404,8 @@ msgid "Search collections..."
 msgstr "Pretraži kolekcije..."
 
 #: src/lib/components/shared/store-colors-dialog.tsx
-msgid "Use a shared color marker to make Stores easier to recognize."
-msgstr "Upotrijebite zajedničku oznaku u boji radi lakšeg prepoznavanja trgovina."
+#~ msgid "Use a shared color marker to make Stores easier to recognize."
+#~ msgstr "Upotrijebite zajedničku oznaku u boji radi lakšeg prepoznavanja trgovina."
 
 #: src/lib/components/login/accept-invite-form.tsx
 msgid "This invite link is invalid or has expired"
@@ -12418,8 +12444,8 @@ msgid "Roles and role assignments of a deleted Seller are also deleted."
 msgstr "Brišu se i uloge i dodjele uloga obrisanog prodavača."
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Global Languages"
-msgstr "Globalni jezici"
+#~ msgid "Global Languages"
+#~ msgstr "Globalni jezici"
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
@@ -12738,6 +12764,10 @@ msgstr "Komplet je ažuriran"
 msgid "Add filters to preview the collection contents."
 msgstr "Dodajte filtre za pregled sadržaja kolekcije."
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "Pick a Store to see it"
+msgstr "Odaberite trgovinu za prikaz"
+
 #~ msgid "Product Option Group"
 #~ msgstr "Grupa opcija proizvoda"
 
@@ -12910,6 +12940,10 @@ msgstr "promocije"
 msgid "Add quantity tier"
 msgstr "Dodaj količinski prag"
 
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+msgid "This customer will belong to the default Store's customer pool. To create a customer for another storefront, pick its Store under \"Working as\" in the sidebar first."
+msgstr "Ovaj će kupac pripadati bazi kupaca zadane trgovine. Da biste stvorili kupca za drugu web-trgovinu, najprije odaberite njezinu trgovinu pod „Radite kao” na bočnoj traci."
+
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 #: src/app/routes/_authenticated/_products/components/product-variants-table.tsx
 #~ msgid "Pick a Store to see stock"
@@ -13078,8 +13112,8 @@ msgid "greater than or equal"
 msgstr "veće ili jednako"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-msgid "Pick a Store to see purchasable status"
-msgstr "Odaberite trgovinu da biste vidjeli status dostupnosti za kupnju"
+#~ msgid "Pick a Store to see purchasable status"
+#~ msgstr "Odaberite trgovinu da biste vidjeli status dostupnosti za kupnju"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #~ msgid "Sets the stock level at which this variant is considered to be out of stock. Using a negative value enables backorder support."
@@ -13113,7 +13147,6 @@ msgstr "Zatražite od administratora trgovine da provjeri nedostaju li cijene."
 #~ msgstr "{count, plural, one {# kanal} few {# kanala} other {# kanala}}"
 
 #: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
-#: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Saving..."
 msgstr "Spremanje..."
 
@@ -13354,8 +13387,8 @@ msgid "A Seller"
 msgstr "Prodavač"
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "You don't have permission to view global language settings"
-msgstr "Nemate dozvolu za pregled globalnih postavki jezika"
+#~ msgid "You don't have permission to view global language settings"
+#~ msgstr "Nemate dozvolu za pregled globalnih postavki jezika"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "Return to the previous scope to finish your price changes."
@@ -13679,8 +13712,8 @@ msgstr "Stvaranje API ključa nije uspjelo"
 
 #: src/lib/components/layout/scope-switcher.tsx
 #: src/lib/components/shared/store-colors-dialog.tsx
-msgid "Customize Store colors"
-msgstr "Prilagodi boje trgovine"
+#~ msgid "Customize Store colors"
+#~ msgstr "Prilagodi boje trgovine"
 
 #: src/app/routes/_authenticated/_product-variants/components/store-custom-fields.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
@@ -13855,8 +13888,8 @@ msgid "Successfully updated global settings"
 msgstr "Globalne postavke uspješno ažurirane"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-msgid "In a Seller scope, switch to a Store to see where this variant sells."
-msgstr "U opsegu prodavača prijeđite na trgovinu da biste vidjeli gdje se ova varijanta prodaje."
+#~ msgid "In a Seller scope, switch to a Store to see where this variant sells."
+#~ msgstr "U opsegu prodavača prijeđite na trgovinu da biste vidjeli gdje se ova varijanta prodaje."
 
 #: src/app/routes/_authenticated/_api-keys/api-keys_.$id.tsx
 msgid "Successfully updated API key"

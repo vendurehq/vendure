@@ -321,8 +321,8 @@ msgstr "کنار گذاشتن موجودی، موجودی تخصیص‌یافت�
 
 #: src/lib/components/layout/content-language-menu.tsx
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Manage Languages"
-msgstr "مدیریت زبان‌ها"
+#~ msgid "Manage Languages"
+#~ msgstr "مدیریت زبان‌ها"
 
 #. placeholder {0}: progress.completed
 #. placeholder {1}: progress.total
@@ -1016,8 +1016,8 @@ msgid "Choose a password to finish setting up your administrator account."
 msgstr "برای تکمیل تنظیمات حساب مدیریتی خود گذرواژه‌ای انتخاب کنید."
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "You don't have permission to view Market settings"
-msgstr "اجازهٔ مشاهدهٔ تنظیمات بازار را ندارید"
+#~ msgid "You don't have permission to view Market settings"
+#~ msgstr "اجازهٔ مشاهدهٔ تنظیمات بازار را ندارید"
 
 #: src/lib/framework/dashboard-widget/latest-orders-widget/index.tsx
 msgid "Could not load orders"
@@ -1189,13 +1189,11 @@ msgid "Default billing"
 msgstr "نشانی پیش‌فرض صورتحساب"
 
 #: src/app/common/role-assignment/scope-picker.tsx
-#: src/app/common/store-filter/store-faceted-filter.tsx
 #: src/app/common/store-filter/use-stores-column.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 #: src/lib/components/shared/owner-label.tsx
 #: src/lib/components/shared/store-selector.tsx
 #: src/lib/hooks/use-scope-labels.ts
-#: src/lib/hooks/use-scope-switcher.ts
 #: src/lib/hooks/use-scope-switcher.ts
 msgid "All Stores"
 msgstr "همهٔ فروشگاه‌ها"
@@ -1944,6 +1942,11 @@ msgstr "عمومی"
 msgid "No listings"
 msgstr "موردی برای عرضه ثبت نشده است"
 
+#: src/app/routes/_authenticated/_profile/profile.tsx
+#: src/app/routes/_authenticated/_profile/profile.tsx
+msgid "Content language"
+msgstr "زبان محتوا"
+
 #. placeholder {0}: formatCurrency(refund.totalRefundableAmount, order.currencyCode)
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "(max: {0})"
@@ -2048,8 +2051,8 @@ msgstr "در این بازار نیست"
 #~ msgstr "مانند <0/>"
 
 #: src/lib/components/layout/content-language-menu.tsx
-msgid "Content:"
-msgstr "محتوا:"
+#~ msgid "Content:"
+#~ msgstr "محتوا:"
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
@@ -2400,8 +2403,8 @@ msgid "No products found"
 msgstr "محصولی یافت نشد"
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Configure available languages for your Stores"
-msgstr "تنظیم زبان‌های در دسترس فروشگاه‌ها"
+#~ msgid "Configure available languages for your Stores"
+#~ msgstr "تنظیم زبان‌های در دسترس فروشگاه‌ها"
 
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-column-header.tsx
 msgid "{markets, plural, one {# Market} other {# Markets}} in {stores, plural, one {# Store} other {# Stores}}"
@@ -2905,8 +2908,8 @@ msgid "incl. {rate}% tax ({country})"
 msgstr "با احتساب {rate}% مالیات ({country})"
 
 #: src/lib/components/layout/scope-switcher.tsx
-msgid "Add Store"
-msgstr "افزودن فروشگاه"
+#~ msgid "Add Store"
+#~ msgstr "افزودن فروشگاه"
 
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 msgid "Off"
@@ -3190,6 +3193,10 @@ msgstr "همه مدیران"
 #: src/lib/components/shared/asset/asset-preview.tsx
 msgid "Edit focal point"
 msgstr "ویرایش نقطه کانونی"
+
+#: src/app/routes/_authenticated/_sales-channels/sales-channels.tsx
+msgid "{salesChannels, plural, one {# Sales Channel} other {# Sales Channels}}"
+msgstr "{salesChannels, plural, one {# کانال فروش} other {# کانال فروش}}"
 
 #~ msgid "No sellers found"
 #~ msgstr "هیچ فروشنده‌ای یافت نشد"
@@ -3710,8 +3717,8 @@ msgid "The deletion applies to every Store."
 msgstr "حذف برای همه فروشگاه‌ها اعمال می‌شود."
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Loading global settings..."
-msgstr "در حال بارگذاری تنظیمات عمومی..."
+#~ msgid "Loading global settings..."
+#~ msgstr "در حال بارگذاری تنظیمات عمومی..."
 
 #: src/lib/components/layout/nav-projects.tsx
 msgid "Share Project"
@@ -3874,7 +3881,6 @@ msgstr "جست‌وجوی فهرست‌های قیمت…"
 #: src/lib/components/data-table/data-table-filter-dialog.tsx
 #: src/lib/components/data-table/views-sheet.tsx
 #: src/lib/components/data-table/views-sheet.tsx
-#: src/lib/components/layout/manage-languages-dialog.tsx
 #: src/lib/components/shared/asset/asset-focal-point-editor.tsx
 #: src/lib/components/shared/asset/asset-picker-dialog.tsx
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
@@ -3984,6 +3990,7 @@ msgstr "فهرست عرضه"
 
 #: src/app/common/prices/market-price/set-market-price.tsx
 #: src/app/routes/_authenticated/_orders/orders.tsx
+#: src/lib/components/shared/store-selector.tsx
 msgid "Choose a Store"
 msgstr "یک فروشگاه انتخاب کنید"
 
@@ -5617,8 +5624,8 @@ msgid "Global Settings"
 msgstr "تنظیمات عمومی"
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Market Languages"
-msgstr "زبان‌های بازار"
+#~ msgid "Market Languages"
+#~ msgstr "زبان‌های بازار"
 
 #: src/lib/components/login/forgot-password-form.tsx
 msgid "Forgot your password?"
@@ -5907,6 +5914,10 @@ msgstr "افزودن مقادیر ویژگی"
 #: src/app/common/prices/market-price/market-price-preview.tsx
 msgid "New Market price"
 msgstr "قیمت جدید بازار"
+
+#: src/app/routes/_authenticated/_profile/profile.tsx
+msgid "Lists and pages show names and descriptions in this language. You can pick another one on a page."
+msgstr "فهرست‌ها و صفحه‌ها نام‌ها و توضیحات را به این زبان نشان می‌دهند. می‌توانید در هر صفحه زبان دیگری انتخاب کنید."
 
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #~ msgid "The sales channel offers only these products and variants."
@@ -6304,8 +6315,8 @@ msgid "Failed to remove countries from zone"
 msgstr "حذف کشورها از منطقه ناموفق بود"
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
-msgid "This customer will belong to the default Store's customer pool. To create a customer for another storefront, switch to that Store first."
-msgstr "این مشتری به مخزن مشتریان فروشگاه پیش‌فرض اضافه می‌شود. برای ایجاد مشتری در ویترین فروشگاهی دیگر، ابتدا به آن فروشگاه بروید."
+#~ msgid "This customer will belong to the default Store's customer pool. To create a customer for another storefront, switch to that Store first."
+#~ msgstr "این مشتری به مخزن مشتریان فروشگاه پیش‌فرض اضافه می‌شود. برای ایجاد مشتری در ویترین فروشگاهی دیگر، ابتدا به آن فروشگاه بروید."
 
 #: src/app/routes/_authenticated/_promotions/components/promotion-bulk-actions.tsx
 msgid "promotions"
@@ -6328,6 +6339,10 @@ msgstr "دیروز"
 
 #~ msgid "Option name"
 #~ msgstr "نام گزینه"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "A Seller can't see where this variant sells."
+msgstr "فروشنده نمی‌تواند ببیند این نوع کجا فروخته می‌شود."
 
 #: src/app/routes/_authenticated/_roles/components/role-bulk-actions.tsx
 msgid "roles"
@@ -6599,7 +6614,6 @@ msgid "Preview for a guest"
 msgstr "پیش‌نمایش برای مهمان"
 
 #: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
-#: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Save Changes"
 msgstr "ذخیره تغییرات"
 
@@ -6698,8 +6712,8 @@ msgstr "یک یا چند فروشگاه را برای ازسرگیری عرضه�
 #~ msgstr ""
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "No global languages configured"
-msgstr "هیچ زبان عمومی پیکربندی نشده است"
+#~ msgid "No global languages configured"
+#~ msgstr "هیچ زبان عمومی پیکربندی نشده است"
 
 #: src/lib/components/data-table/data-table-views-tabs.tsx
 msgid "View options"
@@ -6738,8 +6752,8 @@ msgid "Password reset verified"
 msgstr "بازنشانی رمز عبور تایید شد"
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "These languages will be available for all Stores to use"
-msgstr "همهٔ فروشگاه‌ها می‌توانند از این زبان‌ها استفاده کنند"
+#~ msgid "These languages will be available for all Stores to use"
+#~ msgstr "همهٔ فروشگاه‌ها می‌توانند از این زبان‌ها استفاده کنند"
 
 #: src/app/routes/_authenticated/_option-groups/components/option-group-bulk-actions.tsx
 msgid "option groups"
@@ -7964,8 +7978,8 @@ msgid "Excludes tax, as the Market’s prices do."
 msgstr "بدون مالیات، مانند قیمت‌های بازار."
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Select Available Languages"
-msgstr "انتخاب زبان‌های موجود"
+#~ msgid "Select Available Languages"
+#~ msgstr "انتخاب زبان‌های موجود"
 
 #: src/app/common/prices/edit-prices-bulk-action.tsx
 #: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
@@ -8117,6 +8131,7 @@ msgstr "قاعدهٔ مالیاتی"
 msgid "Refund pending"
 msgstr "بازپرداخت در انتظار"
 
+#: src/app/routes/_authenticated/_markets/markets.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-column-header.tsx
 msgid "{markets, plural, one {# Market} other {# Markets}}"
 msgstr "{markets, plural, one {# بازار} other {# بازار}}"
@@ -8182,8 +8197,8 @@ msgid "Another price in this save failed."
 msgstr "ذخیره قیمت دیگری در این ذخیره‌سازی ناموفق بود."
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Select from globally available languages for this Market"
-msgstr "زبان‌های این بازار را از میان زبان‌های در دسترس همهٔ فروشگاه‌ها انتخاب کنید"
+#~ msgid "Select from globally available languages for this Market"
+#~ msgstr "زبان‌های این بازار را از میان زبان‌های در دسترس همهٔ فروشگاه‌ها انتخاب کنید"
 
 #: src/app/routes/_authenticated/_profile/profile.tsx
 msgid "Your image is cropped to fit wherever it appears."
@@ -8376,7 +8391,7 @@ msgstr "نتیجه‌ای یافت نشد."
 #: src/app/common/page-store-label.tsx
 #: src/app/common/prices/market-price/set-market-price.tsx
 #: src/app/common/store-filter/use-store-filter.ts
-#: src/app/common/store-settings-page/settings-page-store-label.tsx
+#: src/app/common/store-settings-page/settings-page-store-field.tsx
 #: src/app/routes/_authenticated/_customer-groups/customer-groups_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_listings/components/new-listing-dialog.tsx
@@ -8386,7 +8401,6 @@ msgstr "نتیجه‌ای یافت نشد."
 #: src/app/routes/_authenticated/_orders/orders.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 #: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
-#: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_sellers/components/seller-listings-block.tsx
 #: src/app/routes/_authenticated/_system/settings-store.tsx
@@ -9334,6 +9348,10 @@ msgstr "ویرایش چیدمان"
 msgid "This link is invalid or has expired"
 msgstr "این لینک نامعتبر است یا منقضی شده است"
 
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+msgid "This customer will belong to the default Store's customer pool."
+msgstr "این مشتری به مخزن مشتریان فروشگاه پیش‌فرض اضافه می‌شود."
+
 #: src/lib/components/shared/custom-fields-form.tsx
 msgid "Each Store has its own value. You can set it after you save."
 msgstr "هر فروشگاه مقدار خودش را دارد. پس از ذخیره می‌توانید آن را تنظیم کنید."
@@ -9583,8 +9601,8 @@ msgid "Search Markets..."
 msgstr "جستجوی بازارها..."
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Available Languages"
-msgstr "زبان‌های موجود"
+#~ msgid "Available Languages"
+#~ msgstr "زبان‌های موجود"
 
 #: src/lib/components/shared/history-timeline/history-note-entry.tsx
 msgid "Note actions"
@@ -9877,6 +9895,10 @@ msgstr "نمایش {shownStores} از {totalStores} فروشگاه."
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
 msgid "New option group"
 msgstr "گروه گزینه جدید"
+
+#: src/lib/components/shared/custom-fields-form.tsx
+msgid "Each Store has its own value. You can't edit it on this page."
+msgstr "هر فروشگاه مقدار خودش را دارد. نمی‌توانید آن را در این صفحه ویرایش کنید."
 
 #~ msgid "Last updated {0}"
 #~ msgstr "آخرین به‌روزرسانی {0}"
@@ -10228,6 +10250,10 @@ msgstr "قیمت {variantName} در {listName}"
 #: src/app/routes/_authenticated/_customer-pools/hooks/use-customer-pool-detail.ts
 msgid "Successfully updated customer pool"
 msgstr "مخزن مشتریان با موفقیت به‌روز شد"
+
+#: src/lib/components/layout/scope-switcher.tsx
+msgid "Working as"
+msgstr "کار به‌عنوان"
 
 #: src/app/routes/_authenticated/_stock-locations/components/delete-stock-locations-dialog.tsx
 msgid "Delete stock locations"
@@ -11173,8 +11199,8 @@ msgid "Connect a web shop, app or till that shares this Store's orders and team.
 msgstr "یک فروشگاه اینترنتی، برنامه یا صندوق را که سفارش‌ها و تیم این فروشگاه را به اشتراک می‌گذارد متصل کنید."
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Failed to load global settings"
-msgstr "بارگذاری تنظیمات عمومی ناموفق بود"
+#~ msgid "Failed to load global settings"
+#~ msgstr "بارگذاری تنظیمات عمومی ناموفق بود"
 
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
@@ -11326,8 +11352,8 @@ msgstr "به‌روزرسانی عرضهٔ فروشگاه ناموفق بود: {
 #~ msgstr ""
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Default Language"
-msgstr "زبان پیش‌فرض"
+#~ msgid "Default Language"
+#~ msgstr "زبان پیش‌فرض"
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
@@ -11378,8 +11404,8 @@ msgid "Search collections..."
 msgstr "جستجوی مجموعه‌ها..."
 
 #: src/lib/components/shared/store-colors-dialog.tsx
-msgid "Use a shared color marker to make Stores easier to recognize."
-msgstr "برای تشخیص آسان‌تر فروشگاه‌ها از نشانگر رنگی مشترک استفاده کنید."
+#~ msgid "Use a shared color marker to make Stores easier to recognize."
+#~ msgstr "برای تشخیص آسان‌تر فروشگاه‌ها از نشانگر رنگی مشترک استفاده کنید."
 
 #: src/lib/components/login/accept-invite-form.tsx
 msgid "This invite link is invalid or has expired"
@@ -12418,8 +12444,8 @@ msgid "Roles and role assignments of a deleted Seller are also deleted."
 msgstr "نقش‌ها و تخصیص‌های نقش فروشنده حذف‌شده نیز حذف می‌شوند."
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Global Languages"
-msgstr "زبان‌های عمومی"
+#~ msgid "Global Languages"
+#~ msgstr "زبان‌های عمومی"
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
@@ -12738,6 +12764,10 @@ msgstr "بسته به‌روز شد"
 msgid "Add filters to preview the collection contents."
 msgstr "فیلترها را برای پیش‌نمایش محتویات مجموعه اضافه کنید."
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "Pick a Store to see it"
+msgstr "برای مشاهدهٔ آن فروشگاهی را انتخاب کنید"
+
 #~ msgid "Product Option Group"
 #~ msgstr "گروه گزینه محصول"
 
@@ -12910,6 +12940,10 @@ msgstr "تبلیغات"
 msgid "Add quantity tier"
 msgstr "افزودن سطح قیمت"
 
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+msgid "This customer will belong to the default Store's customer pool. To create a customer for another storefront, pick its Store under \"Working as\" in the sidebar first."
+msgstr "این مشتری به مخزن مشتریان فروشگاه پیش‌فرض اضافه می‌شود. برای ایجاد مشتری در ویترین فروشگاهی دیگر، ابتدا فروشگاه آن را در نوار کناری زیر «کار به‌عنوان» انتخاب کنید."
+
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 #: src/app/routes/_authenticated/_products/components/product-variants-table.tsx
 #~ msgid "Pick a Store to see stock"
@@ -13078,8 +13112,8 @@ msgid "greater than or equal"
 msgstr "بزرگتر یا مساوی"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-msgid "Pick a Store to see purchasable status"
-msgstr "یک فروشگاه انتخاب کنید تا وضعیت قابلیت خرید را ببینید"
+#~ msgid "Pick a Store to see purchasable status"
+#~ msgstr "یک فروشگاه انتخاب کنید تا وضعیت قابلیت خرید را ببینید"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #~ msgid "Sets the stock level at which this variant is considered to be out of stock. Using a negative value enables backorder support."
@@ -13113,7 +13147,6 @@ msgstr "از مدیر فروشگاه بخواهید قیمت‌های گم‌ش�
 #~ msgstr "{count, plural, one {# کانال} other {# کانال}}"
 
 #: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
-#: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Saving..."
 msgstr "در حال ذخیره..."
 
@@ -13354,8 +13387,8 @@ msgid "A Seller"
 msgstr "یک فروشنده"
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "You don't have permission to view global language settings"
-msgstr "شما مجوز مشاهده تنظیمات زبان عمومی را ندارید"
+#~ msgid "You don't have permission to view global language settings"
+#~ msgstr "شما مجوز مشاهده تنظیمات زبان عمومی را ندارید"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "Return to the previous scope to finish your price changes."
@@ -13679,8 +13712,8 @@ msgstr "ایجاد کلید API ناموفق بود"
 
 #: src/lib/components/layout/scope-switcher.tsx
 #: src/lib/components/shared/store-colors-dialog.tsx
-msgid "Customize Store colors"
-msgstr "سفارشی‌سازی رنگ‌های فروشگاه"
+#~ msgid "Customize Store colors"
+#~ msgstr "سفارشی‌سازی رنگ‌های فروشگاه"
 
 #: src/app/routes/_authenticated/_product-variants/components/store-custom-fields.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
@@ -13855,8 +13888,8 @@ msgid "Successfully updated global settings"
 msgstr "تنظیمات عمومی با موفقیت به‌روزرسانی شد"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-msgid "In a Seller scope, switch to a Store to see where this variant sells."
-msgstr "در دامنه فروشنده، به یک فروشگاه بروید تا ببینید این نوع کجا فروخته می‌شود."
+#~ msgid "In a Seller scope, switch to a Store to see where this variant sells."
+#~ msgstr "در دامنه فروشنده، به یک فروشگاه بروید تا ببینید این نوع کجا فروخته می‌شود."
 
 #: src/app/routes/_authenticated/_api-keys/api-keys_.$id.tsx
 msgid "Successfully updated API key"

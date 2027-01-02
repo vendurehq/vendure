@@ -5,13 +5,9 @@ import { BaseDetailPage } from '../../page-objects/detail-page.base.js';
 import { BaseListPage } from '../../page-objects/list-page.base.js';
 import { createCrudTestSuite } from '../../utils/crud-test-factory.js';
 import { withOwnSession } from '../../utils/own-session.js';
-import {
-    ScopeFixtures,
-    showOnlyDefaultStore,
-    startInAllStores,
-    startInStore,
-} from '../../utils/scope-fixtures.js';
+import { ScopeFixtures, showOnlyDefaultStore, startInStore } from '../../utils/scope-fixtures.js';
 import { saveScreenshot } from '../../utils/screenshot.js';
+import { storeFilterChip } from '../../utils/store-filter.js';
 
 // Stores replace the old Channel pages (phase 10, P10-2). A new Store gets its default Market and
 // SalesChannel, so the create form also has the Market's currency and zones.
@@ -24,8 +20,6 @@ const detailPage = (page: Page) =>
 
 test.describe('Stores', () => {
     test.describe.configure({ mode: 'serial' });
-    // Every Store is listed, and can be created, in All Stores
-    test.beforeEach(async ({ page }) => startInAllStores(page));
 
     createCrudTestSuite({
         entityName: 'store',
@@ -52,8 +46,6 @@ test.describe('Stores', () => {
 
 test.describe('Store settings', () => {
     test.describe.configure({ mode: 'serial' });
-    // Every Store is listed, and can be created, in All Stores
-    test.beforeEach(async ({ page }) => startInAllStores(page));
 
     const storeCode = `e2e-store-settings-${Date.now()}`;
     let fixtures: ScopeFixtures;
@@ -122,7 +114,6 @@ test.describe('Store settings', () => {
     // It ends on a page in the Store, which is deleted afterwards, so it runs in a session of its own
     test('should show the default market and the sales channel of the store', async ({ browser }) => {
         await withOwnSession(browser, async page => {
-            await startInAllStores(page);
             await openStore(page);
             await expect(
                 page.getByTestId('store-markets').getByRole('row').filter({ hasText: storeCode }),
@@ -258,7 +249,6 @@ test.describe('Markets and sales channels of the Store page', () => {
 
     test("should show and open the store's markets and sales channels", async ({ browser }) => {
         await withOwnSession(browser, async page => {
-            await startInAllStores(page);
             await detailPage(page).gotoExisting(storeId);
             await expect(page.getByTestId('page-heading')).toContainText(storeCode, { timeout: 10_000 });
             const markets = page.getByTestId('store-markets');
@@ -367,7 +357,6 @@ test.describe('Store settings of a shop with one Store', () => {
 
     test.beforeEach(async ({ page }) => {
         await showOnlyDefaultStore(page);
-        await startInStore(page, DEFAULT_STORE_ID);
     });
 
     test('should say where it sells in one line, and show the tables on request', async ({ page }) => {
@@ -393,11 +382,11 @@ test.describe('Store settings of a shop with one Store', () => {
     });
 });
 
-// #5179 — deleting the Store you are switched into must recover the active scope without a full
-// page reload: the provider must notice that the Store is gone and choose another scope.
+// #5179 — deleting the Store whose page is open must not need a full page reload: the Dashboard goes on
+// in all Stores.
 //
 // Runs in a session of its own: deleting a Store deletes the sessions active in it.
-test('should recover the active store after deleting the current one', async ({ browser }) => {
+test('should go on in all stores after deleting the store of the last page', async ({ browser }) => {
     test.setTimeout(60_000);
     const storeCode = `e2e-active-del-${Date.now()}`;
     const fixtures = await ScopeFixtures.open(browser);
@@ -405,18 +394,11 @@ test('should recover the active store after deleting the current one', async ({ 
         const deletedStoreId = await fixtures.createStore(storeCode);
         // The UI deletes this Store, so it is cleaned up by its code below, if it is still there
         fixtures.storeIds.splice(fixtures.storeIds.indexOf(deletedStoreId), 1);
-        // A second Store keeps several Stores after the delete, so the admin lands in the first Store
-        await fixtures.createStore(`e2e-active-other-${Date.now()}`);
         await withOwnSession(browser, async page => {
-            await page.goto('/');
-            const switcher = page.getByTestId('scope-switcher');
-            await switcher.getByRole('button').first().click();
-            const search = page.getByRole('textbox', { name: 'Search Stores and Sellers' });
-            await search.fill(storeCode);
-            await page.getByRole('menuitem', { name: storeCode }).click();
-            await expect(switcher).toContainText(storeCode, { timeout: 10_000 });
+            await page.goto(`/products?store=${deletedStoreId}`);
+            await expect(storeFilterChip(page)).toContainText(storeCode, { timeout: 10_000 });
 
-            // Delete the active Store through the list, with client-side navigation only
+            // Delete the Store through the list, with client-side navigation only
             const sidebar = page.locator('[data-slot="sidebar"]');
             const storesLink = sidebar.getByRole('link', { name: 'Stores', exact: true });
             if (!(await storesLink.isVisible().catch(() => false))) {
@@ -425,9 +407,7 @@ test('should recover the active store after deleting the current one', async ({ 
             await storesLink.click();
             const lp = listPage(page);
             await lp.expectLoaded();
-            // Outside a global context the list shows the active Store only
-            await expect(lp.getRows()).toHaveCount(1);
-            await expect(lp.newButton).toHaveCount(0);
+            await lp.search(storeCode);
             await lp.getRows().filter({ hasText: storeCode }).getByRole('checkbox').click();
             await page
                 .getByRole('toolbar', { name: 'Bulk actions' })
@@ -437,9 +417,13 @@ test('should recover the active store after deleting the current one', async ({ 
             await page.locator('[role="alertdialog"]').getByRole('button', { name: 'Delete' }).click();
             await lp.expectSuccessToast();
 
-            await expect(switcher).not.toContainText(storeCode, { timeout: 10_000 });
-            // A global admin of several Stores falls back to the first Store
-            await expect(switcher).toContainText('default-store', { timeout: 10_000 });
+            // Back on the last page, whose URL still names the deleted Store: it filters nothing now
+            await sidebar.getByRole('link', { name: 'Settings, back', exact: true }).click();
+            await expect(page).toHaveURL(url => url.pathname.endsWith('/products'));
+            await expect(page.locator('tbody tr').filter({ hasText: 'Laptop' })).toBeVisible({
+                timeout: 10_000,
+            });
+            await expect(storeFilterChip(page)).toHaveCount(0);
         });
     } finally {
         await fixtures

@@ -3,7 +3,7 @@ import { type BrowserContextOptions, expect, type Locator, type Page, test } fro
 import { BaseListPage } from '../../page-objects/list-page.base.js';
 import { LoginPage } from '../../page-objects/login-page.js';
 import { chooseOption, optionNames } from '../../utils/base-ui-popups.js';
-import { ScopeFixtures, setDashboardScope, startInAllStores } from '../../utils/scope-fixtures.js';
+import { ScopeFixtures } from '../../utils/scope-fixtures.js';
 import { saveScreenshot } from '../../utils/screenshot.js';
 
 /** The currency codes a currency select offers. They load after the page, so poll them. */
@@ -98,10 +98,6 @@ test.describe('price lists', () => {
             id: groupId,
         });
         await fixtures.cleanUp();
-    });
-
-    test.beforeEach(async ({ page }) => {
-        await startInAllStores(page);
     });
 
     const entriesTable = (page: Page) => page.getByTestId('price-list-entries');
@@ -511,7 +507,6 @@ test.describe('price lists of a Seller', () => {
     test('offers the Markets of the Stores where the Seller has a LISTED Listing', async ({ browser }) => {
         const { page, close } = await fixtures.signIn(browser, adminEmail);
         try {
-            await setDashboardScope(page, { kind: 'SELLER', sellerId });
             await page.goto('/price-lists/new');
             await expect(page.getByRole('heading', { name: 'New price list' })).toBeVisible();
             // The owner is named, although the administrator can't list Sellers

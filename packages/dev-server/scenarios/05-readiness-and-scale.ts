@@ -382,7 +382,7 @@ export const readinessAndScaleScenario = defineScenarioPack('readiness-and-scale
         }
     }
 
-    // Regional non-superadmin assigned to 12 region-stores for multi-store ScopeSwitcher UX
+    // Regional non-superadmin assigned to 12 region-stores for the "Working as" menu with many Stores
     const emeaOpsRole = await ensureRole(scenario, {
         code: 'regional-store-ops',
         description: 'Regional Operations Manager (12 Assigned Stores)',
@@ -469,7 +469,7 @@ export const readinessAndScaleScenario = defineScenarioPack('readiness-and-scale
         },
         highlights: [
             `Total seeded: ${allStores.length} Stores across 3 CustomerPools, 12 Sellers.`,
-            `Sign in as superadmin (21 Stores, 12 Sellers) or emea-ops@vendure.local (12 Stores) to test ScopeSwitcher pagination and setup checklists.`,
+            `Sign in as superadmin (21 Stores, 12 Sellers) to test the pages of all Stores and setup checklists, or as emea-ops@vendure.local (12 Stores) to test the pagination of "Working as".`,
         ],
     };
 });

@@ -2,7 +2,6 @@ import { Trans, useLingui } from '@lingui/react/macro';
 import {
     Alert,
     AlertDescription,
-    api,
     Badge,
     Button,
     ButtonGroup,
@@ -11,11 +10,13 @@ import {
     NativeSelect,
     NativeSelectOption,
     toast,
-    useScope,
+    useLocalScope,
     useMutation,
     usePermissions,
     useQuery,
     useQueryClient,
+    useScope,
+    useScopedApi,
     type VariablesOf,
 } from '@vendure/dashboard';
 import {
@@ -89,6 +90,8 @@ export function EmailEditorBlock({
     // In a global scope of an installation with several Stores, there is no Store: the preview
     // then asks for one, and text can only be saved for all Stores.
     const { store, market } = useScope();
+    const api = useScopedApi();
+    const localScope = useLocalScope();
     const { hasPermissions, hasGlobalPermissions } = usePermissions();
     const canEdit = hasPermissions(['UpdateSettings']);
     // Every Store reads the text for all Stores, so only a global role may change it.
@@ -121,8 +124,10 @@ export function EmailEditorBlock({
     >(undefined);
 
     const contentVariables = { type: email.type, languageCode, scope };
+    // The text for one Store differs by the Store of the page
+    const contentQueryKey = ['emailContent', contentVariables, localScope?.queryKey];
     const contentQuery = useQuery<{ emailContent: EmailContentData }>({
-        queryKey: ['emailContent', contentVariables],
+        queryKey: contentQueryKey,
         queryFn: () => api.query(emailContentQuery, contentVariables),
     });
     const content = contentQuery.data?.emailContent;
@@ -192,7 +197,7 @@ export function EmailEditorBlock({
                 },
             ),
         onSuccess: result => {
-            queryClient.setQueryData(['emailContent', contentVariables], {
+            queryClient.setQueryData(contentQueryKey, {
                 emailContent: result.updateEmailContent,
             });
             toast.success(t`Email text saved`);

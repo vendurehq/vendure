@@ -50,3 +50,9 @@ You can only assign a role in a Store when you hold every permission of that rol
 When you pick a role to assign, its scope starts on the role's Store or Seller for an owned role, and on all Stores for the SuperAdmin role. A shared role starts on all Stores when you may assign it everywhere, or on the only Store or Seller where you may assign it. Otherwise you pick the Stores or Sellers. The Store the Dashboard works in does not decide the scope.
 
 Thus, it is possible to create a set of specific roles "Inventory Manager", "Order Manager", "Customer Services", "Marketing Manager", and _compose_ them together as needed.
+
+### Where an administrator works
+
+An administrator with a role on all Stores always works in all Stores. Lists such as the Order List show the records of all Stores and have a **Store** filter. A page which needs one Store, such as a new Draft Order, asks for it, and the choice applies to that page only.
+
+An administrator with roles in several Stores or Sellers, but none on all Stores, works in one of them at a time. They change it under **Working as** at the top of the sidebar. The menu also shows for an administrator whose role on all Stores allows less than their role in a Store or for a Seller. It then offers **All Stores** too, where only the role on all Stores counts. An administrator of one Store or Seller always works there.

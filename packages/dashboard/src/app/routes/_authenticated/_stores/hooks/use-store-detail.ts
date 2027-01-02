@@ -96,7 +96,7 @@ export function useStoreDetail(id: string) {
         params: { id },
         onSuccess: async data => {
             toast.success(creatingNewEntity ? t`Successfully created Store` : t`Successfully updated Store`);
-            // The scope switcher lists the Stores
+            // Other pages list the Stores to pick from
             refresh();
             if (!creatingNewEntity) {
                 detail.form.resetField('token');

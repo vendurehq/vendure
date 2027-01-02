@@ -384,14 +384,18 @@ test.describe('Administrator role assignments at scale', () => {
         await expect(page.getByRole('option', { name: storeCodes[0] })).toHaveCount(0);
     });
 
-    test('searches the scope switcher', async ({ page }) => {
-        await page.goto(`/administrators/${administratorId}`);
-        await page.getByTestId('scope-switcher').getByRole('button').first().click();
-        const switcherMenu = page.locator('[data-slot="dropdown-menu-content"]');
-        await expect(switcherMenu).toBeVisible();
-        await switcherMenu.getByRole('textbox', { name: 'Search Stores and Sellers' }).fill(storeCodes[7]);
-        await expect(switcherMenu.getByRole('menuitem', { name: storeCodes[7] })).toBeVisible();
-        await expect(switcherMenu.getByRole('menuitem', { name: storeCodes[8] })).toHaveCount(0);
+    test('finds one of their many Stores in the "Working as" menu', async ({ browser }) => {
+        const { page, close } = await fixtures.signIn(browser, `scale-${suffix}@test.com`);
+        try {
+            await page.goto('/products');
+            await page.getByRole('button', { name: /^Working as/ }).click();
+            const menu = page.getByRole('menu');
+            await menu.getByRole('textbox', { name: 'Search Stores and Sellers' }).fill(storeCodes[7]);
+            await expect(menu.getByRole('menuitem', { name: storeCodes[7] })).toBeVisible();
+            await expect(menu.getByRole('menuitem', { name: storeCodes[8] })).toHaveCount(0);
+        } finally {
+            await close();
+        }
     });
 
     test('removes a role from all its scopes after confirmation', async ({ page }) => {

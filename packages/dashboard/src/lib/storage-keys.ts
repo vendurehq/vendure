@@ -44,8 +44,8 @@ export function getShippingTestOrderStorageKey({
         : `${LS_KEY_SHIPPING_TEST_ORDER}:none`;
 }
 /**
- * The base path and text direction of the app while an administrator is signed in, as JSON. The
- * boot screen of `index.html` reads it, so a signed-in load shows the app shell from the first paint.
+ * What the boot screen of `index.html` needs to draw the app shell from the first paint, as JSON.
+ * Kept while an administrator is signed in. See `BootShellHint`.
  */
 export const LS_KEY_BOOT_SHELL = 'vendure-boot-shell';
 /**

@@ -8,7 +8,7 @@ import { DEFAULT_STORE_ID } from '../../constants.js';
 import { BaseDetailPage } from '../../page-objects/detail-page.base.js';
 import { BaseListPage } from '../../page-objects/list-page.base.js';
 import { withOwnSession } from '../../utils/own-session.js';
-import { ScopeFixtures, startInAllStores } from '../../utils/scope-fixtures.js';
+import { ScopeFixtures } from '../../utils/scope-fixtures.js';
 import { saveScreenshot } from '../../utils/screenshot.js';
 
 // Shipping Methods require ConfigurableOperation selectors (checker + calculator)
@@ -244,7 +244,6 @@ test.describe("Shipping method test in the method's Store", () => {
 
     test("tests a Store's shipping method in that Store", async ({ browser }) => {
         await withOwnSession(browser, async page => {
-            await startInAllStores(page);
             // A saved address, and a test order of a product the Store sells, in its default Market
             await page.addInitScript(
                 ({ addressKey, address, orderKey, lines }) => {

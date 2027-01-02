@@ -36,7 +36,7 @@ test('navigation baseline', async ({ browser }, testInfo) => {
 
     const data = await createNavigationData(browser, `Nav ${Date.now().toString(36)}`);
     const measure = async () => {
-        const germanStore = await data.addGermanStore();
+        const german = await data.addGermanScope();
         const run =
             <T extends { steps: StepResult[] }>(
                 journey: (b: Browser, d: typeof data, s: NavigationScope, delayMs: number) => Promise<T>,
@@ -55,8 +55,8 @@ test('navigation baseline', async ({ browser }, testInfo) => {
                 run: run(collectionJourney, data.allStores, delay),
             },
             {
-                name: `Collections, ${germanStore.name}, +${delay} ms`,
-                run: run(collectionJourney, germanStore, delay),
+                name: `Collections, ${german.name}, +${delay} ms`,
+                run: run(collectionJourney, german, delay),
             },
         ]);
 

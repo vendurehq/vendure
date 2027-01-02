@@ -512,7 +512,7 @@ export const omnichannelMarketsScenario = defineScenarioPack('omnichannel-market
             'vendure-market': euMarket.code,
         },
         highlights: [
-            `MarketPicker switches between eu-eur (EUR, en/de/fr), uk-gbp (GBP), and us-usd (USD); first 5 products carry de/fr translations.`,
+            `The Markets are eu-eur (EUR, en/de/fr), uk-gbp (GBP), and us-usd (USD); first 5 products carry de/fr translations.`,
             `4 StockLocations with Store x Market x SalesChannel narrowing and uneven stock (UK=2 on variants[0], US=0 on variants[0], UK=0 on variants[2..3]).`,
             `SalesChannels: web-storefront (${webChannel.token}) excludes POS-GIFT-WRAP; mobile-app (mobile-app-token) has ONLY assortment + mobile-app-5 PriceList; berlin-pos (berlin-pos-token) allows only eu-eur + Berlin Retail Store.`,
             `\`buyerPrice\` and \`buyerPrices\` on the Shop API and Cart/Order totals apply SalesChannel PriceLists. \`ProductVariant.priceWithTax\` and Search return the Market price.`,

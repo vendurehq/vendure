@@ -3,22 +3,23 @@ import { type Page, expect, test } from '@playwright/test';
 import { BaseDetailPage } from '../../page-objects/detail-page.base.js';
 import { createCrudTestSuite } from '../../utils/crud-test-factory.js';
 import { withOwnSession } from '../../utils/own-session.js';
-import { ScopeFixtures, startInAllStores } from '../../utils/scope-fixtures.js';
+import { ScopeFixtures } from '../../utils/scope-fixtures.js';
 import { saveScreenshot } from '../../utils/screenshot.js';
+import { addStoreFilter, changeStoreFilter, storeFilterChip } from '../../utils/store-filter.js';
 
-// Markets (phase 10, P10-2). The list shows the Markets of the Store picked on the page, so the CRUD
-// suite works in a Store of its own, in sessions of their own: deleting the Store deletes the sessions
-// in it.
+// Markets (phase 10, P10-2). The CRUD suite works in the list filtered by a Store of its own, in
+// sessions of their own: deleting the Store deletes the sessions in it.
 
 const suffix = `${Date.now()}-${Math.round(Math.random() * 1000)}`;
 let fixtures: ScopeFixtures;
 let crudStoreId: string;
 let storeId: string;
 const storeCode = `e2e-markets-${suffix}`;
+const crudStoreCode = `e2e-markets-crud-${suffix}`;
 
 test.beforeAll(async ({ browser }) => {
     fixtures = await ScopeFixtures.open(browser);
-    crudStoreId = await fixtures.createStore(`e2e-markets-crud-${suffix}`);
+    crudStoreId = await fixtures.createStore(crudStoreCode);
     // A Store which sells the global catalog, so that its Markets can exclude global products
     storeId = await fixtures.createStore(storeCode, { globalCatalog: 'ALL_EXCEPT' });
 });
@@ -44,7 +45,7 @@ test.describe('Markets', () => {
         updateFields: [{ label: 'Code', value: 'e2e-test-market-updated' }],
         hasBulkDelete: true,
         search: () => `?store=${crudStoreId}`,
-        ownSession: { preparePage: startInAllStores },
+        ownSession: true,
     });
 });
 
@@ -85,7 +86,6 @@ test.describe('Market settings', () => {
     test('should add a second market to a store from the store page', async ({ browser }) => {
         await withOwnSession(browser, async page => {
             // "Add Market" shows where it creates in this Store: in All Stores or the Store's own scope
-            await startInAllStores(page);
             await page.goto(`/stores/${storeId}`);
             const markets = page.getByTestId('store-markets');
             await expect(markets.getByRole('link', { name: storeCode })).toBeVisible({ timeout: 10_000 });
@@ -118,7 +118,6 @@ test.describe('Market settings', () => {
     test('should exclude a product from the market and include it again', async ({ browser }) => {
         await withOwnSession(browser, async page => {
             // The catalog is global, so its items are listed in All Stores
-            await startInAllStores(page);
             await page.goto(`/markets/${marketId}`);
             const products = page.getByTestId('catalog-item-list-product');
             await expect(products.getByText('None')).toBeVisible({ timeout: 10_000 });
@@ -155,7 +154,6 @@ test.describe('Market settings', () => {
 
     test('should set the countries of the market and clear its tax country', async ({ browser }) => {
         await withOwnSession(browser, async page => {
-            await startInAllStores(page);
             const dp = detailPage(page);
             await dp.gotoExisting(marketId);
             await expect(page.getByTestId('page-heading')).toContainText(marketCode, { timeout: 10_000 });
@@ -180,68 +178,125 @@ test.describe('Market settings', () => {
     });
 });
 
-// With two or more Stores the server needs to know whose Markets to list, so in the All Stores
-// scope the page lists those of the Store picked on it.
-test.describe('Markets in the All Stores scope', () => {
-    test('should list and create the Markets of the Store picked on the page', async ({ browser }) => {
-        await withOwnSession(browser, async page => {
-            await startInAllStores(page);
-            await page.goto('/markets');
-            await expect(page.getByTestId('scope-switcher')).toContainText('All Stores');
-            const picker = page.getByTestId('store-picker');
-            await expect(picker).toBeVisible({ timeout: 10_000 });
-            await expect(page.locator('tbody tr').first()).toBeVisible();
+// OSS-2005 — an administrator of all Stores sees the Markets of every Store in one list, by Store
+test.describe('Markets of all Stores', () => {
+    const groupHeadings = (page: Page) => page.locator('[data-slot="data-table-group-heading"]');
+    const newMarketPage = (page: Page) =>
+        new BaseDetailPage(page, {
+            newPath: '/markets/new',
+            pathPrefix: '/markets/',
+            newTitle: 'New Market',
+        });
 
-            await picker.click();
-            await page.getByPlaceholder('Search Stores...').fill(storeCode);
-            await page.getByRole('option', { name: storeCode, exact: true }).click();
-            await expect(picker).toContainText(storeCode);
+    test('should list the Markets by Store, each Store with the number of its Markets', async ({
+        browser,
+    }) => {
+        const term = `grouped-${suffix}`;
+        await fixtures.createMarket(crudStoreCode, `b-${term}`, 'USD');
+        for (const name of ['c', 'a', 'd']) {
+            await fixtures.createMarket(storeCode, `${name}-${term}`, 'USD');
+        }
+        await withOwnSession(browser, async page => {
+            await page.goto('/markets?perPage=10');
+            await expect(groupHeadings(page).first()).toBeVisible({ timeout: 10_000 });
+            await expect(page.getByTestId('store-picker')).toHaveCount(0);
+
+            await page.getByPlaceholder('Search Markets...').fill(term);
+            // The Store which was created first comes first
+            await expect(page.locator('tbody tr')).toHaveText([
+                `${crudStoreCode} · 1 Market`,
+                new RegExp(`b-${term}`),
+                `${storeCode} · 3 Markets`,
+                new RegExp(`a-${term}`),
+                new RegExp(`c-${term}`),
+                new RegExp(`d-${term}`),
+            ]);
+            await saveScreenshot(page, 'oss-2005-markets-by-store');
+
+            // The filter shows one Store, so it needs no heading
+            await addStoreFilter(page, storeCode);
+            await expect(page.locator('tbody tr')).toHaveCount(3);
+            await expect(groupHeadings(page)).toHaveCount(0);
+        });
+    });
+
+    test('should create a Market in the Store by which the list is filtered', async ({ browser }) => {
+        await withOwnSession(browser, async page => {
+            await page.goto('/markets');
+            await addStoreFilter(page, storeCode);
             // The default Market of a Store has the Store's code
             await expect(page.locator('tbody').getByText(storeCode, { exact: true })).toBeVisible({
                 timeout: 10_000,
             });
-            await saveScreenshot(page, 'a4-markets-global-scope');
 
             await page.getByRole('link', { name: 'New Market' }).click();
             await expect(page).toHaveURL(new RegExp(`/markets/new\\?store=${storeId}`));
-            await expect(page.getByTestId('store-picker')).toContainText(storeCode);
-            const dp = new BaseDetailPage(page, {
-                newPath: '/markets/new',
-                pathPrefix: '/markets/',
-                newTitle: 'New Market',
-            });
+            const dp = newMarketPage(page);
             await dp.expectNewPageLoaded();
-            const code = `e2e-global-market-${suffix}`;
-            await dp.fillInput('Code', code);
+            await expect(dp.formItem('Store').getByRole('combobox')).toContainText(storeCode);
+            await dp.fillInput('Code', `e2e-global-market-${suffix}`);
             await dp.selectOption('Currency', 'Swiss Franc');
             await dp.clickCreate();
             await dp.expectSuccessToast(/Successfully created Market/);
             await dp.expectNavigatedToExisting();
+            // The Store of a Market does not change: its page shows it as text
+            await expect(page.getByTestId('settings-page-store-label')).toHaveText(storeCode);
+            await expect(page.getByTestId('store-picker')).toHaveCount(0);
             const { market } = await fixtures.gql(`query ($id: ID!) { market(id: $id) { storeId } }`, {
-                id: page.url().split('/').pop()!,
+                id: page.url().split('/').pop()!.split('?')[0],
             });
             expect(market.storeId).toBe(storeId);
         });
     });
+
+    test('should ask for the Store of a new Market, and keep what is filled in', async ({ browser }) => {
+        await withOwnSession(browser, async page => {
+            const dp = newMarketPage(page);
+            await dp.gotoNew();
+            await dp.expectNewPageLoaded();
+            const store = dp.formItem('Store').getByRole('combobox');
+            await expect(store).toHaveText('Choose a Store');
+            const code = `e2e-picked-market-${suffix}`;
+            await dp.fillInput('Code', code);
+            await dp.selectOption('Currency', 'Swiss Franc');
+            await dp.clickCreate();
+            await expect(store).toHaveAttribute('aria-invalid', 'true');
+            await saveScreenshot(page, 'oss-2005-new-market-store-required');
+
+            for (const picked of [crudStoreCode, storeCode]) {
+                await store.click();
+                await page.getByPlaceholder('Search Stores...').fill(picked);
+                await page.getByRole('option', { name: picked, exact: true }).click();
+                await expect(store).toHaveText(picked);
+            }
+            await expect(store).not.toHaveAttribute('aria-invalid', 'true');
+            await expect(dp.formItem('Code').getByRole('textbox')).toHaveValue(code);
+            await expect(dp.formItem('Currency').getByRole('combobox')).toHaveValue(/Swiss Franc/);
+            await dp.clickCreate();
+            await dp.expectSuccessToast(/Successfully created Market/);
+            const { market } = await fixtures.gql(
+                `query ($code: String!) {
+                    market: markets(allStores: true, options: { filter: { code: { eq: $code } } }) {
+                        items { storeId }
+                    }
+                }`,
+                { code },
+            );
+            expect(market.items).toEqual([{ storeId }]);
+        });
+    });
 });
 
-// OSS-2005 — an administrator of all Stores picks another Store on the page than the one of the
-// link, and that Store's Market opens
 test.describe('Markets of another Store', () => {
+    // A link with a Store opens the list filtered by it
     test("should list and open another Store's Markets", async ({ browser }) => {
         await withOwnSession(browser, async page => {
-            await startInAllStores(page);
             await page.goto(`/markets?store=${crudStoreId}`);
-            const picker = page.getByTestId('store-picker');
-            await expect(picker).toContainText(`e2e-markets-crud-${suffix}`, { timeout: 10_000 });
+            await expect(storeFilterChip(page)).toContainText(crudStoreCode, { timeout: 10_000 });
 
-            await picker.click();
-            await page.getByPlaceholder('Search Stores...').fill(storeCode);
-            await page.getByRole('option', { name: storeCode, exact: true }).click();
-            await expect(picker).toContainText(storeCode);
+            await changeStoreFilter(page, storeCode);
             const row = page.locator('tbody').getByText(storeCode, { exact: true });
             await expect(row).toBeVisible({ timeout: 10_000 });
-            await expect(page.getByPlaceholder('Search Stores...')).toBeHidden();
             await saveScreenshot(page, 'oss-2005-3d-markets-global-admin');
 
             await row.click();

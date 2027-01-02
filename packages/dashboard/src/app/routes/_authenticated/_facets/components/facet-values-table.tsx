@@ -10,6 +10,8 @@ import { SortingState } from '@tanstack/react-table';
 import { PlusIcon } from 'lucide-react';
 import { ReactNode, useRef, useState } from 'react';
 
+import { useLocalStoreSearch } from '../../../../common/store-search-scope.js';
+
 import { DeleteFacetValuesBulkAction } from './facet-value-bulk-actions.js';
 
 const pageId = 'facet-values-table';
@@ -50,6 +52,7 @@ function ValuesOfFacetTable({
     readOnly,
 }: Readonly<FacetValuesTableProps>) {
     const { t } = useLingui();
+    const storeSearch = useLocalStoreSearch();
     const [sorting, setSorting] = useState<SortingState>([]);
     const [page, setPage] = useState(1);
     const [pageSize, setPageSize] = useState(10);
@@ -76,7 +79,10 @@ function ValuesOfFacetTable({
             rowCountKey={`facet-values:${facetId}`}
             actions={
                 readOnly ? undefined : (
-                    <Button render={<Link to={`/facets/${facetId}/values/new`} />} variant="outline">
+                    <Button
+                        render={<Link to={`/facets/${facetId}/values/new`} search={storeSearch ?? {}} />}
+                        variant="outline"
+                    >
                         <PlusIcon />
                         <Trans>Add facet value</Trans>
                     </Button>
@@ -144,6 +150,7 @@ function ValuesOfFacetTable({
                             id={row.original.id}
                             label={row.original.name}
                             href={`/facets/${facetId}/values/${row.original.id}`}
+                            search={storeSearch}
                         />
                     ),
                 },

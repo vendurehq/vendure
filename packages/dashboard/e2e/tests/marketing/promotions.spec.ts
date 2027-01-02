@@ -5,7 +5,7 @@ import { BaseDetailPage } from '../../page-objects/detail-page.base.js';
 import { BaseListPage } from '../../page-objects/list-page.base.js';
 import { chooseOption } from '../../utils/base-ui-popups.js';
 import { withOwnSession } from '../../utils/own-session.js';
-import { ScopeFixtures, setDashboardScope, startInAllStores } from '../../utils/scope-fixtures.js';
+import { ScopeFixtures } from '../../utils/scope-fixtures.js';
 import { saveScreenshot } from '../../utils/screenshot.js';
 
 // Promotions require ConfigurableOperationMultiSelectors for conditions and actions.
@@ -172,7 +172,6 @@ test.describe('Promotion product picker across scopes', () => {
             const { page, close } = await fixtures.signIn(browser, email);
             try {
                 await page.goto('/promotions/new');
-                await setDashboardScope(page, { kind: 'GLOBAL' });
                 await expect(page.getByRole('heading', { name: 'New promotion' })).toBeVisible({
                     timeout: 10_000,
                 });
@@ -345,7 +344,6 @@ test.describe('The owner of a new Promotion', () => {
     // The page ends in the Store, which the suite deletes, so the test runs in a session of its own
     test('creates a Promotion in the Store picked', async ({ browser }) => {
         await withOwnSession(browser, async page => {
-            await startInAllStores(page);
             const name = `E2E Store-owned promotion ${stamp}`;
             const dp = await fillPromotion(page, name);
 
@@ -375,7 +373,6 @@ test.describe('The owner of a new Promotion', () => {
     });
 
     test('creates a Seller-owned Promotion', async ({ page }) => {
-        await startInAllStores(page);
         const dp = await fillPromotion(page, `E2E Seller-owned promotion ${stamp}`);
 
         await chooseOption(page.getByRole('combobox', { name: 'Owner' }), 'A Seller');
@@ -402,7 +399,6 @@ test.describe('The owner of a new Promotion', () => {
     // ends in the Store, which the suite deletes, so the test runs in a session of its own.
     test('defaults a new Promotion to the Store the list is filtered by', async ({ browser }) => {
         await withOwnSession(browser, async page => {
-            await startInAllStores(page);
             const filters = [{ id: 'ownerFilter', value: [`store:${storeId}`] }];
             await page.goto(`/promotions?filters=${encodeURIComponent(JSON.stringify(filters))}`);
             await page.getByRole('link', { name: 'New Promotion' }).click();

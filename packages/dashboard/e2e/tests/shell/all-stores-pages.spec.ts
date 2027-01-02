@@ -1,7 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 
 import { withOwnSession } from '../../utils/own-session.js';
-import { startInAllStores } from '../../utils/scope-fixtures.js';
 import { VendureAdminClient } from '../../utils/vendure-admin-client.js';
 
 // In All Stores with several Stores, a request has no Store, Market or currency. Every page works in
@@ -160,10 +159,9 @@ test.describe('Pages in All Stores with several Stores', () => {
     for (const path of [...LIST_PAGES, ...NEW_PAGES]) {
         test(`${path} works or asks for a Store`, async ({ browser }) => {
             await withOwnSession(browser, async page => {
-                await startInAllStores(page);
                 const watcher = await watchForFailures(page);
                 await page.goto(path);
-                await expect(page.getByTestId('scope-switcher')).toContainText('All Stores');
+                await expect(page.getByTestId('page-heading')).toBeVisible();
                 await expect(page.locator('#boot-splash')).toHaveCount(0);
                 // Let the requests of the page settle
                 await page.waitForLoadState('networkidle');
@@ -176,7 +174,6 @@ test.describe('Pages in All Stores with several Stores', () => {
 
     test('the product list requests no Store in All Stores', async ({ browser }) => {
         await withOwnSession(browser, async page => {
-            await startInAllStores(page);
             const storeHeaders: Array<string | undefined> = [];
             page.on('request', request => {
                 if (
@@ -187,7 +184,7 @@ test.describe('Pages in All Stores with several Stores', () => {
                 }
             });
             await page.goto('/products');
-            await expect(page.getByTestId('scope-switcher')).toContainText('All Stores');
+            await expect(page.getByTestId('page-heading')).toBeVisible();
             await page.waitForLoadState('networkidle');
             expect(storeHeaders.length).toBeGreaterThan(0);
             // The request asks without a Store, and does not fall back to the default Store

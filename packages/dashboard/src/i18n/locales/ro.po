@@ -321,8 +321,8 @@ msgstr "Eliminarea stocului șterge și stocul alocat comenzilor deschise."
 
 #: src/lib/components/layout/content-language-menu.tsx
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Manage Languages"
-msgstr "Gestionează limbi"
+#~ msgid "Manage Languages"
+#~ msgstr "Gestionează limbi"
 
 #. placeholder {0}: progress.completed
 #. placeholder {1}: progress.total
@@ -1001,8 +1001,8 @@ msgid "Choose a password to finish setting up your administrator account."
 msgstr "Alege o parolă pentru a finaliza configurarea contului de administrator."
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "You don't have permission to view Market settings"
-msgstr "Nu ai permisiunea de a vedea setările pieței"
+#~ msgid "You don't have permission to view Market settings"
+#~ msgstr "Nu ai permisiunea de a vedea setările pieței"
 
 #: src/lib/framework/dashboard-widget/latest-orders-widget/index.tsx
 msgid "Could not load orders"
@@ -1171,13 +1171,11 @@ msgid "Default billing"
 msgstr "Facturare implicită"
 
 #: src/app/common/role-assignment/scope-picker.tsx
-#: src/app/common/store-filter/store-faceted-filter.tsx
 #: src/app/common/store-filter/use-stores-column.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 #: src/lib/components/shared/owner-label.tsx
 #: src/lib/components/shared/store-selector.tsx
 #: src/lib/hooks/use-scope-labels.ts
-#: src/lib/hooks/use-scope-switcher.ts
 #: src/lib/hooks/use-scope-switcher.ts
 msgid "All Stores"
 msgstr "Toate magazinele"
@@ -1926,6 +1924,11 @@ msgstr "Public"
 msgid "No listings"
 msgstr "Nicio listare"
 
+#: src/app/routes/_authenticated/_profile/profile.tsx
+#: src/app/routes/_authenticated/_profile/profile.tsx
+msgid "Content language"
+msgstr "Limba conținutului"
+
 #. placeholder {0}: formatCurrency(refund.totalRefundableAmount, order.currencyCode)
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "(max: {0})"
@@ -2030,8 +2033,8 @@ msgstr "În afara acestei piețe"
 #~ msgstr "La fel ca în <0/>"
 
 #: src/lib/components/layout/content-language-menu.tsx
-msgid "Content:"
-msgstr "Conținut:"
+#~ msgid "Content:"
+#~ msgstr "Conținut:"
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
@@ -2382,8 +2385,8 @@ msgid "No products found"
 msgstr "Nu s-au găsit produse"
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Configure available languages for your Stores"
-msgstr "Configurează limbile disponibile pentru magazinele tale"
+#~ msgid "Configure available languages for your Stores"
+#~ msgstr "Configurează limbile disponibile pentru magazinele tale"
 
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-column-header.tsx
 msgid "{markets, plural, one {# Market} other {# Markets}} in {stores, plural, one {# Store} other {# Stores}}"
@@ -2881,8 +2884,8 @@ msgid "incl. {rate}% tax ({country})"
 msgstr "inclusiv taxa de {rate}% ({country})"
 
 #: src/lib/components/layout/scope-switcher.tsx
-msgid "Add Store"
-msgstr "Adaugă magazin"
+#~ msgid "Add Store"
+#~ msgstr "Adaugă magazin"
 
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 msgid "Off"
@@ -3163,6 +3166,10 @@ msgstr "Toți administratorii"
 #: src/lib/components/shared/asset/asset-preview.tsx
 msgid "Edit focal point"
 msgstr "Editează punctul focal"
+
+#: src/app/routes/_authenticated/_sales-channels/sales-channels.tsx
+msgid "{salesChannels, plural, one {# Sales Channel} other {# Sales Channels}}"
+msgstr "{salesChannels, plural, one {# canal de vânzări} few {# canale de vânzări} other {# de canale de vânzări}}"
 
 #: src/lib/components/shared/asset/asset-preview-dialog.tsx
 msgid "Asset"
@@ -3674,8 +3681,8 @@ msgid "The deletion applies to every Store."
 msgstr "Ștergerea se aplică tuturor magazinelor."
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Loading global settings..."
-msgstr "Se încarcă setările globale..."
+#~ msgid "Loading global settings..."
+#~ msgstr "Se încarcă setările globale..."
 
 #: src/lib/components/layout/nav-projects.tsx
 msgid "Share Project"
@@ -3838,7 +3845,6 @@ msgstr "Caută liste de prețuri…"
 #: src/lib/components/data-table/data-table-filter-dialog.tsx
 #: src/lib/components/data-table/views-sheet.tsx
 #: src/lib/components/data-table/views-sheet.tsx
-#: src/lib/components/layout/manage-languages-dialog.tsx
 #: src/lib/components/shared/asset/asset-focal-point-editor.tsx
 #: src/lib/components/shared/asset/asset-picker-dialog.tsx
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
@@ -3945,6 +3951,7 @@ msgstr "Listări"
 
 #: src/app/common/prices/market-price/set-market-price.tsx
 #: src/app/routes/_authenticated/_orders/orders.tsx
+#: src/lib/components/shared/store-selector.tsx
 msgid "Choose a Store"
 msgstr "Alegeți un magazin"
 
@@ -5565,8 +5572,8 @@ msgid "Global Settings"
 msgstr "Setări globale"
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Market Languages"
-msgstr "Limbile pieței"
+#~ msgid "Market Languages"
+#~ msgstr "Limbile pieței"
 
 #: src/lib/components/login/forgot-password-form.tsx
 msgid "Forgot your password?"
@@ -5849,6 +5856,10 @@ msgstr "Adaugă valori atribute"
 #: src/app/common/prices/market-price/market-price-preview.tsx
 msgid "New Market price"
 msgstr "Preț nou al pieței"
+
+#: src/app/routes/_authenticated/_profile/profile.tsx
+msgid "Lists and pages show names and descriptions in this language. You can pick another one on a page."
+msgstr "Listele și paginile afișează numele și descrierile în această limbă. Poți alege alta pe o pagină."
 
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #~ msgid "The sales channel offers only these products and variants."
@@ -6242,8 +6253,8 @@ msgid "Failed to remove countries from zone"
 msgstr "Nu s-au putut elimina țările din zonă"
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
-msgid "This customer will belong to the default Store's customer pool. To create a customer for another storefront, switch to that Store first."
-msgstr "Acest client va face parte din baza de clienți a magazinului implicit. Pentru a crea un client pentru alt magazin online, treci mai întâi la magazinul respectiv."
+#~ msgid "This customer will belong to the default Store's customer pool. To create a customer for another storefront, switch to that Store first."
+#~ msgstr "Acest client va face parte din baza de clienți a magazinului implicit. Pentru a crea un client pentru alt magazin online, treci mai întâi la magazinul respectiv."
 
 #: src/app/routes/_authenticated/_promotions/components/promotion-bulk-actions.tsx
 msgid "promotions"
@@ -6263,6 +6274,10 @@ msgstr "Astăzi"
 msgctxt "date-range"
 msgid "Yesterday"
 msgstr "Ieri"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "A Seller can't see where this variant sells."
+msgstr "Un vânzător nu poate vedea unde se vinde această variantă."
 
 #: src/app/routes/_authenticated/_roles/components/role-bulk-actions.tsx
 msgid "roles"
@@ -6531,7 +6546,6 @@ msgid "Preview for a guest"
 msgstr "Previzualizare pentru un vizitator"
 
 #: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
-#: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Save Changes"
 msgstr "Salvează modificările"
 
@@ -6630,8 +6644,8 @@ msgstr "Selectează unul sau mai multe magazine în care să reactivezi {count, 
 #~ msgstr ""
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "No global languages configured"
-msgstr "Nu sunt configurate limbi globale"
+#~ msgid "No global languages configured"
+#~ msgstr "Nu sunt configurate limbi globale"
 
 #: src/lib/components/data-table/data-table-views-tabs.tsx
 msgid "View options"
@@ -6670,8 +6684,8 @@ msgid "Password reset verified"
 msgstr "Resetare parolă verificată"
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "These languages will be available for all Stores to use"
-msgstr "Aceste limbi vor fi disponibile pentru toate magazinele"
+#~ msgid "These languages will be available for all Stores to use"
+#~ msgstr "Aceste limbi vor fi disponibile pentru toate magazinele"
 
 #: src/app/routes/_authenticated/_option-groups/components/option-group-bulk-actions.tsx
 msgid "option groups"
@@ -7890,8 +7904,8 @@ msgid "Excludes tax, as the Market’s prices do."
 msgstr "Fără taxe, la fel ca prețurile pieței."
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Select Available Languages"
-msgstr "Selectează limbile disponibile"
+#~ msgid "Select Available Languages"
+#~ msgstr "Selectează limbile disponibile"
 
 #: src/app/common/prices/edit-prices-bulk-action.tsx
 #: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
@@ -8040,6 +8054,7 @@ msgstr "Regim fiscal"
 msgid "Refund pending"
 msgstr "Rambursare în așteptare"
 
+#: src/app/routes/_authenticated/_markets/markets.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-column-header.tsx
 msgid "{markets, plural, one {# Market} other {# Markets}}"
 msgstr "{markets, plural, one {# piață} few {# piețe} other {# de piețe}}"
@@ -8105,8 +8120,8 @@ msgid "Another price in this save failed."
 msgstr "Un alt preț din această salvare nu a fost salvat."
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Select from globally available languages for this Market"
-msgstr "Alege limbile acestei piețe dintre cele disponibile la nivel global"
+#~ msgid "Select from globally available languages for this Market"
+#~ msgstr "Alege limbile acestei piețe dintre cele disponibile la nivel global"
 
 #: src/app/routes/_authenticated/_profile/profile.tsx
 msgid "Your image is cropped to fit wherever it appears."
@@ -8299,7 +8314,7 @@ msgstr "Nu s-au găsit rezultate."
 #: src/app/common/page-store-label.tsx
 #: src/app/common/prices/market-price/set-market-price.tsx
 #: src/app/common/store-filter/use-store-filter.ts
-#: src/app/common/store-settings-page/settings-page-store-label.tsx
+#: src/app/common/store-settings-page/settings-page-store-field.tsx
 #: src/app/routes/_authenticated/_customer-groups/customer-groups_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_listings/components/new-listing-dialog.tsx
@@ -8309,7 +8324,6 @@ msgstr "Nu s-au găsit rezultate."
 #: src/app/routes/_authenticated/_orders/orders.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 #: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
-#: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_sellers/components/seller-listings-block.tsx
 #: src/app/routes/_authenticated/_system/settings-store.tsx
@@ -9239,6 +9253,10 @@ msgstr "Editează aspectul"
 msgid "This link is invalid or has expired"
 msgstr "Acest link este invalid sau a expirat"
 
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+msgid "This customer will belong to the default Store's customer pool."
+msgstr "Acest client va face parte din baza de clienți a magazinului implicit."
+
 #: src/lib/components/shared/custom-fields-form.tsx
 msgid "Each Store has its own value. You can set it after you save."
 msgstr "Fiecare magazin are propria valoare. O puteți seta după salvare."
@@ -9485,8 +9503,8 @@ msgid "Search Markets..."
 msgstr "Caută piețe..."
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Available Languages"
-msgstr "Limbi disponibile"
+#~ msgid "Available Languages"
+#~ msgstr "Limbi disponibile"
 
 #: src/lib/components/shared/history-timeline/history-note-entry.tsx
 msgid "Note actions"
@@ -9776,6 +9794,10 @@ msgstr "Se afișează {shownStores} din {totalStores} magazine."
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
 msgid "New option group"
 msgstr "Grup de opțiuni nou"
+
+#: src/lib/components/shared/custom-fields-form.tsx
+msgid "Each Store has its own value. You can't edit it on this page."
+msgstr "Fiecare magazin are propria valoare. Nu o poți edita pe această pagină."
 
 #: src/lib/components/login/accept-invite-form.tsx
 #: src/lib/components/login/forgot-password-form.tsx
@@ -10118,6 +10140,10 @@ msgstr "Prețul pentru {variantName} în {listName}"
 #: src/app/routes/_authenticated/_customer-pools/hooks/use-customer-pool-detail.ts
 msgid "Successfully updated customer pool"
 msgstr "Bază de clienți actualizată cu succes"
+
+#: src/lib/components/layout/scope-switcher.tsx
+msgid "Working as"
+msgstr "Lucrezi ca"
 
 #: src/app/routes/_authenticated/_stock-locations/components/delete-stock-locations-dialog.tsx
 msgid "Delete stock locations"
@@ -11054,8 +11080,8 @@ msgid "Connect a web shop, app or till that shares this Store's orders and team.
 msgstr "Conectați un site, o aplicație sau o casă de marcat care folosește comenzile și echipa acestui magazin."
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Failed to load global settings"
-msgstr "Nu s-au putut încărca setările globale"
+#~ msgid "Failed to load global settings"
+#~ msgstr "Nu s-au putut încărca setările globale"
 
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
@@ -11198,8 +11224,8 @@ msgstr "Nu s-a putut actualiza listarea magazinului: {0}"
 #~ msgstr ""
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Default Language"
-msgstr "Limbă implicită"
+#~ msgid "Default Language"
+#~ msgstr "Limbă implicită"
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
@@ -11250,8 +11276,8 @@ msgid "Search collections..."
 msgstr "Caută colecții..."
 
 #: src/lib/components/shared/store-colors-dialog.tsx
-msgid "Use a shared color marker to make Stores easier to recognize."
-msgstr "Folosește un marcaj de culoare comun pentru a identifica mai ușor magazinele."
+#~ msgid "Use a shared color marker to make Stores easier to recognize."
+#~ msgstr "Folosește un marcaj de culoare comun pentru a identifica mai ușor magazinele."
 
 #: src/lib/components/login/accept-invite-form.tsx
 msgid "This invite link is invalid or has expired"
@@ -12281,8 +12307,8 @@ msgid "Roles and role assignments of a deleted Seller are also deleted."
 msgstr "Rolurile și atribuirile de roluri ale unui vânzător șters sunt și ele șterse."
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Global Languages"
-msgstr "Limbi globale"
+#~ msgid "Global Languages"
+#~ msgstr "Limbi globale"
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
@@ -12598,6 +12624,10 @@ msgstr "Set actualizat"
 msgid "Add filters to preview the collection contents."
 msgstr "Adaugă filtre pentru a previzualiza conținutul colecției."
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "Pick a Store to see it"
+msgstr "Alege un magazin pentru a vedea"
+
 #: src/app/routes/_authenticated/_shipping-methods/components/test-order-builder.tsx
 msgid "Subtotal"
 msgstr "Subtotal"
@@ -12767,6 +12797,10 @@ msgstr "promoții"
 msgid "Add quantity tier"
 msgstr "Adaugă prag de cantitate"
 
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+msgid "This customer will belong to the default Store's customer pool. To create a customer for another storefront, pick its Store under \"Working as\" in the sidebar first."
+msgstr "Acest client va face parte din baza de clienți a magazinului implicit. Pentru a crea un client pentru alt magazin online, alege mai întâi magazinul acestuia la „Lucrezi ca” în bara laterală."
+
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 #: src/app/routes/_authenticated/_products/components/product-variants-table.tsx
 #~ msgid "Pick a Store to see stock"
@@ -12935,8 +12969,8 @@ msgid "greater than or equal"
 msgstr "mai mare sau egal"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-msgid "Pick a Store to see purchasable status"
-msgstr "Alege un magazin pentru a vedea starea de cumpărare"
+#~ msgid "Pick a Store to see purchasable status"
+#~ msgstr "Alege un magazin pentru a vedea starea de cumpărare"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #~ msgid "Sets the stock level at which this variant is considered to be out of stock. Using a negative value enables backorder support."
@@ -12967,7 +13001,6 @@ msgstr "Cereți unui administrator al magazinului să verifice dacă lipsesc pre
 #~ msgstr "{count, plural, one {# canal} few {# canale} other {# de canale}}"
 
 #: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
-#: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Saving..."
 msgstr "Se salvează..."
 
@@ -13205,8 +13238,8 @@ msgid "A Seller"
 msgstr "Un vânzător"
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "You don't have permission to view global language settings"
-msgstr "Nu aveți permisiunea de a vizualiza setările globale ale limbii"
+#~ msgid "You don't have permission to view global language settings"
+#~ msgstr "Nu aveți permisiunea de a vizualiza setările globale ale limbii"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "Return to the previous scope to finish your price changes."
@@ -13527,8 +13560,8 @@ msgstr "Nu s-a putut crea cheia API"
 
 #: src/lib/components/layout/scope-switcher.tsx
 #: src/lib/components/shared/store-colors-dialog.tsx
-msgid "Customize Store colors"
-msgstr "Personalizează culorile magazinului"
+#~ msgid "Customize Store colors"
+#~ msgstr "Personalizează culorile magazinului"
 
 #: src/app/routes/_authenticated/_product-variants/components/store-custom-fields.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
@@ -13703,8 +13736,8 @@ msgid "Successfully updated global settings"
 msgstr "Setările globale au fost actualizate cu succes"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-msgid "In a Seller scope, switch to a Store to see where this variant sells."
-msgstr "Într-un domeniu de vânzător, comută la un magazin pentru a vedea unde se vinde această variantă."
+#~ msgid "In a Seller scope, switch to a Store to see where this variant sells."
+#~ msgstr "Într-un domeniu de vânzător, comută la un magazin pentru a vedea unde se vinde această variantă."
 
 #: src/app/routes/_authenticated/_api-keys/api-keys_.$id.tsx
 msgid "Successfully updated API key"
