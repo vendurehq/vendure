@@ -11,27 +11,6 @@ import { VendureAdminClient } from '../../utils/vendure-admin-client.js';
 // These tests need a clean browser with no saved auth state
 test.use({ storageState: { cookies: [], origins: [] } });
 
-// The requests share one SQLite connection, so the server only forgets a signed-out session once the
-// open transactions of parallel tests have ended. The page gets the answer of its logout after that.
-async function answerLogoutOnceSessionEnded(page: Page) {
-    await page.route('**/admin-api**', async route => {
-        const request = route.request();
-        if (!request.postDataJSON()?.query?.includes('mutation LogOut')) {
-            return route.fallback();
-        }
-        const response = await route.fetch();
-        const getSessionError = async () => {
-            const currentUser = await page.request.post(request.url(), {
-                headers: { Authorization: request.headers().authorization },
-                data: { query: 'query { me { id } }' },
-            });
-            return (await currentUser.json()).errors?.[0]?.extensions?.code;
-        };
-        await expect.poll(getSessionError, { timeout: 15_000 }).toBe('FORBIDDEN');
-        await route.fulfill({ response });
-    });
-}
-
 test.describe('Login', () => {
     test('should display the login form', async ({ page }) => {
         const loginPage = new LoginPage(page);
@@ -183,7 +162,6 @@ test.describe('Administrator without access to any Store', () => {
         };
         const { context, page: adminPage, loginPage } = await newLoginPage(browser);
         try {
-            await answerLogoutOnceSessionEnded(adminPage);
             await loginPage.goto();
             await loginPage.login(administrator.emailAddress, password);
             await expect(adminPage).not.toHaveURL(/\/login/, { timeout: 15_000 });
@@ -530,7 +508,6 @@ test.describe('Stored user settings on login', () => {
             };
             const userPage = await context.newPage();
             const savedValues = await emulateUserSettingsStore(userPage, stores, () => currentUser);
-            await answerLogoutOnceSessionEnded(userPage);
             const loginPage = new LoginPage(userPage);
             await loginPage.goto();
             await loginPage.login(firstEmailAddress, password);
@@ -543,6 +520,18 @@ test.describe('Stored user settings on login', () => {
                 .click();
             await userPage.getByRole('menuitem', { name: 'Log out' }).click();
             await loginPage.expectVisible();
+
+            // The sign-in page sends no request with the token of the session that ended
+            const tokensUntilLogin: Array<string | undefined> = [];
+            userPage.on('request', request => {
+                if (request.url().includes('/admin-api')) {
+                    tokensUntilLogin.push(request.headers().authorization);
+                }
+            });
+            await userPage.reload();
+            await loginPage.expectVisible();
+            expect(tokensUntilLogin.length).toBeGreaterThan(0);
+            expect(tokensUntilLogin.filter(Boolean)).toEqual([]);
 
             const savedBeforeSecondLogin = savedValues.length;
             currentUser = 'second';

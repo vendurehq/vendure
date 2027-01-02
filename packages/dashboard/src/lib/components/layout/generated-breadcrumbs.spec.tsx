@@ -3,7 +3,11 @@ import { createRoot } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { setNavMenuConfig } from '../../framework/nav-menu/nav-menu-extensions.js';
+import {
+    type NavMenuItem,
+    type NavMenuSection,
+    setNavMenuConfig,
+} from '../../framework/nav-menu/nav-menu-extensions.js';
 import { buildDashboardUserContext } from '../../framework/user-context/dashboard-user-context.js';
 
 import { GeneratedBreadcrumbs } from './generated-breadcrumbs.js';
@@ -38,6 +42,17 @@ vi.mock('@/vdb/hooks/use-dashboard-user-context.js', () => {
         },
     };
 });
+
+// The rules have their own specs. Here the shop has no use for the entries in `unusedIds`.
+const unusedIds = vi.hoisted(() => new Set<string>());
+vi.mock('./use-shop-nav-menu.js', () => ({
+    useShopNavMenu: (menu: Array<NavMenuSection | NavMenuItem>) =>
+        menu.map(section =>
+            'items' in section
+                ? { ...section, items: section.items?.filter(item => !unusedIds.has(item.id)) }
+                : section,
+        ),
+}));
 
 vi.mock('@tanstack/react-router', () => {
     type LinkProps = React.ComponentProps<'a'> & { to: string; search?: Record<string, string> };
@@ -353,6 +368,17 @@ describe('GeneratedBreadcrumbs', () => {
             expect(options.map(option => option.textContent)).toEqual(['Facets', 'Items']);
             expect(options.map(option => option.getAttribute('href'))).toEqual(['/facets', '/items']);
             expect(options.map(option => option.getAttribute('aria-checked'))).toEqual(['false', 'true']);
+        });
+
+        it('leaves out the pages that the sidebar leaves out, except the current one', async () => {
+            unusedIds.add('facets');
+            show('success', '/items', [{ path: '/items', label: 'Items' }]);
+            const inMenu = (await openMenu()).map(option => option.textContent);
+            expect(inMenu).toContain('Items');
+            expect(inMenu).not.toContain('Facets');
+
+            show('success', '/facets', [{ path: '/facets', label: 'Facets' }]);
+            expect((await openMenu()).map(option => option.textContent)).toContain('Facets');
         });
 
         it('closes the menu when the page changes', async () => {

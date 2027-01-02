@@ -30,7 +30,7 @@ describe('api request headers', () => {
         return fetchMock.mock.calls[0][1].headers as Headers;
     }
 
-    it('sends the Store and Market of the stored scope, and no Channel token', async () => {
+    it('sends the Store of the stored scope, without a Market that was saved with it, and no Channel token', async () => {
         localStorage.setItem(
             LS_KEY_ACTIVE_SCOPE,
             JSON.stringify({ kind: 'STORE', storeId: '2', marketCode: 'ch' }),
@@ -39,7 +39,7 @@ describe('api request headers', () => {
         await api.query('query { ok }');
         const headers = sentHeaders();
         expect(headers.get(storeHeaderKey)).toBe('2');
-        expect(headers.get(marketCodeKey)).toBe('ch');
+        expect(headers.get(marketCodeKey)).toBeNull();
         expect(headers.get(sellerHeaderKey)).toBeNull();
         expect(headers.get('vendure-token')).toBeNull();
     });

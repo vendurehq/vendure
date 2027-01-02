@@ -1,12 +1,18 @@
 import { Trans } from '@lingui/react/macro';
 import {
+    ActionBarItem,
+    type AnyRoute,
     api,
     DashboardRouteDefinition,
+    type DashboardScope,
+    LocalScopeProvider,
     Page,
+    PageActionBar,
     PageBlock,
     PageLayout,
     PageTitle,
     PermissionGuard,
+    ScopeStorePicker,
     useQuery,
 } from '@vendure/dashboard';
 import { useState } from 'react';
@@ -18,6 +24,32 @@ import { emailOverviewQuery, EmailOverviewResult } from './email.graphql';
 
 function initialParam(name: string) {
     return new URLSearchParams(window.location.search).get(name) ?? undefined;
+}
+
+/** The scope of the `store` search param: the id of a Store, or `all` for all Stores. */
+function getPageScope(store: unknown): DashboardScope | undefined {
+    if (!store) {
+        return undefined;
+    }
+    return store === 'all' ? { kind: 'GLOBAL' } : { kind: 'STORE', storeId: String(store) };
+}
+
+/** The page works in the Store of its `store` search param, or where the administrator works. */
+function EmailsPageScope({ route }: Readonly<{ route: AnyRoute }>) {
+    const search = route.useSearch();
+    const navigate = route.useNavigate();
+    return (
+        <LocalScopeProvider
+            scope={getPageScope(search.store)}
+            onScopeChange={(scope: DashboardScope) =>
+                void navigate({
+                    search: { ...search, store: scope.kind === 'GLOBAL' ? 'all' : scope.storeId },
+                })
+            }
+        >
+            <EmailsPage />
+        </LocalScopeProvider>
+    );
 }
 
 function EmailsPage() {
@@ -43,6 +75,11 @@ function EmailsPage() {
             <PageTitle>
                 <Trans>Emails</Trans>
             </PageTitle>
+            <PageActionBar>
+                <ActionBarItem itemId="store-picker">
+                    <ScopeStorePicker />
+                </ActionBarItem>
+            </PageActionBar>
             <PermissionGuard requires={['ReadSettings']}>
                 <PageLayout>
                     <PageBlock column="side" blockId="email-list" title={<Trans>Emails</Trans>}>
@@ -93,5 +130,5 @@ export const emailsRoute: DashboardRouteDefinition = {
     },
     path: '/emails',
     loader: () => ({ breadcrumb: () => <Trans>Emails</Trans> }),
-    component: () => <EmailsPage />,
+    component: route => <EmailsPageScope route={route} />,
 };

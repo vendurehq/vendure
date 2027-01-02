@@ -842,6 +842,7 @@ function ProductVariantForm() {
                                             setGroupText(group, option.name);
                                         }
                                     }}
+                                    linkSearch={storeSearch}
                                     disabled={isReadOnly}
                                     invalid={
                                         !(optionTextByGroup[group.id] ?? '').trim() ||

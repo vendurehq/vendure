@@ -14,17 +14,20 @@ const colorClasses: Record<StoreColor, string> = {
 
 export function StoreIdentity({ color, className }: { color: StoreColor; className?: string }) {
     return (
-        <Avatar shape="square" className={className}>
-            <AvatarFallback>
-                <Store className="size-4" aria-hidden="true" />
-            </AvatarFallback>
+        // The sidebar button cuts off the overflow of an avatar, so the dot is next to it, not in it
+        <div className={cn('relative shrink-0', className)}>
+            <Avatar shape="square">
+                <AvatarFallback>
+                    <Store className="size-4" aria-hidden="true" />
+                </AvatarFallback>
+            </Avatar>
             <span
                 className={cn(
                     'absolute -bottom-1 -right-1 size-3.5 rounded-full border-2 border-background',
                     colorClasses[color],
                 )}
             />
-        </Avatar>
+        </div>
     );
 }
 

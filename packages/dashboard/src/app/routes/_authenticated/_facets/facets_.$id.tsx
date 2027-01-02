@@ -26,13 +26,17 @@ import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import type { UseFormReturn } from 'react-hook-form';
 import { toast } from 'sonner';
 
+import { PageStoreLabel } from '../../../common/page-store-label.js';
+import { StoreSearchScope, useLocalStoreSearch } from '../../../common/store-search-scope.js';
+import { getLocationStoreScope, storeSearchRouteOptions } from '../../../common/store-search.js';
+
 import { FacetValuesTable } from './components/facet-values-table.js';
 import { createFacetDocument, facetDetailDocument, updateFacetDocument } from './facets.graphql.js';
 
 const pageId = 'facet-detail';
 
 export const Route = createFileRoute('/_authenticated/_facets/facets_/$id')({
-    component: FacetDetailPage,
+    component: FacetDetailRoute,
     staticData: {
         pendingSkeleton: {
             pageId,
@@ -44,9 +48,11 @@ export const Route = createFileRoute('/_authenticated/_facets/facets_/$id')({
             ],
         },
     },
+    ...storeSearchRouteOptions,
     loader: detailPageRouteLoader({
         pageId,
         queryDocument: facetDetailDocument,
+        localScope: getLocationStoreScope,
         breadcrumb(isNew, entity) {
             return [
                 { path: '/facets', label: <Trans>Facets</Trans> },
@@ -57,9 +63,19 @@ export const Route = createFileRoute('/_authenticated/_facets/facets_/$id')({
     errorComponent: ({ error }) => <ErrorPage error={error} />,
 });
 
+/** The facet page reads and saves the facet in the Store of its `store` search param. */
+function FacetDetailRoute() {
+    return (
+        <StoreSearchScope>
+            <FacetDetailPage />
+        </StoreSearchScope>
+    );
+}
+
 function FacetDetailPage() {
     const params = Route.useParams();
     const navigate = useNavigate();
+    const storeSearch = useLocalStoreSearch();
     const creatingNewEntity = params.id === NEW_ENTITY_PATH;
     const { t } = useLingui();
 
@@ -96,7 +112,7 @@ function FacetDetailPage() {
             toast(creatingNewEntity ? t`Successfully created facet` : t`Successfully updated facet`);
             resetForm();
             if (creatingNewEntity) {
-                await navigate({ to: `../$id`, params: { id: data.id } });
+                await navigate({ to: `../$id`, params: { id: data.id }, search: storeSearch ?? {} });
             }
         },
         onError: err => {
@@ -112,6 +128,9 @@ function FacetDetailPage() {
         <Page pageId={pageId} form={form} submitHandler={submitHandler} entity={entity}>
             <PageTitle>{creatingNewEntity ? <Trans>New facet</Trans> : (entity?.name ?? '')}</PageTitle>
             <PageActionBar>
+                <ActionBarItem itemId="store-label">
+                    <PageStoreLabel />
+                </ActionBarItem>
                 <ActionBarItem itemId="save-button" requiresPermission={['UpdateProduct', 'UpdateCatalog']}>
                     <Button
                         type="submit"

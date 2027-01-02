@@ -26,6 +26,7 @@ import { useIsMobile } from '@/vdb/hooks/use-mobile.js';
 import { usePermissions } from '@/vdb/hooks/use-permissions.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
 import { useStoreColors } from '@/vdb/hooks/use-store-colors.js';
+import { useHasOnlyStore } from '@/vdb/hooks/use-store-count.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { TextLink } from '@vendure-io/ui/components/atoms/text-link';
@@ -68,13 +69,18 @@ export const Route = createFileRoute('/_authenticated/_stores/stores_/$id')({
         queryDocument: storeDetailDocument,
         breadcrumb(isNew, entity) {
             return [
-                { path: '/stores', label: <Trans>Stores</Trans> },
+                { path: '/stores', label: <StoresCrumb /> },
                 isNew ? <Trans>New Store</Trans> : <StoreCodeLabel code={entity?.code ?? ''} />,
             ];
         },
     }),
     errorComponent: ({ error }) => <ErrorPage error={error} />,
 });
+
+/** Named like the entry of the sidebar */
+function StoresCrumb() {
+    return useHasOnlyStore() ? <Trans>Store</Trans> : <Trans>Stores</Trans>;
+}
 
 // On a phone the action bar shows only the primary action, and /stores opens a sole Store
 // again, so the way back to the list moves into the page menu.
@@ -131,10 +137,26 @@ function StoreDetailPage() {
                     blockId="main-form"
                     description={
                         creatingNewEntity ? (
-                            <Trans>
-                                Create a Store for separate orders and teams. For a new web shop, app or till
-                                that shares them, add a Sales Channel to the existing Store.
-                            </Trans>
+                            <>
+                                <Trans>
+                                    Create a Store for separate orders and teams. For a new web shop, app or
+                                    till that shares them, add a Sales Channel to the existing Store.
+                                </Trans>
+                                {hasPermissions(['CreateSeller']) && (
+                                    <>
+                                        {' '}
+                                        <Trans>
+                                            To sell the products of another business in an existing Store,{' '}
+                                            <TextLink
+                                                render={<Link to="/sellers/$id" params={{ id: 'new' }} />}
+                                            >
+                                                add a Seller
+                                            </TextLink>
+                                            .
+                                        </Trans>
+                                    </>
+                                )}
+                            </>
                         ) : undefined
                     }
                 >
@@ -182,10 +204,28 @@ function StoreDetailPage() {
                                 label={<Trans>Customer pool</Trans>}
                                 description={
                                     creatingNewEntity ? (
-                                        <Trans>
-                                            Stores in the same pool share customer accounts. Leave blank for
-                                            the default pool or choose a separate pool before taking orders.
-                                        </Trans>
+                                        <>
+                                            <Trans>
+                                                Stores in the same pool share customer accounts. Leave blank
+                                                for the default pool or choose a separate pool before taking
+                                                orders.
+                                            </Trans>
+                                            {hasPermissions(['CreateCustomerPool']) && (
+                                                <>
+                                                    {' '}
+                                                    <TextLink
+                                                        render={
+                                                            <Link
+                                                                to="/customer-pools/$id"
+                                                                params={{ id: 'new' }}
+                                                            />
+                                                        }
+                                                    >
+                                                        <Trans>Create a customer pool</Trans>
+                                                    </TextLink>
+                                                </>
+                                            )}
+                                        </>
                                     ) : undefined
                                 }
                                 render={({ field }) => (

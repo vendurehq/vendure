@@ -37,6 +37,7 @@ import { useScopedApi } from '@/vdb/hooks/use-scoped-api.js';
 import { useServerConfig } from '@/vdb/hooks/use-server-config.js';
 import { getUserFacingErrorMessage } from '@/vdb/utils/api-error.js';
 import { getCustomerName } from '@/vdb/utils/customer-name.js';
+import { canSwitchScope } from '@/vdb/utils/scope.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
@@ -135,7 +136,7 @@ function CustomerDetail({ newOwner }: Readonly<{ newOwner: NewEntityOwner }>) {
     const navigate = useNavigate();
     const creatingNewEntity = params.id === NEW_ENTITY_PATH;
     const hasSeveralCustomerPools = (useServerConfig()?.customerPoolCount ?? 1) > 1;
-    const { store } = useScope();
+    const { store, coverage } = useScope();
     // With several customer pools, a Customer belongs to the pool of the Store it is created in.
     // Creating one in the default Store is rarely what is meant. A global administrator picks the
     // Store on the page instead.
@@ -291,10 +292,17 @@ function CustomerDetail({ newOwner }: Readonly<{ newOwner: NewEntityOwner }>) {
                     {creatingInDefaultCustomerBase && (
                         <Alert className="mb-4">
                             <AlertDescription>
-                                <Trans>
-                                    This customer will belong to the default Store's customer pool. To create
-                                    a customer for another storefront, switch to that Store first.
-                                </Trans>
+                                {canSwitchScope(coverage) ? (
+                                    <Trans>
+                                        This customer will belong to the default Store's customer pool. To
+                                        create a customer for another storefront, pick its Store under
+                                        "Working as" in the sidebar first.
+                                    </Trans>
+                                ) : (
+                                    <Trans>
+                                        This customer will belong to the default Store's customer pool.
+                                    </Trans>
+                                )}
                             </AlertDescription>
                         </Alert>
                     )}

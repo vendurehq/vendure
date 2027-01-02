@@ -21,6 +21,7 @@ import { Fragment } from 'react';
 
 import { headerGrid } from './header-grid.js';
 import { useResolvedNavMenu } from './use-resolved-nav-menu.js';
+import { useShopNavMenu } from './use-shop-nav-menu.js';
 
 export interface BreadcrumbPair {
     label: string | React.ReactElement;
@@ -71,6 +72,9 @@ type SectionCrumb = Crumb & {
     /** The page named like the section, e.g. "Products" in the Products section. */
     mainPagePath?: string;
 };
+
+const getSectionItems = (section: NavMenuSection | NavMenuItem | undefined) =>
+    section && 'items' in section ? (section.items ?? []) : [];
 
 const isBaseRoute = (p: string) => p === '' || p === `/`;
 
@@ -127,6 +131,7 @@ export function GeneratedBreadcrumbs() {
     const { i18n } = useLingui();
     const navMenuConfig = getNavMenuConfig();
     const resolvedMenu = useResolvedNavMenu(navMenuConfig.sections);
+    const shownMenu = useShopNavMenu(resolvedMenu);
     // The menu is open for the page it was opened on, so a navigation closes it.
     const [menuOpenPath, setMenuOpenPath] = React.useState<string>();
 
@@ -275,8 +280,15 @@ export function GeneratedBreadcrumbs() {
         return withSectionCrumb(pageCrumbs);
     }, [pageLoaded, pendingBreadcrumb, sectionCrumb, pageCrumbs, currentPath]);
     // The first crumb that is a page of the section switches between its pages.
-    const menuSection = resolvedMenu.find(section => section.id === sectionCrumb?.sectionId);
-    const menuPages = menuSection && 'items' in menuSection ? (menuSection.items ?? []) : [];
+    const isMenuSection = (section: NavMenuSection | NavMenuItem) => section.id === sectionCrumb?.sectionId;
+    const menuSection = resolvedMenu.find(isMenuSection);
+    // The pages that the sidebar lists. The current page is one of them, also when the sidebar leaves
+    // it out.
+    const sidebarPages = getSectionItems(shownMenu.find(isMenuSection));
+    const menuPages = getSectionItems(menuSection).flatMap(
+        page =>
+            sidebarPages.find(({ id }) => id === page.id) ?? (pathMatches(currentPath, page.url) ? page : []),
+    );
     const pageOfCrumb = ({ path, isSectionTitle }: Crumb) =>
         isSectionTitle
             ? undefined

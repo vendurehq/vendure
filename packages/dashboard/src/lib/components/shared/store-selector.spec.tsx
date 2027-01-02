@@ -108,4 +108,22 @@ describe('StoreSelector', () => {
         await act(async () => options()[2].click());
         expect(onChange).toHaveBeenCalledWith('3');
     });
+
+    it('takes the id and the error of a form field, and asks for a Store while none is picked', async () => {
+        const onChange = vi.fn();
+        render(
+            <StoreSelector variant="field" id="store" aria-invalid value={undefined} onChange={onChange} />,
+        );
+        expect(trigger().id).toBe('store');
+        expect(trigger().getAttribute('aria-invalid')).toBe('true');
+        expect(trigger().textContent).toBe('Choose a Store');
+        await open();
+        await act(async () => options()[1].click());
+        expect(onChange).toHaveBeenCalledWith('3');
+    });
+
+    it('shows only the name of the picked Store in a form field, which has its own label', () => {
+        render(<StoreSelector variant="field" value="2" onChange={vi.fn()} />);
+        expect(trigger().textContent).toBe('Store 2');
+    });
 });

@@ -7,6 +7,7 @@ import {
     ComboboxInput,
     ComboboxItem,
     ComboboxList,
+    ComboboxTrigger,
 } from '@/vdb/components/ui/combobox.js';
 import { useScopeLabels } from '@/vdb/hooks/use-scope-labels.js';
 import { useScopeStoreList } from '@/vdb/hooks/use-scope-lists.js';
@@ -37,6 +38,17 @@ export interface StoreSelectorProps {
     allStores?: { selected: boolean; onSelect: () => void };
     /** What the trigger names the picked Store. Defaults to "Store". */
     label?: ReactNode;
+    /**
+     * `button` (default) is a button for a toolbar, which has the label in it. `field` looks like
+     * the other fields of a form. It shows no label of its own, so give the form field one, as
+     * `FormFieldWrapper` does.
+     *
+     * @default 'button'
+     */
+    variant?: 'button' | 'field';
+    /** The id of the trigger, for the label of a form field. */
+    id?: string;
+    'aria-invalid'?: boolean;
 }
 
 /** An option of the picker: "All Stores", which `allStores` adds, or a Store. */
@@ -62,7 +74,15 @@ const itemKey = (item: StoreSelectorItem) => (item.kind === 'all' ? 'all-stores'
  * @docsPage StoreSelector
  * @since 4.0.0
  */
-export function StoreSelector({ value, onChange, allStores, label }: Readonly<StoreSelectorProps>) {
+export function StoreSelector({
+    value,
+    onChange,
+    allStores,
+    label,
+    variant = 'button',
+    id,
+    'aria-invalid': ariaInvalid,
+}: Readonly<StoreSelectorProps>) {
     const { t } = useLingui();
     const [open, setOpen] = useState(false);
     const [searchTerm, setSearchTerm] = useState('');
@@ -128,17 +148,36 @@ export function StoreSelector({ value, onChange, allStores, label }: Readonly<St
             isLoading={stores.isLoading || stores.isFetchingNextPage || searchTerm !== debouncedTerm}
             loadingLabel={t`Loading...`}
         >
-            <ComboboxPrimitive.Trigger
-                ref={anchor}
-                render={
-                    <Button variant="outline" type="button" className="gap-2" data-testid="store-picker" />
-                }
-            >
-                <span className="text-muted-foreground">{label ?? <Trans>Store</Trans>}</span>
-                <span className="max-w-40 truncate">{triggerLabel}</span>
-                <ChevronsUpDown className="h-4 w-4" />
-            </ComboboxPrimitive.Trigger>
-            <ComboboxContent anchor={anchor} className="w-72">
+            {variant === 'field' ? (
+                <ComboboxTrigger
+                    ref={anchor}
+                    id={id}
+                    aria-invalid={ariaInvalid}
+                    className="w-full"
+                    data-testid="store-picker"
+                    data-placeholder={triggerLabel === null ? '' : undefined}
+                >
+                    <span className="truncate">{triggerLabel ?? <Trans>Choose a Store</Trans>}</span>
+                </ComboboxTrigger>
+            ) : (
+                <ComboboxPrimitive.Trigger
+                    ref={anchor}
+                    id={id}
+                    render={
+                        <Button
+                            variant="outline"
+                            type="button"
+                            className="gap-2"
+                            data-testid="store-picker"
+                        />
+                    }
+                >
+                    <span className="text-muted-foreground">{label ?? <Trans>Store</Trans>}</span>
+                    <span className="max-w-40 truncate">{triggerLabel}</span>
+                    <ChevronsUpDown className="h-4 w-4" />
+                </ComboboxPrimitive.Trigger>
+            )}
+            <ComboboxContent anchor={anchor} className={variant === 'field' ? undefined : 'w-72'}>
                 <ComboboxInput
                     aria-label={t`Search Stores...`}
                     placeholder={t`Search Stores...`}

@@ -4,8 +4,9 @@ import { useLingui } from '@lingui/react/macro';
 
 /**
  * @description
- * Picks a Market of the active Store. Renders nothing unless the Store has more than one Market.
- * The data and actions come from {@link useMarketPicker}.
+ * Picks a Market of the page's Store. Renders nothing unless the page has a scope of its own (see
+ * {@link LocalScopeProvider}) and its Store has more than one Market. The data and actions come from
+ * {@link useMarketPicker}.
  *
  * @docsCategory components
  * @docsPage MarketPicker

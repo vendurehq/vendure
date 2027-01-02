@@ -2,19 +2,9 @@ import { expect, type Page, test } from '@playwright/test';
 
 import { BaseListPage } from '../../page-objects/list-page.base.js';
 import { withOwnSession } from '../../utils/own-session.js';
-import {
-    ScopeFixtures,
-    showOnlyDefaultStore,
-    startInAllStores,
-    startInStore,
-} from '../../utils/scope-fixtures.js';
+import { ScopeFixtures, showOnlyDefaultStore } from '../../utils/scope-fixtures.js';
 import { saveScreenshot } from '../../utils/screenshot.js';
-import {
-    addStoreFilter,
-    expectNoStoreFilter,
-    openNewStoreFilter,
-    storeFilterChip,
-} from '../../utils/store-filter.js';
+import { addStoreFilter, expectNoStoreFilter } from '../../utils/store-filter.js';
 
 const LISTS = [
     { path: '/products', title: 'Products', storeColumn: 'Stores' },
@@ -36,7 +26,6 @@ const headers = async (page: Page) =>
 test.describe('the Store filter of the lists', () => {
     test('a shop with one Store has no Store filter and no Store column', async ({ browser }) => {
         await withOwnSession(browser, async page => {
-            await startInAllStores(page);
             await showOnlyDefaultStore(page);
             for (const list of LISTS) {
                 await test.step(list.title, async () => {
@@ -60,7 +49,6 @@ test.describe('the Store filter of the lists', () => {
         try {
             await fixtures.createStore(`store-filter-${Date.now()}`);
             await withOwnSession(browser, async page => {
-                await startInAllStores(page);
                 for (const list of LISTS) {
                     await test.step(list.title, async () => {
                         await openList(page, list);
@@ -86,7 +74,6 @@ test.describe('the Store filter of the lists', () => {
         try {
             await fixtures.createStore(`store-filter-clear-${Date.now()}`);
             await withOwnSession(browser, async page => {
-                await startInAllStores(page);
                 const filters = JSON.stringify([{ id: 'enabled', value: { eq: true } }]);
                 await page.goto(`/products?${new URLSearchParams({ filters })}`);
                 await addStoreFilter(page, 'default-store');
@@ -95,30 +82,6 @@ test.describe('the Store filter of the lists', () => {
                 await page.getByRole('button', { name: 'Clear filters' }).click();
                 await expect(page.locator('[data-slot="chip-edit"]')).toHaveCount(0);
                 await expect(page).not.toHaveURL(/[?&]store=/);
-            });
-        } finally {
-            await fixtures.cleanUp();
-        }
-    });
-
-    test('offers "All Stores" while the Dashboard works in one Store', async ({ browser }) => {
-        const fixtures = await ScopeFixtures.open(browser);
-        try {
-            const storeCode = `store-filter-in-${Date.now()}`;
-            const storeId = await fixtures.createStore(storeCode);
-            await withOwnSession(browser, async page => {
-                await startInStore(page, storeId);
-                await openList(page, LISTS[0]);
-                await expect(storeFilterChip(page)).toHaveCount(0);
-                await openNewStoreFilter(page);
-                await expect(page.getByRole('option', { name: 'default-store', exact: true })).toBeVisible();
-                // The list shows this Store already
-                await expect(page.getByRole('option', { name: storeCode, exact: true })).toHaveCount(0);
-
-                await page.getByRole('option', { name: 'All Stores', exact: true }).click();
-                await expect(storeFilterChip(page)).toContainText('All Stores');
-                await expect(page).toHaveURL(/[?&]store=all\b/);
-                await expect.poll(() => headers(page), { timeout: 15_000 }).toContain('Stores');
             });
         } finally {
             await fixtures.cleanUp();

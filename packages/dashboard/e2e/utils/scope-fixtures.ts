@@ -341,21 +341,24 @@ export class ScopeFixtures {
 }
 
 /**
- * Makes every page load of the page start in the Store scope of the Store, for an administrator who
- * works in that Store. To show a page of the shared admin in a Store, open it with the `store` search
- * param instead. Call it before the first navigation. The session becomes active in the Store, so use
- * it with withOwnSession for a Store which is deleted afterwards.
+ * Makes every page load of the page start in the Store, for an administrator of several Stores who
+ * works in that one. A global administrator always works in all Stores: open a page in a Store with
+ * the `store` search param instead. Call it before the first navigation. The session becomes active
+ * in the Store, so use it with withOwnSession for a Store which is deleted afterwards.
  */
 export async function startInStore(page: Page, storeId: string) {
-    await startInScope(page, { kind: 'STORE', storeId });
-}
-
-/**
- * Makes every page load of the page start in the All Stores scope, as a switch to it would. Call
- * it before the first navigation.
- */
-export async function startInAllStores(page: Page) {
-    await startInScope(page, { kind: 'GLOBAL' });
+    await page.addInitScript(
+        ({ key, settingsKey, activeScope }) => {
+            localStorage.setItem(key, JSON.stringify(activeScope));
+            const settings = JSON.parse(localStorage.getItem(settingsKey) ?? '{}');
+            localStorage.setItem(settingsKey, JSON.stringify({ ...settings, activeScope }));
+        },
+        {
+            key: LS_KEY_ACTIVE_SCOPE,
+            settingsKey: LS_KEY_USER_SETTINGS,
+            activeScope: { kind: 'STORE', storeId },
+        },
+    );
 }
 
 /**
@@ -363,12 +366,22 @@ export async function startInAllStores(page: Page) {
  * Store and only the Seller that every server has, and a request in All Stores works in the default
  * Store. The Stores and Sellers which other tests create and delete meanwhile then change nothing for
  * the page. Call it before the first navigation.
+ *
+ * Returns the numbers that decide which pages the sidebar shows. A test can change them, and the page
+ * gets them when it asks for them again.
  */
 export async function showOnlyDefaultStore(page: Page) {
+    const scopeSummary = {
+        storeCount: 1,
+        marketCount: 1,
+        salesChannelCount: 1,
+        sellerCount: 1,
+        priceListCount: 0,
+    };
     await page.route('**/admin-api**', async route => {
         const request = route.request();
         const body = request.postData() ?? '';
-        if (body.includes('query ScopeStores(')) {
+        if (/query (ScopeStores|ScopeStoreOptions)\(/.test(body)) {
             const { query, variables } = JSON.parse(body);
             const options = { ...variables.options, filter: { id: { eq: DEFAULT_STORE_ID } } };
             return route.fallback({ postData: { query, variables: { options } } });
@@ -378,36 +391,26 @@ export async function showOnlyDefaultStore(page: Page) {
             const options = { ...variables.options, filter: { id: { eq: DEFAULT_SELLER_ID } } };
             return route.fallback({ postData: { query, variables: { options } } });
         }
-        return route.fallback({ headers: { 'vendure-store': DEFAULT_STORE_ID, ...request.headers() } });
+        if (body.includes('query ScopeSummary')) {
+            return route.fulfill({ json: { data: { scopeSummary } } });
+        }
+        const headers = { 'vendure-store': DEFAULT_STORE_ID, ...request.headers() };
+        if (body.includes('query ActiveScope') && !request.headers()['vendure-store']) {
+            try {
+                const response = await route.fetch({ headers });
+                const json = await response.json();
+                if (json.data) {
+                    // All Stores, also when there is only one
+                    json.data.activeScope.isGlobal = true;
+                }
+                return await route.fulfill({ response, json });
+            } catch (error) {
+                // The test can end, and close the page, before the answer is here
+                if (/has been closed|Test ended/.test(String(error))) return;
+                throw error;
+            }
+        }
+        return route.fallback({ headers });
     });
-}
-
-async function startInScope(page: Page, scope: { kind: 'GLOBAL' } | { kind: 'STORE'; storeId: string }) {
-    await page.addInitScript(
-        ({ key, settingsKey, activeScope }) => {
-            localStorage.setItem(key, JSON.stringify(activeScope));
-            const settings = JSON.parse(localStorage.getItem(settingsKey) ?? '{}');
-            localStorage.setItem(settingsKey, JSON.stringify({ ...settings, activeScope }));
-        },
-        { key: LS_KEY_ACTIVE_SCOPE, settingsKey: LS_KEY_USER_SETTINGS, activeScope: scope },
-    );
-}
-
-/**
- * Makes `scope` the active scope of the Dashboard in the page, as the scope switcher saves it,
- * and reloads the page.
- */
-export async function setDashboardScope(
-    page: Page,
-    scope: { kind: 'GLOBAL' | 'STORE' | 'SELLER'; storeId?: string; sellerId?: string },
-) {
-    await page.evaluate(
-        ({ key, settingsKey, value }) => {
-            localStorage.setItem(key, JSON.stringify(value));
-            const settings = JSON.parse(localStorage.getItem(settingsKey) ?? '{}');
-            localStorage.setItem(settingsKey, JSON.stringify({ ...settings, activeScope: value }));
-        },
-        { key: LS_KEY_ACTIVE_SCOPE, settingsKey: LS_KEY_USER_SETTINGS, value: scope },
-    );
-    await page.reload();
+    return scopeSummary;
 }

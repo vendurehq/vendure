@@ -66,7 +66,7 @@ Requires `VENDURE_SCENARIO=b2b-pricing-visibility` (`B2bScenarioPlugin`). Exerci
 - **Admin**: `sales-rep@vendure.local` (read-only PriceLists + Draft Orders + `ImpersonateCustomer`)
 
 ### `readiness-and-scale`
-Combines misconfigured Stores (`broken-store` with ERRORs + WARNINGs; `warning-only-store` with `ready: true` and WARNINGs only) with 18 healthy regional Stores (`21` Stores total across 3 CustomerPools, 12 Sellers) and multi-store ScopeSwitcher RBAC.
+Combines misconfigured Stores (`broken-store` with ERRORs + WARNINGs; `warning-only-store` with `ready: true` and WARNINGs only) with 18 healthy regional Stores (`21` Stores total across 3 CustomerPools, 12 Sellers) and staff who work in several Stores.
 
 - **`broken-store`** (tokens `broken-store-token`, `broken-kiosk-token`): Store-owned unrated `Switzerland (Unrated)` CH Zone (`store.tax.no-rate`, `store.tax.inclusive-rate-unknown`), `Empty Shipping Zone` (`store.zone.no-enabled-country`), `Clashing Seller Ltd` LISTED unpriced listing + `SUMMER20` clash, disjoint stock locations, missing payment/shipping/CHF prices
 - **`warning-only-store`** (`ready: true`): `taxCountryCode: 'US'` outside EU default zone, inverted `warning-rising-qty` tier (`store.price-rises-with-quantity`), `SUMMER20` clash with priced Seller listing

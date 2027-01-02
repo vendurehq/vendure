@@ -86,14 +86,16 @@ export function VariantAvailability({
 }: Readonly<VariantAvailabilityProps>) {
     const availability = useVariantAvailability(variantId, buyer, firstStoreIds);
     const [showAll, setShowAll] = useState(false);
+    // A Seller has no Store to pick, unless the administrator has a role in a Store too
+    const hasStores = useScope().stores.items.length > 0;
     if (availability.unavailable === 'seller') {
         return (
             <EmptyState
                 size="sm"
                 icon={<Store />}
-                title={<Trans>In a Seller scope, switch to a Store to see where this variant sells.</Trans>}
+                title={<Trans>A Seller can't see where this variant sells.</Trans>}
             >
-                <PickAStorePrompt message={<Trans>Pick a Store to see purchasable status</Trans>} />
+                {hasStores && <PickAStorePrompt message={<Trans>Pick a Store to see it</Trans>} />}
             </EmptyState>
         );
     }

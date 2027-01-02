@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test';
 import path from 'node:path';
 
+import { withOwnSession } from '../../utils/own-session.js';
+import { saveScreenshot } from '../../utils/screenshot.js';
 import { VendureAdminClient } from '../../utils/vendure-admin-client.js';
 
 test.describe('Profile', () => {
@@ -64,6 +66,39 @@ test.describe('Profile', () => {
 
         await page.getByRole('button', { name: 'Remove' }).click();
         await expect(sidebarAvatar).toHaveCount(0);
+    });
+
+    // Its own session, as the language is saved in the settings of the administrator's browser
+    test('should save the default content language, which lists and pages then use', async ({ browser }) => {
+        await withOwnSession(browser, async page => {
+            // Languages of the installation, which no other test sees
+            await page.route('**/admin-api**', async route => {
+                const response = await route.fetch();
+                const body = await response.text();
+                if (!body.includes('"availableLanguages"')) {
+                    return route.fulfill({ response });
+                }
+                const json = JSON.parse(body);
+                json.data.globalSettings.availableLanguages = ['en', 'de'];
+                return route.fulfill({ response, json });
+            });
+            await page.goto('/profile');
+            const select = page.getByTestId('default-content-language-select');
+            await expect(select).toContainText('English');
+            await saveScreenshot(page, 'profile-content-language');
+            await select.click();
+            await page.getByRole('option', { name: 'German' }).click();
+            await expect(select).toContainText('German');
+
+            const listRequest = page.waitForRequest(request =>
+                (request.postData() ?? '').includes('ProductList'),
+            );
+            await page.goto('/products');
+            expect(new URL((await listRequest).url()).searchParams.get('languageCode')).toBe('de');
+
+            await page.goto('/profile');
+            await expect(select).toContainText('German');
+        });
     });
 
     // #5037 — an admin without UpdateAdministrator permission must still be able to

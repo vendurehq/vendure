@@ -25,11 +25,16 @@ export type {
  * Market of the Store. The Dashboard sends it with every Admin API request as the Store, Seller and
  * Market headers.
  *
+ * An administrator whose global role assignments grant everything they may do always works in the
+ * global scope, and `setScope()` changes it only on a page with a scope of its own. See
+ * {@link LocalScopeProvider}.
+ *
  * @example
  * ```tsx
  * const { scope, store, market, setScope } = useScope();
  *
  * const currencyCode = market?.currencyCode;
+ * // On a page with a scope of its own
  * setScope({ kind: 'STORE', storeId: '2' });
  * ```
  *

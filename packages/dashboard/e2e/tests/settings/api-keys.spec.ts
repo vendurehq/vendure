@@ -3,7 +3,6 @@ import { type Page, expect, test } from '@playwright/test';
 import { BaseDetailPage } from '../../page-objects/detail-page.base.js';
 import { BaseListPage } from '../../page-objects/list-page.base.js';
 import { expectPopupClosed } from '../../utils/base-ui-popups.js';
-import { startInAllStores } from '../../utils/scope-fixtures.js';
 
 // API keys have a role assignment builder and a one-time secret dialog on create,
 // so they don't fit the standard CRUD factory.
@@ -29,7 +28,6 @@ test.describe('API keys', () => {
 
     // API keys are granted roles per scope via roleAssignments
     test('should create an API key with a role for all Stores', async ({ page }) => {
-        await startInAllStores(page);
         const dp = detailPage(page);
         await dp.gotoNew();
         await dp.expectNewPageLoaded();

@@ -2,7 +2,7 @@ import { expect, Page, test } from '@playwright/test';
 
 import { LoginPage } from '../../page-objects/login-page.js';
 import { withOwnSession } from '../../utils/own-session.js';
-import { ScopeFixtures, showOnlyDefaultStore, startInAllStores } from '../../utils/scope-fixtures.js';
+import { ScopeFixtures, showOnlyDefaultStore } from '../../utils/scope-fixtures.js';
 import { saveScreenshot } from '../../utils/screenshot.js';
 import { VendureAdminClient } from '../../utils/vendure-admin-client.js';
 
@@ -384,7 +384,6 @@ test.describe('Store of Home', () => {
 
     test('shows the Stores side by side, and the picked one below', async ({ browser }) => {
         await withOwnSession(browser, async page => {
-            await startInAllStores(page);
             await mockReadinessPerStore(page);
             await mockStoreSummaries(page);
             await page.goto(`/?store=${defaultStoreId}`);
@@ -403,8 +402,6 @@ test.describe('Store of Home', () => {
             await expect(page.getByTestId('home-store')).toContainText(storeCode);
             await expect(checklist).toContainText(`Finding of Store ${storeId}`, { timeout: 10_000 });
             expect((await pickedStoreRequest).headers()['vendure-store']).toBe(storeId);
-            // The Dashboard stays on All Stores
-            await expect(page.getByTestId('scope-switcher')).not.toContainText(storeCode);
             await saveScreenshot(page, 'oss-2005-6-home-picked-store');
 
             // A link or a reload keeps the Store
@@ -419,7 +416,6 @@ test.describe('Store of Home', () => {
     }) => {
         await withOwnSession(browser, async page => {
             await page.setViewportSize({ width: 390, height: 844 });
-            await startInAllStores(page);
             await mockStoreSummaries(page);
             await page.goto('/');
             await expect(selectedRow(page)).toHaveCount(1);
@@ -433,11 +429,9 @@ test.describe('Store of Home', () => {
         browser,
     }) => {
         await withOwnSession(browser, async page => {
-            await startInAllStores(page);
             await mockReadinessPerStore(page);
             const firstRequest = widgetRequest(page);
             await page.goto('/');
-            await expect(page.getByTestId('scope-switcher')).toContainText('All Stores');
             await expect(page.getByTestId('setup-checklist')).toContainText(
                 `Finding of Store ${defaultStoreId}`,
                 { timeout: 10_000 },

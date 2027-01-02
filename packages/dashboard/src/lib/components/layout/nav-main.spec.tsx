@@ -91,6 +91,17 @@ vi.mock('@/vdb/hooks/use-dashboard-user-context.js', () => ({
     useDashboardUserContext: useDashboardUserContextMock,
 }));
 
+// The rules have their own specs. Here the shop has no use for the entries in `unusedIds`.
+const unusedIds = vi.hoisted(() => new Set<string>());
+vi.mock('./use-shop-nav-menu.js', () => ({
+    useShopNavMenu: (menu: Array<NavMenuSection | NavMenuItem>) =>
+        menu.map(section =>
+            'items' in section
+                ? { ...section, items: section.items?.filter(item => !unusedIds.has(item.id)) }
+                : section,
+        ),
+}));
+
 vi.mock('@tanstack/react-router', () => ({
     useRouter: () => ({ basepath: '' }),
     useRouterState: () => ({
@@ -180,6 +191,7 @@ describe('NavMain', () => {
         hasPermissionsMock.mockReset();
         hasPermissionsMock.mockReturnValue(true);
         resetNavMenuWarnings();
+        unusedIds.clear();
     });
 
     // With no isVisible predicate anywhere, NavMain renders exactly the entries a
@@ -364,6 +376,14 @@ describe('NavMain', () => {
             expect(main).toContain('>Settings<');
             expect(main).not.toContain('>Administration<');
             expect(main).not.toContain('>Job Queue<');
+        });
+
+        it('shows the Settings level on a page which it leaves out while the shop is small', () => {
+            unusedIds.add('stores');
+            routerStateMock.pathname = '/stores/1';
+            const markup = render(adminConfig());
+            expect(markup).toContain('data-level="settings"');
+            expect(getRenderedNavIds(markup)).not.toContain('stores');
         });
 
         it('lists the Settings pages by group, built-in groups first', () => {

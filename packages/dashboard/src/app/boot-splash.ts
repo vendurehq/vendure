@@ -12,6 +12,7 @@ export function removeBootSplash() {
     document.getElementById('boot-splash')?.remove();
     document.documentElement.removeAttribute('data-boot-shell');
     document.documentElement.removeAttribute('data-boot-filters');
+    document.documentElement.removeAttribute('data-boot-switcher');
 }
 
 /**
@@ -34,13 +35,15 @@ export function removeBootSplashWhenResolved(router: Pick<AnyRouter, 'state' | '
 
 /**
  * What the boot screen of `index.html` needs to draw the app shell: the base
- * path of the app, the text direction of the display language, and the number
- * of Insights filters that extensions register.
+ * path of the app, the text direction of the display language, the number of
+ * Insights filters that extensions register, and whether the sidebar shows
+ * "Working as".
  */
 export interface BootShellHint {
     base: string;
     dir: 'ltr' | 'rtl';
     filters: number;
+    switcher: boolean;
 }
 
 /**
@@ -52,12 +55,11 @@ export interface BootShellHint {
 export function rememberBootShell(
     status: AuthContext['status'],
     basepath: string,
-    dir: BootShellHint['dir'],
-    filters: number,
+    { dir, filters, switcher }: Omit<BootShellHint, 'base'>,
 ) {
     try {
         if (status === 'authenticated') {
-            const hint: BootShellHint = { base: basepath.replace(/\/+$/, ''), dir, filters };
+            const hint: BootShellHint = { base: basepath.replace(/\/+$/, ''), dir, filters, switcher };
             localStorage.setItem(LS_KEY_BOOT_SHELL, JSON.stringify(hint));
         } else if (status === 'unauthenticated') {
             localStorage.removeItem(LS_KEY_BOOT_SHELL);

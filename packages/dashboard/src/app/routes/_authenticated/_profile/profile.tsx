@@ -5,6 +5,7 @@ import { Badge } from '@/vdb/components/ui/badge.js';
 import { Button } from '@/vdb/components/ui/button.js';
 import { Input } from '@/vdb/components/ui/input.js';
 import { PasswordInput } from '@/vdb/components/ui/password-input.js';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/vdb/components/ui/select.js';
 import { extendDetailFormQuery } from '@/vdb/framework/document-extension/extend-detail-form-query.js';
 import { addCustomFields } from '@/vdb/framework/document-introspection/add-custom-fields.js';
 import { ActionBarItem } from '@/vdb/framework/layout-engine/action-bar-item-wrapper.js';
@@ -20,6 +21,7 @@ import {
 import { getDetailQueryOptions, useDetailPage } from '@/vdb/framework/page/use-detail-page.js';
 import { api } from '@/vdb/graphql/api.js';
 import { useAuth } from '@/vdb/hooks/use-auth.js';
+import { useContentLanguages } from '@/vdb/hooks/use-content-languages.js';
 import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
 import {
     AdministratorAvatar as AdministratorAvatarData,
@@ -75,6 +77,7 @@ function ProfilePage() {
     const { t } = useLingui();
     const { formatDate } = useLocalFormat();
     const { refreshCurrentUser, user } = useAuth();
+    const hasContentLanguageChoice = useContentLanguages().languages.length > 1;
     const queryClient = useQueryClient();
 
     const avatarMutation = useMutation({
@@ -242,8 +245,55 @@ function ProfilePage() {
                         ))}
                     </div>
                 </PageBlock>
+                {hasContentLanguageChoice ? (
+                    <PageBlock
+                        column="side"
+                        blockId="content-language"
+                        title={<Trans>Content language</Trans>}
+                        description={
+                            <Trans>
+                                Lists and pages show names and descriptions in this language. You can pick
+                                another one on a page.
+                            </Trans>
+                        }
+                    >
+                        <DefaultContentLanguageSelect />
+                    </PageBlock>
+                ) : null}
                 <CustomFieldsPageBlock column="main" entityType="Administrator" control={form.control} />
             </PageLayout>
         </Page>
+    );
+}
+
+/** The administrator's default content language. It is a user setting, so it is saved at once. */
+function DefaultContentLanguageSelect() {
+    const { t } = useLingui();
+    const { languages, defaultContentLanguage, setDefaultContentLanguage } = useContentLanguages();
+    return (
+        <Select
+            items={Object.fromEntries(languages.map(({ code, label }) => [code, label]))}
+            value={defaultContentLanguage}
+            onValueChange={value => {
+                if (value != null) {
+                    setDefaultContentLanguage(value);
+                }
+            }}
+        >
+            <SelectTrigger
+                className="w-full"
+                aria-label={t`Content language`}
+                data-testid="default-content-language-select"
+            >
+                <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+                {languages.map(({ code, label }) => (
+                    <SelectItem key={code} value={code}>
+                        {label}
+                    </SelectItem>
+                ))}
+            </SelectContent>
+        </Select>
     );
 }

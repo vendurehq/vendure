@@ -40,6 +40,7 @@ import {
 import { useNavigationChord } from './use-navigation-chord.js';
 import { useNavigationShortcuts } from './use-navigation-shortcuts.js';
 import { useResolvedNavMenu } from './use-resolved-nav-menu.js';
+import { useShopNavMenu } from './use-shop-nav-menu.js';
 
 /**
  * Escapes special regex characters in a string to be used as a literal pattern
@@ -307,6 +308,7 @@ function SettingsLevelContent({
 export function NavMain({ items }: Readonly<{ items: Array<NavMenuSection | NavMenuItem> }>) {
     const router = useRouter();
     const resolved = useResolvedNavMenu(items);
+    const shown = useShopNavMenu(resolved);
     const routerState = useRouterState();
     const { t, i18n } = useLingui();
     const { state: sidebarState, isMobile, setOpenMobile, open, setOpen } = useSidebar();
@@ -359,25 +361,30 @@ export function NavMain({ items }: Readonly<{ items: Array<NavMenuSection | NavM
         return activeTopSections;
     });
 
-    const topSections = React.useMemo(() => resolved.filter(s => s.placement === 'top'), [resolved]);
+    const topSections = React.useMemo(() => shown.filter(s => s.placement === 'top'), [shown]);
 
     // Every `bottom` entry, built-in or from a plugin, is a page of the Settings level. The main
     // level shows one Settings entry for them.
     const settingsGroups = React.useMemo(
         () =>
             getSettingsLevelGroups(
-                resolved.filter(s => s.placement === 'bottom'),
+                shown.filter(s => s.placement === 'bottom'),
                 items,
             ),
-        [resolved, items],
+        [shown, items],
     );
     const settingsLanding = getSettingsLandingItem(settingsGroups);
     const settingsSection = resolved.find(s => s.id === BUILT_IN_NAV_SECTION_IDS.Settings);
     const settingsTitle = i18n.t(settingsSection?.title ?? 'Settings');
     const SettingsIcon = settingsSection?.icon ?? Settings2;
-    // The Settings level shows on every page it lists, detail pages included. It matches on the
-    // resolved entries, so a page the admin may not see in the sidebar does not open it.
-    const inSettings = settingsGroups.some(group => group.entries.some(({ item }) => isPathActive(item.url)));
+    // The Settings level shows on every page it lists, detail pages included, and on those it leaves
+    // out while the shop is small. It matches on the resolved entries, so a page the admin may not see
+    // does not open it.
+    const inSettings = resolved.some(
+        entry =>
+            entry.placement === 'bottom' &&
+            ('url' in entry ? [entry] : (entry.items ?? [])).some(item => isPathActive(item.url)),
+    );
     const settingsEntryItem = React.useMemo(
         () => getSettingsEntryItem(settingsGroups, settingsSection?.title),
         [settingsGroups, settingsSection],

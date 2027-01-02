@@ -100,6 +100,7 @@ describe('LocalScopeProvider', () => {
             canUseGlobal: false,
             coverage: getScopeCoverage(twoStoreAdmin),
             setScope: vi.fn(),
+            isScopeFixed: false,
             setMarket: vi.fn(),
             stores: {} as ScopeContextValue['stores'],
             sellers: {} as ScopeContextValue['sellers'],
@@ -151,6 +152,7 @@ describe('LocalScopeProvider', () => {
         expect(seen?.scope).toEqual({
             ...outer,
             setScope: expect.any(Function),
+            isScopeFixed: true,
             setMarket: expect.any(Function),
         });
         expect(seen?.scope.setScope).not.toBe(outer.setScope);
@@ -163,6 +165,16 @@ describe('LocalScopeProvider', () => {
         expect(seen?.local).toBeUndefined();
         expectDashboardScopeWithPageSetters();
         expect(apiQueryMock).not.toHaveBeenCalled();
+    });
+
+    it('says whether the page can change its scope, whatever the Dashboard around it can', async () => {
+        outer.isScopeFixed = true;
+        await render({ scope: undefined, onScopeChange: vi.fn() });
+        expect(seen?.scope.isScopeFixed).toBe(false);
+
+        outer.isScopeFixed = false;
+        await render({ scope: { kind: 'STORE', storeId: '1' } });
+        expect(seen?.scope.isScopeFixed).toBe(true);
     });
 
     // OSS-2005 — a table without a Store of its own works in the Store of the page around it

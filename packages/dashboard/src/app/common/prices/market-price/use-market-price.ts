@@ -291,6 +291,8 @@ export function useMarketPrice(editor: VariantPriceEditor, open: boolean) {
                 { input: marketPriceListInput(at, marketCode) },
                 headers,
             );
+            // Sent without a `useMutation`, so the sidebar does not learn of the first price list by itself
+            void queryClient.invalidateQueries({ queryKey: ['scopeSummary'] });
             return createPriceList.id;
         } catch (error) {
             const fresh = await loadState(at);

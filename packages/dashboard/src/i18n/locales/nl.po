@@ -321,8 +321,8 @@ msgstr "Bij het verwijderen van de voorraad wordt ook voorraad verwijderd die aa
 
 #: src/lib/components/layout/content-language-menu.tsx
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Manage Languages"
-msgstr "Talen beheren"
+#~ msgid "Manage Languages"
+#~ msgstr "Talen beheren"
 
 #. placeholder {0}: progress.completed
 #. placeholder {1}: progress.total
@@ -1016,8 +1016,8 @@ msgid "Choose a password to finish setting up your administrator account."
 msgstr "Kies een wachtwoord om het instellen van uw beheerdersaccount te voltooien."
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "You don't have permission to view Market settings"
-msgstr "U hebt geen rechten om de marktinstellingen te bekijken"
+#~ msgid "You don't have permission to view Market settings"
+#~ msgstr "U hebt geen rechten om de marktinstellingen te bekijken"
 
 #: src/lib/framework/dashboard-widget/latest-orders-widget/index.tsx
 msgid "Could not load orders"
@@ -1189,7 +1189,6 @@ msgid "Default billing"
 msgstr "Standaardfactuuradres"
 
 #: src/app/common/role-assignment/scope-picker.tsx
-#: src/app/common/store-filter/store-faceted-filter.tsx
 #: src/app/common/store-filter/use-stores-column.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 #: src/lib/components/shared/owner-label.tsx
@@ -1944,6 +1943,11 @@ msgstr "Openbaar"
 msgid "No listings"
 msgstr "Geen vermeldingen"
 
+#: src/app/routes/_authenticated/_profile/profile.tsx
+#: src/app/routes/_authenticated/_profile/profile.tsx
+msgid "Content language"
+msgstr "Taal van de inhoud"
+
 #. placeholder {0}: formatCurrency(refund.totalRefundableAmount, order.currencyCode)
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "(max: {0})"
@@ -2048,8 +2052,8 @@ msgstr "Niet in deze markt"
 #~ msgstr "Hetzelfde als in <0/>"
 
 #: src/lib/components/layout/content-language-menu.tsx
-msgid "Content:"
-msgstr "Inhoud:"
+#~ msgid "Content:"
+#~ msgstr "Inhoud:"
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
@@ -2403,8 +2407,8 @@ msgid "No products found"
 msgstr "Geen producten gevonden"
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Configure available languages for your Stores"
-msgstr "Beschikbare talen voor uw winkels instellen"
+#~ msgid "Configure available languages for your Stores"
+#~ msgstr "Beschikbare talen voor uw winkels instellen"
 
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-column-header.tsx
 msgid "{markets, plural, one {# Market} other {# Markets}} in {stores, plural, one {# Store} other {# Stores}}"
@@ -2873,6 +2877,10 @@ msgstr "Vermeldingen laden mislukt"
 msgid "Stock threshold"
 msgstr "Voorraaddrempel"
 
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+msgid "Create a customer pool"
+msgstr "Klantenbestand maken"
+
 #~ msgid "Inherit from global settings"
 #~ msgstr "Overnemen van globale instellingen"
 
@@ -2908,8 +2916,8 @@ msgid "incl. {rate}% tax ({country})"
 msgstr "incl. {rate}% belasting ({country})"
 
 #: src/lib/components/layout/scope-switcher.tsx
-msgid "Add Store"
-msgstr "Winkel toevoegen"
+#~ msgid "Add Store"
+#~ msgstr "Winkel toevoegen"
 
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 msgid "Off"
@@ -3193,6 +3201,10 @@ msgstr "Alle beheerders"
 #: src/lib/components/shared/asset/asset-preview.tsx
 msgid "Edit focal point"
 msgstr "Focuspunt bewerken"
+
+#: src/app/routes/_authenticated/_sales-channels/sales-channels.tsx
+msgid "{salesChannels, plural, one {# Sales Channel} other {# Sales Channels}}"
+msgstr "{salesChannels, plural, one {# verkoopkanaal} other {# verkoopkanalen}}"
 
 #~ msgid "No sellers found"
 #~ msgstr "Geen verkopers gevonden"
@@ -3713,8 +3725,8 @@ msgid "The deletion applies to every Store."
 msgstr "De verwijdering geldt voor alle winkels."
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Loading global settings..."
-msgstr "Globale instellingen laden..."
+#~ msgid "Loading global settings..."
+#~ msgstr "Globale instellingen laden..."
 
 #: src/lib/components/layout/nav-projects.tsx
 msgid "Share Project"
@@ -3877,7 +3889,6 @@ msgstr "Prijslijsten zoeken…"
 #: src/lib/components/data-table/data-table-filter-dialog.tsx
 #: src/lib/components/data-table/views-sheet.tsx
 #: src/lib/components/data-table/views-sheet.tsx
-#: src/lib/components/layout/manage-languages-dialog.tsx
 #: src/lib/components/shared/asset/asset-focal-point-editor.tsx
 #: src/lib/components/shared/asset/asset-picker-dialog.tsx
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
@@ -3987,6 +3998,7 @@ msgstr "Vermeldingen"
 
 #: src/app/common/prices/market-price/set-market-price.tsx
 #: src/app/routes/_authenticated/_orders/orders.tsx
+#: src/lib/components/shared/store-selector.tsx
 msgid "Choose a Store"
 msgstr "Kies een winkel"
 
@@ -5610,8 +5622,8 @@ msgid "Global Settings"
 msgstr "Globale instellingen"
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Market Languages"
-msgstr "Talen van de markt"
+#~ msgid "Market Languages"
+#~ msgstr "Talen van de markt"
 
 #: src/lib/components/login/forgot-password-form.tsx
 msgid "Forgot your password?"
@@ -5900,6 +5912,10 @@ msgstr "Facetwaarden toevoegen"
 #: src/app/common/prices/market-price/market-price-preview.tsx
 msgid "New Market price"
 msgstr "Nieuwe marktprijs"
+
+#: src/app/routes/_authenticated/_profile/profile.tsx
+msgid "Lists and pages show names and descriptions in this language. You can pick another one on a page."
+msgstr "Lijsten en pagina's tonen namen en beschrijvingen in deze taal. Op een pagina kunt u een andere taal kiezen."
 
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #~ msgid "The sales channel offers only these products and variants."
@@ -6297,8 +6313,8 @@ msgid "Failed to remove countries from zone"
 msgstr "Verwijderen van landen uit zone mislukt"
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
-msgid "This customer will belong to the default Store's customer pool. To create a customer for another storefront, switch to that Store first."
-msgstr "Deze klant wordt opgenomen in het klantenbestand van de standaardwinkel. Schakel eerst over naar de juiste winkel als u voor een andere webwinkel een klant wilt aanmaken."
+#~ msgid "This customer will belong to the default Store's customer pool. To create a customer for another storefront, switch to that Store first."
+#~ msgstr "Deze klant wordt opgenomen in het klantenbestand van de standaardwinkel. Schakel eerst over naar de juiste winkel als u voor een andere webwinkel een klant wilt aanmaken."
 
 #: src/app/routes/_authenticated/_promotions/components/promotion-bulk-actions.tsx
 msgid "promotions"
@@ -6321,6 +6337,10 @@ msgstr "Gisteren"
 
 #~ msgid "Option name"
 #~ msgstr "Optienaam"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "A Seller can't see where this variant sells."
+msgstr "Een verkoper kan niet zien waar deze variant verkocht wordt."
 
 #: src/app/routes/_authenticated/_roles/components/role-bulk-actions.tsx
 msgid "roles"
@@ -6592,7 +6612,6 @@ msgid "Preview for a guest"
 msgstr "Voorbeeld voor een gast"
 
 #: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
-#: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Save Changes"
 msgstr "Wijzigingen opslaan"
 
@@ -6691,8 +6710,8 @@ msgstr "Selecteer een of meer winkels waar u {count, plural, one {# geselecteerd
 #~ msgstr ""
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "No global languages configured"
-msgstr "Geen globale talen geconfigureerd"
+#~ msgid "No global languages configured"
+#~ msgstr "Geen globale talen geconfigureerd"
 
 #: src/lib/components/data-table/data-table-views-tabs.tsx
 msgid "View options"
@@ -6731,8 +6750,8 @@ msgid "Password reset verified"
 msgstr "Wachtwoordherstel geverifieerd"
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "These languages will be available for all Stores to use"
-msgstr "Deze talen worden beschikbaar voor alle winkels"
+#~ msgid "These languages will be available for all Stores to use"
+#~ msgstr "Deze talen worden beschikbaar voor alle winkels"
 
 #: src/app/routes/_authenticated/_option-groups/components/option-group-bulk-actions.tsx
 msgid "option groups"
@@ -7957,8 +7976,8 @@ msgid "Excludes tax, as the Market’s prices do."
 msgstr "Exclusief belasting, zoals de prijzen van de markt."
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Select Available Languages"
-msgstr "Selecteer beschikbare talen"
+#~ msgid "Select Available Languages"
+#~ msgstr "Selecteer beschikbare talen"
 
 #: src/app/common/prices/edit-prices-bulk-action.tsx
 #: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
@@ -8082,6 +8101,10 @@ msgstr "groter dan"
 msgid "Metrics Widget"
 msgstr "Statistieken-widget"
 
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+msgid "To sell the products of another business in an existing Store, <0>add a Seller</0>."
+msgstr "Als u producten van een ander bedrijf in een bestaande winkel wilt verkopen, <0>voegt u een verkoper toe</0>."
+
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 msgid "Retrying"
 msgstr "Opnieuw proberen"
@@ -8110,6 +8133,7 @@ msgstr "Belastingregel"
 msgid "Refund pending"
 msgstr "Restitutie in behandeling"
 
+#: src/app/routes/_authenticated/_markets/markets.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-column-header.tsx
 msgid "{markets, plural, one {# Market} other {# Markets}}"
 msgstr "{markets, plural, one {# markt} other {# markten}}"
@@ -8175,8 +8199,8 @@ msgid "Another price in this save failed."
 msgstr "Een andere prijs in deze opslag kon niet worden opgeslagen."
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Select from globally available languages for this Market"
-msgstr "Selecteer voor deze markt talen uit de algemeen beschikbare talen"
+#~ msgid "Select from globally available languages for this Market"
+#~ msgstr "Selecteer voor deze markt talen uit de algemeen beschikbare talen"
 
 #: src/app/routes/_authenticated/_profile/profile.tsx
 msgid "Your image is cropped to fit wherever it appears."
@@ -8369,7 +8393,7 @@ msgstr "Geen resultaten gevonden."
 #: src/app/common/page-store-label.tsx
 #: src/app/common/prices/market-price/set-market-price.tsx
 #: src/app/common/store-filter/use-store-filter.ts
-#: src/app/common/store-settings-page/settings-page-store-label.tsx
+#: src/app/common/store-settings-page/settings-page-store-field.tsx
 #: src/app/routes/_authenticated/_customer-groups/customer-groups_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_listings/components/new-listing-dialog.tsx
@@ -8379,7 +8403,6 @@ msgstr "Geen resultaten gevonden."
 #: src/app/routes/_authenticated/_orders/orders.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 #: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
-#: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_sellers/components/seller-listings-block.tsx
 #: src/app/routes/_authenticated/_system/settings-store.tsx
@@ -9327,6 +9350,10 @@ msgstr "Lay-out bewerken"
 msgid "This link is invalid or has expired"
 msgstr "Deze link is ongeldig of verlopen"
 
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+msgid "This customer will belong to the default Store's customer pool."
+msgstr "Deze klant wordt opgenomen in het klantenbestand van de standaardwinkel."
+
 #: src/lib/components/shared/custom-fields-form.tsx
 msgid "Each Store has its own value. You can set it after you save."
 msgstr "Elke winkel heeft een eigen waarde. Je kunt deze instellen nadat je hebt opgeslagen."
@@ -9576,8 +9603,8 @@ msgid "Search Markets..."
 msgstr "Markten zoeken..."
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Available Languages"
-msgstr "Beschikbare talen"
+#~ msgid "Available Languages"
+#~ msgstr "Beschikbare talen"
 
 #: src/lib/components/shared/history-timeline/history-note-entry.tsx
 msgid "Note actions"
@@ -9870,6 +9897,10 @@ msgstr "{shownStores} van {totalStores} winkels worden getoond."
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
 msgid "New option group"
 msgstr "Nieuwe optiegroep"
+
+#: src/lib/components/shared/custom-fields-form.tsx
+msgid "Each Store has its own value. You can't edit it on this page."
+msgstr "Elke winkel heeft een eigen waarde. U kunt deze op deze pagina niet bewerken."
 
 #~ msgid "Last updated {0}"
 #~ msgstr "Laatst bijgewerkt {0}"
@@ -10221,6 +10252,10 @@ msgstr "Prijs van {variantName} in {listName}"
 #: src/app/routes/_authenticated/_customer-pools/hooks/use-customer-pool-detail.ts
 msgid "Successfully updated customer pool"
 msgstr "Klantenbestand bijgewerkt"
+
+#: src/lib/components/layout/scope-switcher.tsx
+msgid "Working as"
+msgstr "Werken als"
 
 #: src/app/routes/_authenticated/_stock-locations/components/delete-stock-locations-dialog.tsx
 msgid "Delete stock locations"
@@ -10985,6 +11020,7 @@ msgstr "Voorraadlocaties"
 
 #. js-lingui-explicit-id
 #: src/lib/components/layout/settings-level.ts
+#: src/lib/components/layout/use-shop-nav-menu.ts
 msgid "Store"
 msgstr "Winkel"
 
@@ -11169,8 +11205,8 @@ msgid "Connect a web shop, app or till that shares this Store's orders and team.
 msgstr "Koppel een webwinkel, app of kassa die de bestellingen en het team van deze winkel deelt."
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Failed to load global settings"
-msgstr "Globale instellingen laden mislukt"
+#~ msgid "Failed to load global settings"
+#~ msgstr "Globale instellingen laden mislukt"
 
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
@@ -11322,8 +11358,8 @@ msgstr "Winkelvermelding bijwerken mislukt: {0}"
 #~ msgstr ""
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Default Language"
-msgstr "Standaardtaal"
+#~ msgid "Default Language"
+#~ msgstr "Standaardtaal"
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
@@ -11374,8 +11410,8 @@ msgid "Search collections..."
 msgstr "Collecties zoeken..."
 
 #: src/lib/components/shared/store-colors-dialog.tsx
-msgid "Use a shared color marker to make Stores easier to recognize."
-msgstr "Gebruik een gedeelde kleurmarkering om winkels beter te herkennen."
+#~ msgid "Use a shared color marker to make Stores easier to recognize."
+#~ msgstr "Gebruik een gedeelde kleurmarkering om winkels beter te herkennen."
 
 #: src/lib/components/login/accept-invite-form.tsx
 msgid "This invite link is invalid or has expired"
@@ -12282,6 +12318,10 @@ msgstr "Taal"
 msgid "Visible to"
 msgstr "Zichtbaar voor"
 
+#: src/app/routes/_authenticated/_product-variants/components/add-variant-price.tsx
+msgid "For a sale or a group of customers, <0>create a price list</0>."
+msgstr "Voor een uitverkoop of een groep klanten <0>maakt u een prijslijst</0>."
+
 #: src/app/routes/_authenticated/_listings/listings.tsx
 msgid "My listings"
 msgstr "Mijn vermeldingen"
@@ -12414,8 +12454,8 @@ msgid "Roles and role assignments of a deleted Seller are also deleted."
 msgstr "Rollen en roltoewijzingen van een verwijderde verkoper worden ook verwijderd."
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Global Languages"
-msgstr "Globale talen"
+#~ msgid "Global Languages"
+#~ msgstr "Globale talen"
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
@@ -12734,6 +12774,10 @@ msgstr "Set bijgewerkt"
 msgid "Add filters to preview the collection contents."
 msgstr "Voeg filters toe om een voorbeeld van de collectie-inhoud te bekijken."
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "Pick a Store to see it"
+msgstr "Kies een winkel om dit te bekijken"
+
 #~ msgid "Product Option Group"
 #~ msgstr "Productoptiegroep"
 
@@ -12906,6 +12950,10 @@ msgstr "promoties"
 msgid "Add quantity tier"
 msgstr "Staffel toevoegen"
 
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+msgid "This customer will belong to the default Store's customer pool. To create a customer for another storefront, pick its Store under \"Working as\" in the sidebar first."
+msgstr "Deze klant wordt opgenomen in het klantenbestand van de standaardwinkel. Als u voor een andere webwinkel een klant wilt aanmaken, kiest u eerst de winkel onder 'Werken als' in de zijbalk."
+
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 #: src/app/routes/_authenticated/_products/components/product-variants-table.tsx
 #~ msgid "Pick a Store to see stock"
@@ -13074,8 +13122,8 @@ msgid "greater than or equal"
 msgstr "groter dan of gelijk aan"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-msgid "Pick a Store to see purchasable status"
-msgstr "Kies een winkel om te zien of deze te koop is"
+#~ msgid "Pick a Store to see purchasable status"
+#~ msgstr "Kies een winkel om te zien of deze te koop is"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #~ msgid "Sets the stock level at which this variant is considered to be out of stock. Using a negative value enables backorder support."
@@ -13109,7 +13157,6 @@ msgstr "Vraag een winkelbeheerder te controleren op ontbrekende prijzen."
 #~ msgstr "{count, plural, one {# kanaal} other {# kanalen}}"
 
 #: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
-#: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Saving..."
 msgstr "Opslaan..."
 
@@ -13350,8 +13397,8 @@ msgid "A Seller"
 msgstr "Een verkoper"
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "You don't have permission to view global language settings"
-msgstr "U heeft geen toestemming om globale taalinstellingen te bekijken"
+#~ msgid "You don't have permission to view global language settings"
+#~ msgstr "U heeft geen toestemming om globale taalinstellingen te bekijken"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "Return to the previous scope to finish your price changes."
@@ -13675,8 +13722,8 @@ msgstr "Aanmaken van API Key mislukt"
 
 #: src/lib/components/layout/scope-switcher.tsx
 #: src/lib/components/shared/store-colors-dialog.tsx
-msgid "Customize Store colors"
-msgstr "Winkelkleuren aanpassen"
+#~ msgid "Customize Store colors"
+#~ msgstr "Winkelkleuren aanpassen"
 
 #: src/app/routes/_authenticated/_product-variants/components/store-custom-fields.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
@@ -13851,8 +13898,8 @@ msgid "Successfully updated global settings"
 msgstr "Globale instellingen succesvol bijgewerkt"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-msgid "In a Seller scope, switch to a Store to see where this variant sells."
-msgstr "Schakel in een verkopersbereik over naar een winkel om te zien waar deze variant verkocht wordt."
+#~ msgid "In a Seller scope, switch to a Store to see where this variant sells."
+#~ msgstr "Schakel in een verkopersbereik over naar een winkel om te zien waar deze variant verkocht wordt."
 
 #: src/app/routes/_authenticated/_api-keys/api-keys_.$id.tsx
 msgid "Successfully updated API key"

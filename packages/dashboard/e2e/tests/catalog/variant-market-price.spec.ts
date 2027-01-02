@@ -2,7 +2,7 @@ import { type Browser, type BrowserContextOptions, expect, type Page, test } fro
 
 import { LoginPage } from '../../page-objects/login-page.js';
 import { chooseOption } from '../../utils/base-ui-popups.js';
-import { ScopeFixtures, startInAllStores } from '../../utils/scope-fixtures.js';
+import { ScopeFixtures } from '../../utils/scope-fixtures.js';
 import { saveScreenshot } from '../../utils/screenshot.js';
 
 /**
@@ -114,7 +114,6 @@ test.describe('Market price of a variant', () => {
         const context = await browser.newContext({ storageState: ownSession });
         try {
             const page = await context.newPage();
-            await startInAllStores(page);
             await run(page);
         } finally {
             await context.close();
@@ -269,7 +268,6 @@ test.describe('Market price of a variant', () => {
     });
 
     test.beforeEach(async ({ page }) => {
-        await startInAllStores(page);
         page.on('request', request => {
             if (request.url().includes('/admin-api') && request.method() === 'POST') {
                 requests.push(request.postData() ?? '');

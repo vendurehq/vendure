@@ -1,12 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 import { withOwnSession } from '../../utils/own-session.js';
-import {
-    E2E_ADMIN_PASSWORD,
-    ScopeFixtures,
-    startInAllStores,
-    startInStore,
-} from '../../utils/scope-fixtures.js';
+import { E2E_ADMIN_PASSWORD, ScopeFixtures, startInStore } from '../../utils/scope-fixtures.js';
 import { saveScreenshot } from '../../utils/screenshot.js';
 import {
     addStoreFilter,
@@ -132,7 +127,6 @@ test.describe('Listings', () => {
                 await withOwnSession(
                     browser,
                     async storePage => {
-                        await startInStore(storePage, storeId);
                         await storePage.goto('/listings');
                         await expect(
                             storePage.getByRole('heading', { name: 'Listings', exact: true }),
@@ -177,7 +171,6 @@ test.describe('Listings', () => {
 
             await test.step('Visiting a Store first does not persist its hidden columns into All Stores', async () => {
                 await withOwnSession(browser, async page => {
-                    await startInAllStores(page);
                     await page.goto(`/listings?store=${storeId}`);
                     await expect(page.getByRole('heading', { name: 'Listings', exact: true })).toBeVisible({
                         timeout: 15_000,
@@ -222,7 +215,6 @@ test.describe('Listings', () => {
             }
 
             await withOwnSession(browser, async page => {
-                await startInAllStores(page);
                 await page.goto(`/listings?store=${defaultStoreId}`);
                 await expect(page.getByRole('heading', { name: 'Listings', exact: true })).toBeVisible({
                     timeout: 15_000,
@@ -237,7 +229,7 @@ test.describe('Listings', () => {
                 await expect(rows).toHaveCount(1, { timeout: 15_000 });
                 await expect(page.locator('thead th').filter({ hasText: /^Store$/ })).toHaveCount(0);
 
-                // The approval runs in the Store of the filter, while the Dashboard stays on All Stores
+                // The approval runs in the Store of the filter, while the Dashboard works in all Stores
                 const approval = page.waitForRequest(
                     request =>
                         request.url().includes('/admin-api') &&
@@ -246,7 +238,7 @@ test.describe('Listings', () => {
                 await rows.getByRole('button', { name: 'Approve' }).click();
                 expect((await approval).headers()['vendure-store']).toBe(storeId);
                 await expect(rows.getByTestId('listing-status-listed')).toBeVisible({ timeout: 10_000 });
-                await expect(page.getByTestId('scope-switcher')).not.toContainText(storeCode);
+                await expect(page.getByTestId('scope-switcher')).toHaveCount(0);
                 await saveScreenshot(page, 'oss-2005-7b-listings-picked-store');
 
                 await removeStoreFilter(page);

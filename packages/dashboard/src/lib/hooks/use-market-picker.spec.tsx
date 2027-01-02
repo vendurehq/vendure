@@ -20,8 +20,9 @@ import { useMarketPicker } from './use-market-picker.js';
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 async function renderMarketPicker() {
+    let isVisible = false;
     function Probe() {
-        useMarketPicker();
+        isVisible = useMarketPicker().isVisible;
         return null;
     }
     const queryClient = new QueryClient();
@@ -33,12 +34,14 @@ async function renderMarketPicker() {
             </QueryClientProvider>,
         ),
     );
+    // The answer of the query renders in a task of its own
+    await act(async () => new Promise(resolve => setTimeout(resolve, 0)));
     const queryKeys = queryClient
         .getQueryCache()
         .getAll()
         .map(query => query.queryKey);
     act(() => root.unmount());
-    return { queryKeys };
+    return { queryKeys, isVisible };
 }
 
 // OSS-2005 — a page can work in a Store the Dashboard's scope can't read, such as the Store of a
@@ -65,5 +68,17 @@ describe('useMarketPicker()', () => {
         expect(mocks.query.mock.calls[0][2]).toEqual({ 'vendure-store': '3' });
         // The page's key keeps its Markets apart from those the Dashboard's scope reads
         expect(queryKeys).toEqual([['storeMarkets', '3', 'local-scope:STORE:3']]);
+    });
+
+    it('is visible for a Store with several Markets, on a page with a scope of its own only', async () => {
+        const markets = [{ code: 'de' }, { code: 'ch' }];
+        mocks.query.mockResolvedValue({ store: { markets: { items: markets } } });
+        expect((await renderMarketPicker()).isVisible).toBe(false);
+
+        mocks.localScope = { requestHeaders: {}, queryKey: 'local-scope:STORE:3' };
+        expect((await renderMarketPicker()).isVisible).toBe(true);
+
+        mocks.query.mockResolvedValue({ store: { markets: { items: markets.slice(1) } } });
+        expect((await renderMarketPicker()).isVisible).toBe(false);
     });
 });

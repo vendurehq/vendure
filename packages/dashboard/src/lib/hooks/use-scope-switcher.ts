@@ -3,7 +3,7 @@ import { useAuth } from '@/vdb/hooks/use-auth.js';
 import { useScopeSellerList, useScopeStoreList } from '@/vdb/hooks/use-scope-lists.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
 import type { ScopeSeller, ScopeStore } from '@/vdb/providers/scope-provider.js';
-import { DashboardScope, getScopeKey } from '@/vdb/utils/scope.js';
+import { canSwitchScope, DashboardScope, getScopeKey } from '@/vdb/utils/scope.js';
 import { useLingui } from '@lingui/react/macro';
 import { useDebounce } from '@uidotdev/usehooks';
 import { useCallback, useMemo, useState } from 'react';
@@ -57,10 +57,12 @@ export interface ScopeSwitcherGroup {
 
 /**
  * @description
- * The data and actions of the scope switcher, without rendering: "All Stores" for an
- * administrator with a global role assignment, the Stores and the Sellers they cover in two paged
- * groups, one search term for both, and the label of the active scope. `isHidden` is true when the
- * administrator reaches one scope only, so there is nothing to switch to.
+ * The data and actions of the scope switcher, without rendering: the Stores and the Sellers the
+ * administrator covers in two paged groups, one search term for both, and the label of the active
+ * scope. `isHidden` is true when there is nothing to switch to: for an administrator whose global
+ * role assignments grant everything they may do, who always works in all Stores, and for one who
+ * reaches a single Store or Seller. `allStores` is the option for all Stores, for an administrator
+ * with a global role assignment who may do more in some Store or for some Seller.
  *
  * The groups are lists of their own, so a search doesn't filter the scope state's lists. The
  * search is sent to the server once the term has not changed for 250ms.
@@ -71,7 +73,7 @@ export interface ScopeSwitcherGroup {
  */
 export function useScopeSwitcher() {
     const { t } = useLingui();
-    const { scope, store, seller, canUseGlobal, coverage, setScope } = useScope();
+    const { scope, store, seller, coverage, setScope } = useScope();
     const { isAuthenticated } = useAuth();
     const activeKey = getOptionKey(scope);
     const [searchTerm, setSearchTerm] = useState('');
@@ -97,8 +99,8 @@ export function useScopeSwitcher() {
     );
 
     const allStores = useMemo(
-        () => (canUseGlobal ? toOption({ kind: 'GLOBAL' }, t`All Stores`) : undefined),
-        [canUseGlobal, toOption, t],
+        () => (coverage.global ? toOption({ kind: 'GLOBAL' }, t`All Stores`) : undefined),
+        [coverage.global, toOption, t],
     );
 
     const storeGroup = useMemo<ScopeSwitcherGroup>(
@@ -125,8 +127,7 @@ export function useScopeSwitcher() {
         [sellers, toOption],
     );
 
-    // A global admin can always switch, at least between "All Stores" and a Store
-    const isHidden = !coverage.global && coverage.storeIds.length + coverage.sellerIds.length <= 1;
+    const isHidden = !canSwitchScope(coverage);
 
     let activeLabel = '';
     if (scope?.kind === 'GLOBAL') {

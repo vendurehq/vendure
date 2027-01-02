@@ -27,6 +27,10 @@ import { useRef, useState, type FormEvent } from 'react';
 import type { UseFormReturn } from 'react-hook-form';
 import { toast } from 'sonner';
 
+import { PageStoreLabel } from '../../../common/page-store-label.js';
+import { StoreSearchScope } from '../../../common/store-search-scope.js';
+import { getLocationStoreScope, storeSearchRouteOptions } from '../../../common/store-search.js';
+
 import { assetDetailDocument, assetUpdateDocument } from './assets.graphql.js';
 import { AssetTagsEditor } from './components/asset-tags-editor.js';
 
@@ -47,7 +51,7 @@ function hasConflictingExtension(name: string | null | undefined, sourceExtensio
 }
 
 export const Route = createFileRoute('/_authenticated/_assets/assets_/$id')({
-    component: AssetDetailPage,
+    component: AssetDetailRoute,
     staticData: {
         pendingSkeleton: {
             pageId,
@@ -61,9 +65,11 @@ export const Route = createFileRoute('/_authenticated/_assets/assets_/$id')({
             ],
         },
     },
+    ...storeSearchRouteOptions,
     loader: detailPageRouteLoader({
         pageId,
         queryDocument: assetDetailDocument,
+        localScope: getLocationStoreScope,
         breadcrumb(isNew, entity) {
             return [
                 { path: '/assets', label: <Trans>Assets</Trans> },
@@ -73,6 +79,15 @@ export const Route = createFileRoute('/_authenticated/_assets/assets_/$id')({
     }),
     errorComponent: ({ error }) => <ErrorPage error={error} />,
 });
+
+/** The asset page reads and saves the asset in the Store of its `store` search param. */
+function AssetDetailRoute() {
+    return (
+        <StoreSearchScope>
+            <AssetDetailPage />
+        </StoreSearchScope>
+    );
+}
 
 function AssetDetailPage() {
     const params = Route.useParams();
@@ -167,6 +182,9 @@ function AssetDetailPage() {
                 <Trans>Edit asset</Trans>
             </PageTitle>
             <PageActionBar>
+                <ActionBarItem itemId="store-label">
+                    <PageStoreLabel />
+                </ActionBarItem>
                 <ActionBarItem itemId="save-button" requiresPermission={['UpdateCatalog', 'UpdateAsset']}>
                     <Button type="submit" disabled={!form.formState.isDirty || isPending}>
                         <Trans>Update</Trans>

@@ -19,7 +19,13 @@ vi.mock('@/vdb/hooks/use-user-settings.js', () => ({ useUserSettings: useUserSet
 
 import { useScope } from '../hooks/use-scope.js';
 
-import { ScopeContextValue, ScopeProvider } from './scope-provider.js';
+import {
+    changesScopeSummary,
+    refreshScope,
+    SCOPE_MAX_AGE_MS,
+    ScopeContextValue,
+    ScopeProvider,
+} from './scope-provider.js';
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -73,6 +79,8 @@ describe('ScopeProvider', () => {
      */
     let failingStores: Record<string, unknown>;
     let activeScopeCalls: number;
+    /** The Store in which All Stores works, as the server does it in an installation with one Store. */
+    let onlyStoreId: string | undefined;
     /** The ids of the Stores the installation has. */
     let storeIds: string[];
     /**
@@ -88,6 +96,7 @@ describe('ScopeProvider', () => {
         settings = {};
         failingStores = {};
         activeScopeCalls = 0;
+        onlyStoreId = undefined;
         storeIds = ['1', '2', '3'];
         refuseWithoutScope = false;
         setActiveScope.mockReset();
@@ -122,10 +131,11 @@ describe('ScopeProvider', () => {
                 if (failureKey && failingStores[failureKey]) {
                     throw failingStores[failureKey];
                 }
+                const storeId = scope?.storeId ?? onlyStoreId;
                 return {
                     activeScope: {
                         isGlobal: scope?.kind === 'GLOBAL',
-                        store: scope?.storeId ? store(scope.storeId) : null,
+                        store: storeId ? store(storeId) : null,
                         market: null,
                         seller: null,
                     },
@@ -225,62 +235,59 @@ describe('ScopeProvider', () => {
         expect(setActiveScope).toHaveBeenCalledWith({ kind: 'STORE', storeId: '1' });
     });
 
-    // A scope with a Store is never global on the server, also for the default Store
-    // Orders, metrics, Promotions and payment methods are those of a Store
-    it('chooses the first Store for a global admin with no saved scope', async () => {
+    it('always works in the global scope for a global admin, also with a saved Store', async () => {
         asGlobalAdmin();
-        await render();
-        await settleOn('1');
-        expect(storedScope()).toEqual({ kind: 'STORE', storeId: '1' });
-        expect(setActiveScope).toHaveBeenCalledWith({ kind: 'STORE', storeId: '1' });
-    });
-
-    it("keeps a global admin's saved Store", async () => {
-        asGlobalAdmin();
-        settings = { activeScope: { kind: 'STORE', storeId: '2' } };
-        await render();
-        await settleOn('2');
-    });
-
-    // The server gives a global context the only Store; a request which names it is not global
-    it('reads the active Channel of a Dashboard before 4.0.0 as the global scope with a single Store', async () => {
-        asGlobalAdmin();
-        storeIds = ['1'];
-        settings = { activeChannelId: '1' };
+        localStorage.setItem(LS_KEY_ACTIVE_SCOPE, JSON.stringify({ kind: 'STORE', storeId: '3' }));
+        settings = { activeScope: { kind: 'STORE', storeId: '2' }, activeChannelId: '1' };
         await render();
         await settleOnGlobal();
         expect(storedScope()).toEqual({ kind: 'GLOBAL' });
-        expect(setActiveScope).toHaveBeenCalledWith({ kind: 'GLOBAL' });
+        await waitUntil(() => expect(setActiveScope).toHaveBeenCalledWith({ kind: 'GLOBAL' }));
+        expect(result?.isScopeFixed).toBe(true);
     });
 
-    it('keeps the Store scope this Dashboard saved, also with a single Store', async () => {
-        asGlobalAdmin();
-        storeIds = ['1'];
-        settings = { activeScope: { kind: 'STORE', storeId: '1' } };
+    // The global scope would hide what only their Store role allows
+    it('lets a global admin who may do more in a Store choose where they work', async () => {
+        useAuthMock.mockReturnValue({
+            scopes: { ...globalAdmin, stores: [{ storeId: '2', permissions: ['ReadOrder', 'UpdateOrder'] }] },
+            isAuthenticated: true,
+            refreshCurrentUser: vi.fn(),
+        });
         await render();
-        await settleOn('1');
+        await settleOnGlobal();
+        expect(result?.isScopeFixed).toBe(false);
+        await act(async () => result?.setScope({ kind: 'STORE', storeId: '2' }));
+        await settleOn('2');
+        await act(async () => result?.setScope({ kind: 'GLOBAL' }));
+        await settleOnGlobal();
     });
 
-    it('keeps the active Channel of a global admin as a Store once there are several Stores', async () => {
+    it('sends the first requests of a global admin in the global scope, before the settings are read', async () => {
         asGlobalAdmin();
-        storeIds = ['1', '2'];
-        settings = { activeChannelId: '1' };
+        useUserSettingsMock.mockReturnValue({ settings: {}, settingsReady: false, setActiveScope });
+        localStorage.setItem(LS_KEY_ACTIVE_SCOPE, JSON.stringify({ kind: 'STORE', storeId: '3' }));
         await render();
-        await settleOn('1');
+        await settleOnGlobal();
+        expect(setActiveScope).not.toHaveBeenCalled();
+    });
+
+    it('keeps a global admin in the global scope when an extension sets another one, with a warning', async () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        asGlobalAdmin();
+        await render();
+        await settleOnGlobal();
+
+        await act(async () => result?.setScope({ kind: 'STORE', storeId: '2' }));
+        expect(storedScope()).toEqual({ kind: 'GLOBAL' });
+        expect(warn).toHaveBeenCalledTimes(1);
+
+        await act(async () => result?.setScope({ kind: 'GLOBAL' }));
+        expect(warn).toHaveBeenCalledTimes(1);
+        warn.mockRestore();
     });
 
     it('keeps the Store scope of an admin without a global role, whatever the number of Stores', async () => {
         storeIds = ['1'];
-        await render();
-        await settleOn('1');
-        expect(storedScope()).toEqual({ kind: 'STORE', storeId: '1' });
-    });
-
-    it('falls back to the first Store when the saved Store of a global admin was deleted', async () => {
-        asGlobalAdmin();
-        failingStores = { '9': { extensions: { code: 'ENTITY_NOT_FOUND' } } };
-        localStorage.setItem(LS_KEY_ACTIVE_SCOPE, JSON.stringify({ kind: 'STORE', storeId: '9' }));
-        settings = { activeScope: { kind: 'STORE', storeId: '9' } };
         await render();
         await settleOn('1');
         expect(storedScope()).toEqual({ kind: 'STORE', storeId: '1' });
@@ -320,6 +327,101 @@ describe('ScopeProvider', () => {
         });
         expect(result?.scope).toEqual({ kind: 'STORE', storeId: '2' });
         expect(storedScope()).toEqual({ kind: 'STORE', storeId: '2' });
+    });
+
+    it.each([
+        ['createMarket', true],
+        ['deletePriceLists', true],
+        ['deleteStore', true],
+        ['updateMarket', false],
+        ['createStockLocation', false],
+    ])('knows whether %s changes the numbers of the shop', (mutation, expected) => {
+        expect(changesScopeSummary({ [mutation]: { id: '1' } })).toBe(expected);
+        expect(changesScopeSummary(undefined)).toBe(false);
+    });
+
+    describe('refreshScope', () => {
+        let now: number;
+        let renders: ScopeContextValue[];
+
+        beforeEach(async () => {
+            now = Date.now();
+            vi.spyOn(Date, 'now').mockImplementation(() => now);
+            renders = [];
+            asGlobalAdmin();
+            storeIds = ['1'];
+            onlyStoreId = '1';
+            await render(() => renders.push(result!));
+            await settleOnGlobal();
+            await waitUntil(() => expect(result?.stores.totalItems).toBe(1));
+            expect(result?.store?.id).toBe('1');
+            apiQueryMock.mockClear();
+            renders = [];
+        });
+
+        afterEach(() => {
+            vi.mocked(Date.now).mockRestore();
+        });
+
+        const sentQueries = () => apiQueryMock.mock.calls.map(([document]) => operationName(document)).sort();
+
+        async function refresh(minAgeMs = SCOPE_MAX_AGE_MS) {
+            await act(async () => refreshScope(queryClient, minAgeMs));
+            await waitUntil(() => expect(queryClient.isFetching()).toBe(0));
+        }
+
+        it('finds the Store another session created, without a loading state', async () => {
+            storeIds = ['1', '2'];
+            onlyStoreId = undefined;
+            now += SCOPE_MAX_AGE_MS;
+            await refresh();
+            await waitUntil(() => expect(result?.stores.totalItems).toBe(2));
+            expect(result?.store).toBeUndefined();
+            expect(result?.scope).toEqual({ kind: 'GLOBAL' });
+            expect(sentQueries()).toEqual(['ActiveScope', 'ScopeStores']);
+            expect(renders.some(value => value.isLoading || value.stores.isLoading)).toBe(false);
+        });
+
+        it('renders nothing again when the answer is the same', async () => {
+            now += SCOPE_MAX_AGE_MS;
+            await refresh();
+            expect(sentQueries()).toEqual(['ActiveScope', 'ScopeStores']);
+            expect(renders).toEqual([]);
+        });
+
+        it('sends no request while the last answer is younger than the given age', async () => {
+            now += SCOPE_MAX_AGE_MS - 1;
+            await refresh();
+            expect(sentQueries()).toEqual([]);
+            now += 1;
+            await refresh();
+            expect(sentQueries()).toEqual(['ActiveScope', 'ScopeStores']);
+            // The age counts from the new answer
+            apiQueryMock.mockClear();
+            await refresh();
+            expect(sentQueries()).toEqual([]);
+            // Without an age, the scope is always read again
+            await refresh(0);
+            expect(sentQueries()).toEqual(['ActiveScope', 'ScopeStores']);
+        });
+
+        it('keeps the last answer after a failed request, and asks again for the next page', async () => {
+            const answer = apiQueryMock.getMockImplementation()!;
+            apiQueryMock.mockRejectedValue(new TypeError('Failed to fetch'));
+            now += SCOPE_MAX_AGE_MS;
+            await refresh();
+            expect(sentQueries()).toEqual(['ActiveScope', 'ScopeStores']);
+            expect(result?.store?.id).toBe('1');
+            expect(result?.stores.totalItems).toBe(1);
+
+            apiQueryMock.mockReset().mockImplementation(answer);
+            onlyStoreId = undefined;
+            storeIds = ['1', '2'];
+            await refresh();
+            await waitUntil(() => expect(result?.stores.totalItems).toBe(2));
+            expect(result?.store).toBeUndefined();
+            expect(renders.some(value => value.isLoading || value.stores.isLoading)).toBe(false);
+        });
     });
 
     it('refetches the queries only when the scope changes', async () => {
@@ -377,38 +479,28 @@ describe('ScopeProvider', () => {
         await waitUntil(() => expect(sentIn).toBe('1'));
     });
 
-    it('drops a Market the Store does not have for the session, without saving that', async () => {
-        failingStores = {
-            '2:xx': { extensions: { code: 'USER_INPUT_ERROR', vendureCode: 'core.market-code-not-found' } },
-        };
-        const saved = { kind: 'STORE', storeId: '2', marketCode: 'xx' };
-        localStorage.setItem(LS_KEY_ACTIVE_SCOPE, JSON.stringify(saved));
-        settings = { activeScope: saved };
-        await render();
-        await waitUntil(() => {
-            if (result?.scope?.marketCode !== undefined || result?.store?.id !== '2') {
-                throw new Error(`scope is ${JSON.stringify(result?.scope)}`);
-            }
-        });
-        expect(storedScope()).toEqual({ kind: 'STORE', storeId: '2' });
-        expect(setActiveScope).not.toHaveBeenCalled();
-    });
-
-    it('keeps the Market after another server error', async () => {
-        failingStores = {
-            '2:ch': { extensions: { code: 'INTERNAL_SERVER_ERROR', vendureCode: 'core.internal' } },
-        };
+    it('leaves out a Market that an earlier Dashboard saved', async () => {
         const saved = { kind: 'STORE', storeId: '2', marketCode: 'ch' };
         localStorage.setItem(LS_KEY_ACTIVE_SCOPE, JSON.stringify(saved));
         settings = { activeScope: saved };
         await render();
-        await waitUntil(() => {
-            if (!queryClient.getQueryState(['activeScope', 'STORE:2::ch', true])?.error) {
-                throw new Error('activeScope has not failed yet');
-            }
+        await settleOn('2');
+        expect(result?.scope?.marketCode).toBeUndefined();
+    });
+
+    it('works in the default Market of the Store, whatever a page outside a scope of its own picks', async () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        await render();
+        await settleOn('1');
+        act(() => {
+            result?.setMarket('ch');
+            result?.setScope({ kind: 'STORE', storeId: '2', marketCode: 'ch' });
         });
-        expect(result?.scope).toEqual(saved);
-        expect(storedScope()).toEqual(saved);
+        await settleOn('2');
+        expect(result?.scope?.marketCode).toBeUndefined();
+        expect(storedScope()).toEqual({ kind: 'STORE', storeId: '2' });
+        expect(warn).toHaveBeenCalledOnce();
+        warn.mockRestore();
     });
 
     it('stops when the server refuses every Store', async () => {

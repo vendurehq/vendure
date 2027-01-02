@@ -296,6 +296,9 @@ msgstr "Grants"
 msgid "The client will act on this store:"
 msgstr "The client will act on this store:"
 
+msgid "Choose the Store the client may act on, or all Stores."
+msgstr "Choose the Store the client may act on, or all Stores."
+
 msgid "The client will act across all stores (global scope)."
 msgstr "The client will act across all stores (global scope)."
 
