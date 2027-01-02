@@ -94,9 +94,21 @@ export interface RunMigrationsOptions {
      * Invoked for each {@link MigrationDiagnostic} detected during the run. These conditions are
      * also printed to the console, unless the `VENDURE_RUNNING_IN_CLI` environment variable is
      * set, which the Vendure CLI does so that it can render them itself. Passing this callback
-     * does not suppress that output.
+     * does not suppress that output. To render the diagnostics yourself without the console
+     * output, set {@link RunMigrationsOptions.printDiagnostics} to `false`.
      */
     onDiagnostic?: (diagnostic: MigrationDiagnostic) => void;
+    /**
+     * @description
+     * Whether the {@link MigrationDiagnostic} conditions are printed to the console. Set it to
+     * `false` when the caller renders them itself, for example from `onDiagnostic`. Only the
+     * diagnostics are affected: `onDiagnostic` is still invoked, and the
+     * `Successfully ran migration` lines and migration errors are printed as before.
+     *
+     * @default true
+     * @since 3.9.0
+     */
+    printDiagnostics?: boolean;
 }
 
 /**
@@ -115,7 +127,9 @@ export async function runMigrations(
     const migrationsRan: string[] = [];
     const report = (diagnostic: MigrationDiagnostic) => {
         options?.onDiagnostic?.(diagnostic);
-        log(pc.yellow(diagnostic.lines.join('\n')));
+        if (options?.printDiagnostics !== false) {
+            log(pc.yellow(diagnostic.lines.join('\n')));
+        }
     };
     try {
         const unmatched = await detectUnmatchedPatterns(connection);
