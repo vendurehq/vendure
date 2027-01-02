@@ -43,6 +43,11 @@ import { flattenJobFilter, getPrefix } from './utils';
 const WORKER_READY_TIMEOUT_MS = 5000;
 
 /**
+ * How many settled jobs are checked and removed at a time when removing the jobs of specific queues.
+ */
+const REMOVE_BATCH_SIZE = 100;
+
+/**
  * @description
  * This JobQueueStrategy uses [BullMQ](https://docs.bullmq.io/) to implement a push-based job queue
  * on top of Redis. It should not be used alone, but as part of the {@link BullMQJobQueuePlugin}.
@@ -321,17 +326,46 @@ export class BullMQJobQueueStrategy implements InspectableJobQueueStrategy {
         }
     }
 
-    // TODO V2: actually make it use the olderThan parameter
     async removeSettledJobs(queueNames?: string[], olderThan?: Date): Promise<number> {
+        const maxFinishedOn = (olderThan ?? new Date()).getTime() - 1;
+        let removedCount = 0;
         try {
-            const jobCounts = await this.queue.getJobCounts('completed', 'failed');
-            await this.queue.clean(100, 0, 'completed');
-            await this.queue.clean(100, 0, 'failed');
-            return Object.values(jobCounts).reduce((sum, num) => sum + num, 0);
+            for (const state of ['completed', 'failed'] as const) {
+                if (queueNames?.length) {
+                    removedCount += await this.removeSettledJobsByName(state, queueNames, maxFinishedOn);
+                } else {
+                    const removedIds = await this.queue.clean(Date.now() - maxFinishedOn, 0, state);
+                    removedCount += removedIds.length;
+                }
+            }
         } catch (e: any) {
             Logger.error(e.message, loggerCtx, e.stack);
-            return 0;
         }
+        return removedCount;
+    }
+
+    /**
+     * All Vendure queues share one BullMQ queue, and `queue.clean()` cannot filter by job name.
+     * Only the job names are read, because loading full jobs would also load every payload.
+     */
+    private async removeSettledJobsByName(
+        state: 'completed' | 'failed',
+        queueNames: string[],
+        maxFinishedOn: number,
+    ): Promise<number> {
+        // BullMQ scores these sorted sets by the time the job finished
+        const jobIds = await this.redisConnection.zrangebyscore(this.queue.toKey(state), 0, maxFinishedOn);
+        let removedCount = 0;
+        for (let i = 0; i < jobIds.length; i += REMOVE_BATCH_SIZE) {
+            const results = await Promise.all(
+                jobIds.slice(i, i + REMOVE_BATCH_SIZE).map(async id => {
+                    const name = await this.redisConnection.hget(this.queue.toKey(id), 'name');
+                    return name != null && queueNames.includes(name) ? this.queue.remove(id) : 0;
+                }),
+            );
+            removedCount += results.filter(result => result === 1).length;
+        }
+        return removedCount;
     }
 
     async start<Data extends JobData<Data> = object>(
