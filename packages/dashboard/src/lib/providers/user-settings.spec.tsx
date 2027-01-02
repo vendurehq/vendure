@@ -3,7 +3,7 @@ import { I18nProvider } from '@lingui/react';
 import { keepPreviousData, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, useContext } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest';
 
 import { LS_KEY_USER_SETTINGS, SETTINGS_STORE_KEY_USER_SETTINGS } from '../storage-keys.js';
 import { AuthContext, AuthProvider } from './auth.js';
@@ -389,6 +389,96 @@ describe('UserSettingsProvider', () => {
         await flush();
         expect(apiMock.mutate).not.toHaveBeenCalled();
         warn.mockRestore();
+    });
+
+    // #6745 — a failed save must be retried after a growing delay, and only a few times
+    describe('when a save fails', () => {
+        let consoleError: MockInstance;
+        let saveTimes: number[];
+
+        async function advanceTime(ms: number) {
+            await act(async () => {
+                await vi.advanceTimersByTimeAsync(ms);
+            });
+        }
+
+        beforeEach(async () => {
+            consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+            apiMock.query.mockResolvedValue({ getSettingsStoreValue: { displayLanguage: 'de' } });
+            await render();
+
+            vi.useFakeTimers();
+            saveTimes = [];
+            apiMock.mutate.mockImplementation(() => {
+                saveTimes.push(Date.now());
+                // Succeed eventually, so that saving without a limit fails the test instead of hanging it
+                return saveTimes.length < 20
+                    ? Promise.reject(graphQLError('Save failed'))
+                    : Promise.resolve({ setSettingsStoreValue: { result: true } });
+            });
+            await act(async () => context.setTheme('dark'));
+            await advanceTime(100);
+            expect(savedValues()).toEqual([expect.objectContaining({ theme: 'dark' })]);
+        });
+
+        afterEach(() => {
+            vi.useRealTimers();
+            consoleError.mockRestore();
+        });
+
+        it('retries after a growing delay and then gives up', async () => {
+            await advanceTime(60_000);
+
+            const delaysInSeconds = saveTimes
+                .slice(1)
+                .map((time, index) => Math.round((time - saveTimes[index]) / 1000));
+            expect(delaysInSeconds).toEqual([1, 2, 4]);
+        });
+
+        it('stops once a retry succeeds', async () => {
+            apiMock.mutate.mockResolvedValue({ setSettingsStoreValue: { result: true } });
+            await advanceTime(60_000);
+
+            expect(savedValues()).toEqual([
+                expect.objectContaining({ theme: 'dark' }),
+                expect.objectContaining({ theme: 'dark' }),
+            ]);
+        });
+
+        it('saves a new change at once instead of the pending retry', async () => {
+            apiMock.mutate.mockResolvedValue({ setSettingsStoreValue: { result: true } });
+            await act(async () => context.setMainNavExpanded(false));
+            await advanceTime(100);
+            expect(savedValues()).toHaveLength(2);
+            expect(savedValues()[1]).toEqual(
+                expect.objectContaining({ theme: 'dark', mainNavExpanded: false }),
+            );
+
+            // The retry must not overwrite the new change with the settings that failed
+            await advanceTime(60_000);
+            expect(savedValues()).toHaveLength(2);
+        });
+
+        it('saves a new change at once after giving up', async () => {
+            await advanceTime(60_000);
+            expect(savedValues()).toHaveLength(4);
+
+            await act(async () => context.setTheme('light'));
+            await advanceTime(100);
+            expect(savedValues()).toHaveLength(5);
+            expect(savedValues()[4]).toEqual(expect.objectContaining({ theme: 'light' }));
+        });
+
+        it('cancels the pending retry on logout', async () => {
+            apiMock.query.mockRejectedValue(forbiddenError());
+            await act(async () => {
+                queryClient.clear();
+                context.resetServerSettings();
+            });
+            await advanceTime(60_000);
+
+            expect(savedValues()).toHaveLength(1);
+        });
     });
 });
 
