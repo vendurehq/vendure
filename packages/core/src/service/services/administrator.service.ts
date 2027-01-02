@@ -35,6 +35,7 @@ import { NativeAuthenticationMethod } from '../../entity/authentication-method/n
 import { User } from '../../entity/user/user.entity';
 import { EventBus } from '../../event-bus';
 import { AdministratorEvent } from '../../event-bus/events/administrator-event';
+import { AdministratorInviteAcceptedEvent } from '../../event-bus/events/administrator-invite-accepted-event';
 import { AdministratorPasswordResetEvent } from '../../event-bus/events/administrator-password-reset-event';
 import { PasswordResetVerifiedEvent } from '../../event-bus/events/password-reset-verified-event';
 import { RoleChangeEvent } from '../../event-bus/events/role-change-event';
@@ -602,6 +603,7 @@ export class AdministratorService {
             }
         }
         await this.completeInvite(ctx, administrator, result);
+        await this.eventBus.publish(new AdministratorInviteAcceptedEvent(ctx, administrator, result));
         return result;
     }
 
@@ -707,7 +709,7 @@ export class AdministratorService {
         if (!user) {
             return undefined;
         }
-        const administrator = await this.findOneByUserId(ctx, user.id);
+        const administrator = await this.findOneByUserId(ctx, user.id, ['avatar', 'user']);
         return administrator?.invitedAt ? administrator : undefined;
     }
 
