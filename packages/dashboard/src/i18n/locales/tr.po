@@ -15,7 +15,7 @@ msgstr ""
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "You do not have permission to create new options. Choose an existing option."
-msgstr ""
+msgstr "Yeni seçenek oluşturma izniniz yok. Mevcut bir seçeneği seçin."
 
 #: src/app/routes/_authenticated/_shipping-methods/components/test-address-form.tsx
 #: src/lib/components/shared/customer-address-form.tsx
@@ -32,7 +32,7 @@ msgstr "Öğe seç"
 
 #: src/app/routes/_authenticated/_administrators/administrators.tsx
 msgid "New Administrator"
-msgstr ""
+msgstr "Yeni Yönetici"
 
 #: src/app/routes/_authenticated/_customers/components/customer-history/default-customer-history-components.tsx
 #: src/app/routes/_authenticated/_customers/components/customer-history/default-customer-history-components.tsx
@@ -91,7 +91,7 @@ msgstr "Başka öğe yok"
 #. placeholder {2}: fileUploads.length
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
 msgid "{0, plural, one {Upload progress for {1} file} other {Upload progress for {2} files}}"
-msgstr ""
+msgstr "{0, plural, one {{1} dosyanın yükleme ilerlemesi} other {{2} dosyanın yükleme ilerlemesi}}"
 
 #: src/lib/components/shared/rich-text-editor/link-bubble-menu.tsx
 msgid "Edit link"
@@ -138,7 +138,7 @@ msgstr "Ödeme eklenemedi"
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 msgid "{days, plural, one {The link expires in # day.} other {The link expires in # days.}}"
-msgstr ""
+msgstr "{days, plural, one {Bağlantının süresi # gün içinde dolar.} other {Bağlantının süresi # gün içinde dolar.}}"
 
 #: src/lib/framework/layout-engine/page-layout.tsx
 msgid "Updated"
@@ -199,7 +199,7 @@ msgstr "Tür"
 
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 msgid "The default currency is chosen from this list."
-msgstr ""
+msgstr "Varsayılan para birimi bu listeden seçilir."
 
 #. placeholder {0}: asset.name
 #. placeholder {0}: entityName.toLowerCase()
@@ -350,7 +350,7 @@ msgstr "Stok Konumları"
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 msgid "{firstName} hasn't accepted the invite yet, so no password is set. {firstName} picks one when opening the invite link."
-msgstr ""
+msgstr "{firstName} henüz daveti kabul etmedi, bu nedenle şifre belirlenmedi. {firstName}, davet bağlantısını açtığında kendi şifresini belirleyecek."
 
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
 #: src/app/routes/_authenticated/_shipping-methods/shipping-methods_.$id.tsx
@@ -395,12 +395,12 @@ msgstr "{0, plural, one {# koleksiyon seçilen koleksiyona taşınıyor} other {
 #: src/lib/components/shared/asset/asset-gallery.tsx
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "Open"
-msgstr ""
+msgstr "Aç"
 
 #. placeholder {0}: asset.name
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "Toggle selection for {0}"
-msgstr ""
+msgstr "{0} öğesinin seçimini değiştir"
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 msgid "Failed to create administrator"
@@ -418,7 +418,7 @@ msgstr "Ürün varyantı başarıyla güncellendi"
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "Upload images, videos, or files to start building your asset library."
-msgstr ""
+msgstr "Varlık kitaplığınızı oluşturmaya başlamak için görsel, video veya dosya yükleyin."
 
 #: src/app/common/delete-bulk-action.tsx
 msgid "Failed to delete {failed} {entityName}: {allErrors}"
@@ -563,7 +563,7 @@ msgstr "\"{0}\" oluştur"
 
 #: src/lib/components/login/accept-invite-form.tsx
 msgid "Choose a password to finish setting up your administrator account."
-msgstr ""
+msgstr "Yönetici hesabınızın kurulumunu tamamlamak için bir şifre belirleyin."
 
 #: src/lib/framework/dashboard-widget/latest-orders-widget/index.tsx
 msgid "Could not load orders"
@@ -607,7 +607,7 @@ msgstr "Vergi oranı"
 
 #: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
 msgid "The link only goes out by email. Resend sends a new one and cancels the old one. Revoke deletes this administrator."
-msgstr ""
+msgstr "Bağlantı yalnızca e-posta ile gönderilir. Yeniden gönderdiğinizde yeni bir bağlantı iletilir ve eskisi geçersiz olur. Daveti geri çektiğinizde bu yönetici silinir."
 
 #: src/app/routes/_authenticated/_orders/components/draft-order-status.tsx
 msgid "Order draft isn't ready to be completed"
@@ -624,7 +624,7 @@ msgstr "İçgörüler"
 
 #: src/lib/components/shared/asset/asset-picker-dialog.tsx
 msgid "Failed to upload assets"
-msgstr ""
+msgstr "Varlıklar yüklenemedi"
 
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 msgid "Run"
@@ -652,7 +652,7 @@ msgstr "Ürün seçeneği başarıyla oluşturuldu"
 
 #: src/lib/components/shared/customer-selector.tsx
 msgid "Create new customer"
-msgstr ""
+msgstr "Yeni müşteri oluştur"
 
 #: src/lib/framework/dashboard-widget/low-stock-widget/index.tsx
 msgid "We couldn't load the stock levels"
@@ -689,7 +689,7 @@ msgstr "Bu alan salt okunurdur"
 
 #: src/lib/components/shared/customer-address-form.tsx
 msgid "State/Province (optional)"
-msgstr ""
+msgstr "İl/Bölge (isteğe bağlı)"
 
 #: src/lib/components/shared/rich-text-editor/responsive-toolbar.tsx
 msgid "Code block"
@@ -705,7 +705,7 @@ msgstr "Seçenek ara..."
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
 msgid "{0, plural, one {Assigned {entityIdsLength} {entityType} to {1} channel} other {Assigned {entityIdsLength} {entityType} to {2} channels}}"
-msgstr ""
+msgstr "{0, plural, one {{entityIdsLength} {entityType} {1} kanala atandı} other {{entityIdsLength} {entityType} {2} kanala atandı}}"
 
 #: src/lib/framework/dashboard-widget/metrics-widget/index.tsx
 #: src/lib/framework/dashboard-widget/metrics-widget/index.tsx
@@ -714,7 +714,7 @@ msgstr "Sipariş Sayısı"
 
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 msgid "You must first select an available currency to set a default currency"
-msgstr ""
+msgstr "Varsayılan para birimini ayarlamak için önce mevcut bir para birimi seçmelisiniz"
 
 #: src/app/routes/_authenticated/_orders/components/fulfillment-details.tsx
 msgid "Fulfilled items"
@@ -744,7 +744,7 @@ msgstr "Ödeme yöntemlerini ara..."
 
 #: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
 msgid "Invite expired"
-msgstr ""
+msgstr "Davetin süresi doldu"
 
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Shipping address unset for order"
@@ -768,7 +768,7 @@ msgstr "Müşteri geçmişi yüklenirken hata: {0}"
 
 #: src/app/routes/_authenticated/_profile/profile.tsx
 msgid "Profile picture"
-msgstr ""
+msgstr "Profil fotoğrafı"
 
 #: src/lib/components/shared/remove-from-channel-bulk-action.tsx
 msgid "Successfully removed {selectionLength} {entityType} from channel"
@@ -793,7 +793,7 @@ msgstr "Ürün seçeneği başarıyla güncellendi"
 
 #: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
 msgid "The previous link no longer works."
-msgstr ""
+msgstr "Önceki bağlantı artık çalışmıyor."
 
 #: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
 #: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
@@ -821,7 +821,7 @@ msgstr "Roller"
 
 #: src/app/routes/_authenticated/_orders/components/cancel-order-dialog.tsx
 msgid "This cancels every item in the order and releases the allocated stock. No payment is refunded or cancelled."
-msgstr ""
+msgstr "Bu işlem, siparişteki tüm öğeleri iptal eder ve tahsis edilen stoku serbest bırakır. Hiçbir ödeme iade veya iptal edilmez."
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "Grid view"
@@ -853,7 +853,7 @@ msgstr "Oturum aç"
 
 #: src/lib/components/login/accept-invite-form.tsx
 msgid "Welcome, {firstName}. Choose a password to finish setting up your administrator account."
-msgstr ""
+msgstr "Hoş geldiniz, {firstName}. Yönetici hesabınızın kurulumunu tamamlamak için bir şifre belirleyin."
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "List view"
@@ -861,7 +861,7 @@ msgstr "Liste görünümü"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "When enabled, this variant is available in the shop"
-msgstr ""
+msgstr "Etkinleştirildiğinde bu varyant mağazada satışa sunulur"
 
 #: src/app/routes/_authenticated/_shipping-methods/components/test-order-builder.tsx
 msgid "Test Order"
@@ -877,11 +877,11 @@ msgstr "Seçenek grubu başarıyla atandı"
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Marks the account as verified without the customer having to use a verification email."
-msgstr ""
+msgstr "Müşterinin doğrulama e-postası kullanmasına gerek kalmadan hesabı doğrulanmış olarak işaretler."
 
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "Allocated refund amounts must equal refund total"
-msgstr ""
+msgstr "Dağıtılan iade tutarları iade toplamına eşit olmalıdır"
 
 #: src/app/routes/_authenticated/_shipping-methods/components/shipping-method-test-result-wrapper.tsx
 msgid "Run Test"
@@ -926,7 +926,7 @@ msgstr "Sipariş taslağı tamamlanmaya hazır"
 #: src/app/routes/_authenticated/_api-keys/api-keys_.$id.tsx
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Metadata"
-msgstr "Metadata"
+msgstr "Meta veriler"
 
 #. placeholder {0}: error.message
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
@@ -944,7 +944,7 @@ msgstr "Yeni özellik değeri"
 
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 msgid "Choose the shared marker color used for this channel."
-msgstr ""
+msgstr "Bu kanal için kullanılan ortak işaret rengini seçin."
 
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 msgid "Successfully updated channel"
@@ -1010,11 +1010,11 @@ msgstr "Taslağı tamamla"
 
 #: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
 msgid "This deletes the administrator. They can no longer use the invite link."
-msgstr ""
+msgstr "Bu işlem yöneticiyi siler. Yönetici artık davet bağlantısını kullanamaz."
 
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "{refundedAmount} was refunded in {refundCount} refund(s), but \"{failedTargetLabel}\" failed: {failureReason}. Check the order's payments before trying again."
-msgstr ""
+msgstr "{refundCount} işlemde {refundedAmount} iade edildi, ancak \"{failedTargetLabel}\" için iade başarısız oldu: {failureReason}. Tekrar denemeden önce siparişin ödemelerini kontrol edin."
 
 #: src/app/routes/_authenticated/_administrators/administrators.tsx
 #: src/app/routes/_authenticated/_api-keys/api-keys_.$id.tsx
@@ -1116,7 +1116,7 @@ msgstr "İade notu girin"
 
 #: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
 msgid "Invite revoked"
-msgstr ""
+msgstr "Davet geri çekildi"
 
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Order line removed"
@@ -1124,7 +1124,7 @@ msgstr "Sipariş satırı kaldırıldı"
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Setting a password here verifies the account immediately. Left empty, the customer has no password and cannot log in until they set one."
-msgstr ""
+msgstr "Burada bir şifre belirlerseniz hesap hemen doğrulanır. Boş bırakırsanız müşterinin şifresi olmaz ve kendisi bir şifre belirleyene kadar oturum açamaz."
 
 #: src/lib/components/layout/channel-switcher.tsx
 msgid "Content:"
@@ -1154,7 +1154,7 @@ msgstr "İlk sayfaya git"
 
 #: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
 msgid "Failed to resend the invite"
-msgstr ""
+msgstr "Davet yeniden gönderilemedi"
 
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "Failed to create product"
@@ -1162,7 +1162,7 @@ msgstr "Ürün oluşturulamadı"
 
 #: src/lib/components/layout/nav-main.tsx
 msgid "Administration"
-msgstr ""
+msgstr "Yönetim"
 
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
@@ -1178,7 +1178,7 @@ msgstr "Ödeme işleyicisi tarafından döndürülen meta veriler."
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
 msgid "Update address"
-msgstr ""
+msgstr "Adresi güncelle"
 
 #: src/lib/components/shared/error-page.tsx
 msgid "Page not found"
@@ -1305,7 +1305,7 @@ msgstr "Ürün bulunamadı"
 
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "Refund processed, but the order items were not cancelled"
-msgstr ""
+msgstr "İade işlendi, ancak sipariş öğeleri iptal edilmedi"
 
 #: src/lib/components/shared/rich-text-editor/table-edit-icons.tsx
 msgid "Add row before"
@@ -1355,7 +1355,7 @@ msgstr "Sipariş için kupon kodu ayarlanamadı: {0}"
 
 #: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
 msgid "Revoke invite?"
-msgstr ""
+msgstr "Davet geri çekilsin mi?"
 
 #: src/app/routes/_authenticated/_stock-locations/components/delete-stock-locations-dialog.tsx
 msgid "Select what to do with remaining stock"
@@ -1398,7 +1398,7 @@ msgstr "E-posta adresinizi girin, şifrenizi sıfırlamanız için size bir bağ
 
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 msgid "Appearance"
-msgstr ""
+msgstr "Görünüm"
 
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 #: src/app/routes/_authenticated/_system/settings-store.tsx
@@ -1464,7 +1464,7 @@ msgstr "Görseller"
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
 msgid "API Keys"
-msgstr "API Keys"
+msgstr "API Anahtarları"
 
 #: src/app/routes/_authenticated/_products/components/product-option-select.tsx
 msgid "Search {name}..."
@@ -1580,7 +1580,7 @@ msgstr "Fiyatlara varsayılan vergi bölgesi için vergi dahildir"
 #: src/lib/components/data-input/slug-input.tsx
 #: src/lib/components/data-input/slug-input.tsx
 msgid "This field is required"
-msgstr ""
+msgstr "Bu alan zorunludur"
 
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 msgid "Total refund:"
@@ -1601,7 +1601,7 @@ msgstr "Öğe seçilmedi"
 
 #: src/lib/components/shared/customer-address-form.tsx
 msgid "Phone (optional)"
-msgstr ""
+msgstr "Telefon (isteğe bağlı)"
 
 #. placeholder {0}: selected.length
 #: src/lib/components/shared/asset/asset-gallery.tsx
@@ -1617,7 +1617,7 @@ msgstr "Ülke bulunamadı"
 #: src/lib/components/layout/app-sidebar.tsx
 #: src/lib/components/layout/app-sidebar.tsx
 msgid "Toggle sidebar"
-msgstr ""
+msgstr "Kenar çubuğunu aç/kapat"
 
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
@@ -1737,7 +1737,7 @@ msgstr "Geçerli filtreyle eşleşen varyant yok."
 
 #: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
 msgid "Sent by"
-msgstr ""
+msgstr "Gönderen"
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
@@ -1832,11 +1832,11 @@ msgstr "Görüntüleme dili"
 
 #: src/lib/components/shared/channel-color-picker.tsx
 msgid "Color 2"
-msgstr ""
+msgstr "Renk 2"
 
 #: src/app/routes/_authenticated/_assets/assets_.$id.tsx
 msgid "The source file remains unchanged. Keep the original extension or omit it."
-msgstr ""
+msgstr "Kaynak dosya değişmez. Özgün uzantıyı koruyun veya uzantı yazmayın."
 
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
 msgid "Fulfillment details"
@@ -1884,7 +1884,7 @@ msgstr "Yeni Müşteri"
 
 #: src/app/routes/_authenticated/_assets/components/asset-tag-filter.tsx
 msgid "Filter assets by tags"
-msgstr ""
+msgstr "Varlıkları etiketlere göre filtrele"
 
 #: src/lib/framework/dashboard-widget/latest-orders-widget/index.tsx
 msgid "Latest Orders"
@@ -1947,7 +1947,7 @@ msgstr "Metrikler yükleniyor…"
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Customer account verified"
-msgstr ""
+msgstr "Müşteri hesabı doğrulandı"
 
 #: src/app/routes/_authenticated/_products/components/create-product-options-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/create-product-options-dialog.tsx
@@ -2059,7 +2059,7 @@ msgstr "Yeni ürün seçeneği"
 #. placeholder {1}: conflict.sku
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "A variant with these options already exists: {0} ({1})"
-msgstr ""
+msgstr "Bu seçeneklere sahip bir varyant zaten var: {0} ({1})"
 
 #: src/lib/components/data-table/data-table-pagination.tsx
 msgid "Go to last page"
@@ -2141,7 +2141,7 @@ msgstr "Yeni vergi kategorisi"
 
 #: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
 msgid "Invited"
-msgstr ""
+msgstr "Davet edildi"
 
 #: src/app/routes/_authenticated/_system/components/cancel-jobs-bulk-action.tsx
 msgid "{settled, plural, one {{settled} job had already finished, so it was not cancelled} other {{settled} jobs had already finished, so they were not cancelled}}"
@@ -2179,11 +2179,11 @@ msgstr "Sebep:"
 
 #: src/lib/components/data-table/data-table-views-tabs.tsx
 msgid "Update view"
-msgstr ""
+msgstr "Görünümü güncelle"
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 msgid "They choose their own password. The link works once."
-msgstr ""
+msgstr "Şifresini kendisi belirler. Bağlantı yalnızca bir kez kullanılabilir."
 
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
@@ -2212,7 +2212,7 @@ msgstr "Özel koleksiyonlar mağazada görünmez"
 
 #: src/lib/components/shared/customer-selector.tsx
 msgid "Create customer"
-msgstr ""
+msgstr "Müşteri oluştur"
 
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "When enabled, a product is available in the shop"
@@ -2360,7 +2360,7 @@ msgstr "Ödeme yöntemi"
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Destination"
-msgstr ""
+msgstr "Hedef"
 
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
@@ -2453,7 +2453,7 @@ msgstr "Bu kanal için genel olarak kullanılabilir dillerden seçin"
 
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
 msgid "Upload timed out"
-msgstr ""
+msgstr "Yükleme zaman aşımına uğradı"
 
 #: src/app/routes/_authenticated/_customers/components/customer-address-card.tsx
 msgid "Are you sure you want to delete this address?"
@@ -2469,7 +2469,7 @@ msgstr "Varlık güncellenemedi"
 
 #: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
 msgid "Active"
-msgstr ""
+msgstr "Etkin"
 
 #: src/app/routes/_authenticated/_stock-locations/stock-locations_.$id.tsx
 msgid "Successfully updated stock location"
@@ -2548,7 +2548,7 @@ msgstr "Tema"
 
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 msgid "You must select at least one available currency"
-msgstr ""
+msgstr "En az bir mevcut para birimi seçmelisiniz"
 
 #. placeholder {0}: value.totalItems
 #: src/app/routes/_authenticated/_customer-groups/customer-groups.tsx
@@ -2559,7 +2559,7 @@ msgstr "{0} müşteri"
 #: src/app/routes/_authenticated/_api-keys/api-keys.tsx
 #: src/app/routes/_authenticated/_api-keys/api-keys.tsx
 msgid "API Keys"
-msgstr "API Keys"
+msgstr "API Anahtarları"
 
 #: src/lib/components/shared/language-selector.tsx
 msgid "Select a language"
@@ -2571,7 +2571,7 @@ msgstr "Çıkış yap"
 
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "The payment provider did not complete the refund. The order items were not cancelled."
-msgstr ""
+msgstr "Ödeme sağlayıcısı iadeyi tamamlamadı. Sipariş öğeleri iptal edilmedi."
 
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
@@ -3026,7 +3026,7 @@ msgstr "İşi İptal Et"
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "No assets yet"
-msgstr ""
+msgstr "Henüz varlık yok"
 
 #: src/app/routes/_authenticated/_promotions/promotions_.$id.tsx
 msgid "Ends at"
@@ -3044,7 +3044,7 @@ msgstr "Oran"
 
 #: src/app/routes/_authenticated/_profile/profile.tsx
 msgid "Replace"
-msgstr ""
+msgstr "Değiştir"
 
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "Size, colour, etc."
@@ -3272,7 +3272,7 @@ msgstr "Görünümü Sil"
 
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
 msgid "Failed to assign {entityIdsLength} {entityType} to the selected channels"
-msgstr ""
+msgstr "{entityIdsLength} {entityType} seçilen kanallara atanamadı"
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Add a new address to the customer."
@@ -3284,7 +3284,7 @@ msgstr "Daha fazla görünüm"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-detail.tsx
 msgid "(incl. {taxRate}% tax)"
-msgstr ""
+msgstr "(%{taxRate} vergi dahil)"
 
 #: src/lib/components/shared/rich-text-editor/image-dialog.tsx
 msgid "Edit the selected image properties"
@@ -3333,11 +3333,11 @@ msgstr "Varlıklar"
 
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
 msgid "Uploading..."
-msgstr ""
+msgstr "Yükleniyor..."
 
 #: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
 msgid "Revoke"
-msgstr ""
+msgstr "Geri çek"
 
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "This will remove all option groups from this product and return to the variant setup choice."
@@ -3356,7 +3356,7 @@ msgstr "Özellik değeri ekle"
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 msgid "How will they sign in?"
-msgstr ""
+msgstr "Nasıl oturum açacak?"
 
 #: src/lib/components/shared/error-page.tsx
 msgid "You do not have permission to view this page."
@@ -3387,7 +3387,7 @@ msgstr "Sipariş iptal edildi"
 
 #: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
 msgid "Sent"
-msgstr ""
+msgstr "Gönderildi"
 
 #: src/app/routes/_authenticated/_orders/components/order-table-totals.tsx
 msgid "Discount"
@@ -3405,7 +3405,7 @@ msgstr "Tüm türler"
 #. placeholder {0}: entityIds.length
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
 msgid "Select channels to assign {0} {entityType} to"
-msgstr ""
+msgstr "{0} {entityType} öğesinin atanacağı kanalları seçin"
 
 #: src/app/routes/_authenticated/_collections/collections.tsx
 msgid "Collapse"
@@ -3421,7 +3421,7 @@ msgstr "Ürün güncellenemedi"
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 msgid "For scripts, seeding, or shops without email set up."
-msgstr ""
+msgstr "Betikler, başlangıç verisi yükleme veya e-posta kurulumu yapılmamış mağazalar için."
 
 #: src/app/routes/_authenticated/_collections/components/collection-filters-selector.tsx
 msgid "Add collection filter"
@@ -3494,11 +3494,11 @@ msgstr "{0, plural, one {# koleksiyon üst düzeye taşınıyor} other {# koleks
 
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "Refund only partially completed"
-msgstr ""
+msgstr "İade yalnızca kısmen tamamlandı"
 
 #: src/lib/components/login/accept-invite-form.tsx
 msgid "Set password and sign in"
-msgstr ""
+msgstr "Şifreyi belirle ve oturum aç"
 
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
@@ -3541,7 +3541,7 @@ msgstr "{0, plural, one {# uygun kargo yöntemi bulundu} other {# uygun kargo y�
 
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
 msgid "Upload failed (HTTP {detail})"
-msgstr ""
+msgstr "Yükleme başarısız oldu (HTTP {detail})"
 
 #: src/lib/components/layout/nav-user.tsx
 msgctxt "theme"
@@ -3558,11 +3558,11 @@ msgstr "Fatura adresi değiştirildi"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Manage option groups"
-msgstr ""
+msgstr "Seçenek gruplarını yönet"
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 msgid "Send invite"
-msgstr ""
+msgstr "Davet gönder"
 
 #: src/lib/components/data-input/select-with-options.tsx
 msgid "Select an option"
@@ -3573,7 +3573,7 @@ msgstr "Bir seçenek seçin"
 #: src/lib/components/shared/asset/asset-gallery.tsx
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "Open {0}"
-msgstr ""
+msgstr "{0} öğesini aç"
 
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Copy to Personal"
@@ -3787,7 +3787,7 @@ msgstr "Ürün ara..."
 
 #: src/lib/components/shared/history-timeline/history-note-input.tsx
 msgid "Add a note..."
-msgstr ""
+msgstr "Not ekle..."
 
 #: src/app/routes/_authenticated/_orders/components/fulfillment-details.tsx
 msgid "Unknown product"
@@ -3884,7 +3884,7 @@ msgstr "Bu sayfadan ayrılmak istediğinizden emin misiniz? Kaydedilmemiş deği
 
 #: src/lib/components/shared/channel-color-picker.tsx
 msgid "Color 1"
-msgstr ""
+msgstr "Renk 1"
 
 #: src/lib/components/shared/rich-text-editor/table-edit-icons.tsx
 msgid "Toggle header column"
@@ -3908,7 +3908,7 @@ msgstr "Görsel yüklenemedi"
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "No assets match these filters"
-msgstr ""
+msgstr "Bu filtrelerle eşleşen varlık yok"
 
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 msgid "Option value name"
@@ -3938,7 +3938,7 @@ msgstr "Bölge başarıyla güncellendi"
 #: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
 #: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
 msgid "Revoke invite"
-msgstr ""
+msgstr "Daveti geri çek"
 
 #: src/lib/components/shared/customer-address-form.tsx
 msgid "State/Province"
@@ -3978,7 +3978,7 @@ msgstr "İş Kuyruğu"
 
 #: src/lib/components/shared/customer-address-form.tsx
 msgid "Apt 4B (optional)"
-msgstr ""
+msgstr "Daire 4B (isteğe bağlı)"
 
 #: src/app/routes/_authenticated/_api-keys/components/api-key-secret-dialog.tsx
 msgid "Please confirm you have saved the API key before closing."
@@ -4010,7 +4010,7 @@ msgstr "Görüntüleme dili seçin"
 
 #: src/lib/components/login/accept-invite-form.tsx
 msgid "Invite links work once and expire after a while. Ask the administrator who invited you to send a new one."
-msgstr ""
+msgstr "Davet bağlantıları yalnızca bir kez kullanılabilir ve bir süre sonra geçerliliğini yitirir. Sizi davet eden yöneticiden yeni bir bağlantı göndermesini isteyin."
 
 #: src/app/routes/_authenticated/_payment-methods/components/payment-handler-selector.tsx
 msgid "Select Payment Handler"
@@ -4065,7 +4065,7 @@ msgstr "İşleniyor..."
 
 #: src/lib/components/shared/customer-address-form.tsx
 msgid "123 Main St"
-msgstr ""
+msgstr "Atatürk Cad. No: 123"
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
 #~ msgid "{totalItems} {0} found"
@@ -4102,7 +4102,7 @@ msgstr "Taşınıyor..."
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Needed only for a customer who has no password yet, since that account cannot be logged into. Leave empty for a customer who already has one."
-msgstr ""
+msgstr "Yalnızca henüz şifresi olmayan müşteriler için gereklidir, çünkü şifresiz bir hesapla oturum açılamaz. Müşterinin zaten bir şifresi varsa boş bırakın."
 
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
 msgid "Assign"
@@ -4118,11 +4118,11 @@ msgstr "Satıcı başarıyla oluşturuldu"
 
 #: src/app/routes/_authenticated/_profile/profile.tsx
 msgid "Failed to update profile picture"
-msgstr ""
+msgstr "Profil fotoğrafı güncellenemedi"
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "We couldn't load assets"
-msgstr ""
+msgstr "Varlıklar yüklenemedi"
 
 #: src/lib/framework/dashboard-widget/latest-customers-widget/index.tsx
 #: src/lib/framework/dashboard-widget/low-stock-widget/index.tsx
@@ -4175,11 +4175,11 @@ msgstr "Mevcut diller"
 
 #: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
 msgid "Expires"
-msgstr ""
+msgstr "Son geçerlilik"
 
 #: src/lib/components/shared/channel-color-picker.tsx
 msgid "Color 3"
-msgstr ""
+msgstr "Renk 3"
 
 #: src/lib/framework/dashboard-widget/low-stock-widget/index.tsx
 msgid "{saleable} in stock"
@@ -4256,7 +4256,7 @@ msgstr "Rol başarıyla güncellendi"
 
 #: src/app/routes/_authenticated/_assets/assets_.$id.tsx
 msgid "The display name can omit the extension or keep {sourceExtensionLabel}. It cannot use a different file extension."
-msgstr ""
+msgstr "Görünen adda uzantıyı yazmayabilir veya {sourceExtensionLabel} uzantısını koruyabilirsiniz. Farklı bir dosya uzantısı kullanılamaz."
 
 #: src/lib/components/shared/address-country-select.tsx
 msgid "Select a country"
@@ -4349,7 +4349,7 @@ msgstr "Yenile"
 
 #: src/lib/components/shared/customer-selector.tsx
 msgid "Existing customer"
-msgstr ""
+msgstr "Mevcut müşteri"
 
 #: src/app/routes/_authenticated/_products/components/create-product-options-dialog.tsx
 #~ msgid "e.g. Size"
@@ -4380,7 +4380,7 @@ msgstr "Kargo iade edildi"
 #. placeholder {0}: group.name
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Failed to create option in group \"{0}\""
-msgstr ""
+msgstr "\"{0}\" grubunda seçenek oluşturulamadı"
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "Asset type"
@@ -4405,7 +4405,7 @@ msgstr "Yeni ürün"
 
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
 msgid "Failed for: {failedCodes}"
-msgstr ""
+msgstr "Başarısız olanlar: {failedCodes}"
 
 #: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
 msgid "Manage Tags"
@@ -4453,7 +4453,7 @@ msgstr "Tarih ve saat seçin"
 
 #: src/lib/components/shared/form-error-summary.tsx
 msgid "This field is invalid"
-msgstr ""
+msgstr "Bu alan geçersiz"
 
 #: src/app/routes/_authenticated/_orders/components/fulfillment-details.tsx
 #: src/app/routes/_authenticated/_orders/components/fulfillment-details.tsx
@@ -4482,7 +4482,7 @@ msgstr "Bir vergi kategorisi seçin"
 
 #: src/lib/components/layout/nav-user.tsx
 msgid "Plans"
-msgstr ""
+msgstr "Planlar"
 
 #~ msgid "fulfillmentState.Created"
 #~ msgstr "Oluşturuldu"
@@ -4505,7 +4505,7 @@ msgstr "Mevcut Dilleri Seç"
 
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "Other payments may have been refunded. The order items were not cancelled. Check the order's payments before trying again."
-msgstr ""
+msgstr "Diğer ödemeler iade edilmiş olabilir. Sipariş öğeleri iptal edilmedi. Tekrar denemeden önce siparişin ödemelerini kontrol edin."
 
 #. placeholder {0}: addedLines.length
 #: src/app/routes/_authenticated/_orders/components/order-modification-summary.tsx
@@ -4526,7 +4526,7 @@ msgstr "Taslak sipariş durumu"
 
 #: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
 msgid "Expired"
-msgstr ""
+msgstr "Süresi doldu"
 
 #: src/app/routes/_authenticated/_collections/components/collection-contents-preview-table.tsx
 #: src/app/routes/_authenticated/_collections/components/collection-contents-table.tsx
@@ -4556,7 +4556,7 @@ msgstr "Pazarlama"
 
 #: src/app/routes/_authenticated/_orders/components/customer-address-selector.tsx
 msgid "Existing address"
-msgstr ""
+msgstr "Mevcut adres"
 
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Draft order deleted"
@@ -4577,11 +4577,11 @@ msgstr "Para birimlerini ara..."
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 msgid "Invite"
-msgstr ""
+msgstr "Davet"
 
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "Refund pending"
-msgstr ""
+msgstr "İade beklemede"
 
 #: src/lib/components/shared/remove-from-channel-bulk-action.tsx
 msgid "Remove from channel"
@@ -4610,7 +4610,7 @@ msgstr "Satıcı seç"
 
 #: src/app/routes/_authenticated/_profile/profile.tsx
 msgid "Your image is cropped to fit wherever it appears."
-msgstr ""
+msgstr "Görseliniz, göründüğü her yere sığacak şekilde kırpılır."
 
 #: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
 msgid "Loading tags..."
@@ -4636,14 +4636,14 @@ msgstr "Ödeme tamamlanamadı"
 
 #: src/lib/components/data-table/data-table-views-tabs.tsx
 msgid "View \"{viewName}\" updated"
-msgstr ""
+msgstr "\"{viewName}\" görünümü güncellendi"
 
 #. placeholder {0}: failed.length
 #. placeholder {1}: failed.length
 #. placeholder {2}: failed.length
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
 msgid "{0, plural, one {Failed to assign {entityIdsLength} {entityType} to {1} channel} other {Failed to assign {entityIdsLength} {entityType} to {2} channels}}"
-msgstr ""
+msgstr "{0, plural, one {{entityIdsLength} {entityType} {1} kanala atanamadı} other {{entityIdsLength} {entityType} {2} kanala atanamadı}}"
 
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
 msgid "No billing address"
@@ -4704,7 +4704,7 @@ msgstr "Müşteri grubu oluşturulamadı"
 
 #: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
 msgid "Resend"
-msgstr ""
+msgstr "Yeniden gönder"
 
 #: src/app/routes/_authenticated/_roles/roles_.$id.tsx
 msgid "Failed to create role"
@@ -4712,7 +4712,7 @@ msgstr "Rol oluşturulamadı"
 
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "Payment methods"
-msgstr ""
+msgstr "Ödeme yöntemleri"
 
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "Product name"
@@ -4720,7 +4720,7 @@ msgstr "Ürün adı"
 
 #: src/lib/components/data-input/password-form-input.tsx
 msgid "Hidden — you do not have permission to view this value"
-msgstr ""
+msgstr "Gizli — bu değeri görüntüleme izniniz yok"
 
 #: src/app/routes/_authenticated/_orders/components/fulfillment-details.tsx
 msgid "Fulfillment state updated successfully"
@@ -4778,7 +4778,7 @@ msgstr "Bu teslimata dahil edilen ürünler."
 
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "The refund has not been confirmed yet. Check that it settles."
-msgstr ""
+msgstr "İade henüz onaylanmadı. Tamamlanıp tamamlanmadığını kontrol edin."
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
@@ -4812,7 +4812,7 @@ msgstr "Varyantları filtrele..."
 
 #: src/lib/components/shared/history-timeline/history-note-input.tsx
 msgid "Add note"
-msgstr ""
+msgstr "Not ekle"
 
 #: src/app/routes/_authenticated/_product-variants/components/add-currency-dropdown.tsx
 msgid "Add a price in another currency"
@@ -4846,7 +4846,7 @@ msgstr "Stok konumu güncellenemedi"
 
 #: src/lib/components/data-table/data-table.tsx
 msgid "{range} of {total}"
-msgstr ""
+msgstr "{range} / {total}"
 
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
@@ -4921,7 +4921,7 @@ msgstr "API anahtarı başarıyla oluşturuldu"
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Verify account"
-msgstr ""
+msgstr "Hesabı doğrula"
 
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 msgid "Loading preview…"
@@ -4954,11 +4954,11 @@ msgstr "Açıklama"
 
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "Every refund destination must draw from a payment"
-msgstr ""
+msgstr "Her iade hedefi için bir kaynak ödeme seçilmelidir"
 
 #: src/lib/components/login/accept-invite-form.tsx
 msgid "Your password is set. Signing you in…"
-msgstr ""
+msgstr "Şifreniz belirlendi. Oturumunuz açılıyor…"
 
 #: src/app/routes/_authenticated/_countries/countries_.$id.tsx
 #: src/app/routes/_authenticated/_countries/countries.tsx
@@ -5034,7 +5034,7 @@ msgstr "Yönetici güncellenemedi"
 
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "No payment or destination was selected"
-msgstr ""
+msgstr "Ödeme veya hedef seçilmedi"
 
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Manage your personal saved views for this table"
@@ -5062,7 +5062,7 @@ msgstr "Yanlış"
 
 #: src/app/routes/_authenticated/_assets/assets_.$id.tsx
 msgid "Asset name extension does not match the source file"
-msgstr ""
+msgstr "Varlık adındaki uzantı kaynak dosyayla eşleşmiyor"
 
 #: src/lib/components/layout/nav-user.tsx
 msgctxt "theme"
@@ -5084,7 +5084,7 @@ msgstr "Kaynak dosya"
 
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
 msgid "Upload failed — check your connection"
-msgstr ""
+msgstr "Yükleme başarısız oldu — bağlantınızı kontrol edin"
 
 #: src/app/routes/_authenticated/_products/components/create-product-options-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/create-product-options-dialog.tsx
@@ -5170,7 +5170,7 @@ msgstr "Özel alanlar"
 #. placeholder {0}: group.name
 #: src/app/routes/_authenticated/_product-variants/components/variant-option-select.tsx
 msgid "Select or create {0}"
-msgstr ""
+msgstr "{0} seç veya oluştur"
 
 #: src/app/routes/_authenticated/_orders/components/order-process-dialog.tsx
 msgid "All possible order states and their transitions. The current state is highlighted."
@@ -5253,7 +5253,7 @@ msgstr "Gönderildi"
 
 #: src/lib/components/shared/form-error-summary.tsx
 msgid "This cannot be saved until the following are fixed:"
-msgstr ""
+msgstr "Kaydedebilmek için aşağıdaki sorunların düzeltilmesi gerekiyor:"
 
 #: src/app/routes/_authenticated/_system/healthchecks.tsx
 #~ msgid "Monitored Resources"
@@ -5436,7 +5436,7 @@ msgstr "Genel görünüm yeniden adlandırılamadı"
 
 #: src/app/routes/_authenticated/_assets/assets_.$id.tsx
 msgid "Display name"
-msgstr ""
+msgstr "Görünen ad"
 
 #: src/lib/components/shared/rich-text-editor/image-dialog.tsx
 msgid "Height"
@@ -5444,7 +5444,7 @@ msgstr "Yükseklik"
 
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
 msgid "Assign {entityType} to channels"
-msgstr ""
+msgstr "{entityType} öğelerini kanallara ata"
 
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 msgid "A refund of {formattedDiff} is required. Select payment amounts and enter a note to proceed."
@@ -5452,7 +5452,7 @@ msgstr "{formattedDiff} tutarında iade gerekiyor. Ödeme tutarlarını seçin v
 
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
 msgid "File exceeds the server upload size limit"
-msgstr ""
+msgstr "Dosya, sunucunun yükleme boyutu sınırını aşıyor"
 
 #: src/app/routes/_authenticated/_orders/components/edit-order-table.tsx
 #: src/app/routes/_authenticated/_orders/components/order-table.tsx
@@ -5462,7 +5462,7 @@ msgstr "Birim fiyat"
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "Try changing your search, asset type, or selected tags."
-msgstr ""
+msgstr "Aramanızı, varlık türünü veya seçili etiketleri değiştirmeyi deneyin."
 
 #: src/lib/components/login/forgot-password-form.tsx
 msgid "If an account exists for {submittedEmailAddress}, you will receive an email with a link to reset your password."
@@ -5533,7 +5533,7 @@ msgstr "Ödeme uygunluk denetleyicisi seçin"
 
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
 msgid "Select one or more channels"
-msgstr ""
+msgstr "Bir veya daha fazla kanal seçin"
 
 #: src/lib/components/data-table/filters/data-table-enum-filter.tsx
 msgid "Select operator"
@@ -5556,7 +5556,7 @@ msgstr "Promosyonlar"
 
 #: src/lib/components/shared/channel-color-picker.tsx
 msgid "Neutral"
-msgstr ""
+msgstr "Nötr"
 
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$groupId.options_.$id.tsx
 msgid "Failed to create product option"
@@ -5572,12 +5572,12 @@ msgstr "Tüm kullanıcıların erişimine açmak için bir görünümü \"Genel\
 
 #: src/app/routes/_authenticated/_assets/components/asset-tag-filter.tsx
 msgid "Search tags..."
-msgstr ""
+msgstr "Etiket ara..."
 
 #: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
 #: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
 msgid "Failed to revoke the invite"
-msgstr ""
+msgstr "Davet geri çekilemedi"
 
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
@@ -5661,7 +5661,7 @@ msgstr "Tüm görünür varyantları aç/kapat"
 
 #: src/lib/components/shared/channel-color-picker.tsx
 msgid "Color 4"
-msgstr ""
+msgstr "Renk 4"
 
 #: src/app/routes/_authenticated/_customers/components/customer-status-badge.tsx
 msgid "Verified"
@@ -5718,7 +5718,7 @@ msgstr "VEYA"
 
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 msgid "You must select a default currency from the list of available currencies"
-msgstr ""
+msgstr "Mevcut para birimleri listesinden bir varsayılan para birimi seçmelisiniz"
 
 #: src/app/routes/_authenticated/_assets/components/asset-tags-editor.tsx
 msgid "Manage tags"
@@ -5753,7 +5753,7 @@ msgstr "Seçilen öğeler yükleniyor..."
 
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "{cancelError}. The refund was kept; cancel the items separately."
-msgstr ""
+msgstr "{cancelError}. İade geçerliliğini koruyor; öğeleri ayrıca iptal edin."
 
 #. placeholder {0}: error.message
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
@@ -5812,7 +5812,7 @@ msgstr "Bu kargo yönteminin uygunluk kontrolü koşulları mevcut sipariş ve k
 
 #: src/lib/components/data-table/data-table-views-tabs.tsx
 msgid "Saved views"
-msgstr ""
+msgstr "Kaydedilmiş görünümler"
 
 #: src/app/routes/_authenticated/_orders/components/edit-order-table.tsx
 msgid "Add coupon code"
@@ -5930,7 +5930,7 @@ msgstr "Widget'ı kaldır"
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Payment metadata"
-msgstr "Ödeme metadata"
+msgstr "Ödeme meta verileri"
 
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
 msgid "Cancel modification"
@@ -6018,7 +6018,7 @@ msgstr "Kaydedilmiş görünümlerim"
 
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "Other refund destinations"
-msgstr ""
+msgstr "Diğer iade hedefleri"
 
 #: src/app/routes/_authenticated/_shipping-methods/components/test-address-form.tsx
 msgid "State / Province"
@@ -6055,7 +6055,7 @@ msgstr "Eldeki stok"
 
 #: src/app/routes/_authenticated/_orders/components/customer-address-selector.tsx
 msgid "New address"
-msgstr ""
+msgstr "Yeni adres"
 
 #: src/lib/components/shared/configurable-operation-arg-summary.tsx
 #~ msgid "{0} properties"
@@ -6118,11 +6118,11 @@ msgstr "Zamanlanmış Görevler"
 
 #: src/app/routes/_authenticated/_assets/assets_.$id.tsx
 msgid "Use {sourceExtensionLabel} or remove the extension from the display name."
-msgstr ""
+msgstr "{sourceExtensionLabel} uzantısını kullanın veya uzantıyı görünen addan kaldırın."
 
 #: src/lib/components/data-table/data-table-views-tabs.tsx
 msgid "Unsaved changes"
-msgstr ""
+msgstr "Kaydedilmemiş değişiklikler"
 
 #: src/lib/components/data-table/use-generated-columns.tsx
 msgid "Are you sure you want to delete this item? This action cannot be undone."
@@ -6170,7 +6170,7 @@ msgstr "Tanımlayıcı"
 
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
 msgid "Uploading assets"
-msgstr ""
+msgstr "Varlıklar yükleniyor"
 
 #: src/app/routes/_authenticated/_shipping-methods/components/fulfillment-handler-selector.tsx
 msgid "Select a fulfillment handler"
@@ -6324,7 +6324,7 @@ msgstr "Müşteri güncellenemedi"
 
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "Draw from"
-msgstr ""
+msgstr "Kaynak ödeme"
 
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "Remove option groups?"
@@ -6358,7 +6358,7 @@ msgstr "Müşteriler gruptan kaldırılamadı"
 
 #: src/lib/components/login/accept-invite-form.tsx
 msgid "Set up your account"
-msgstr ""
+msgstr "Hesabınızın kurulumunu tamamlayın"
 
 #: src/lib/framework/dashboard-widget/latest-customers-widget/index.tsx
 msgid "We couldn't load the latest customers"
@@ -6473,7 +6473,7 @@ msgstr "Teslim ediliyor..."
 
 #: src/lib/components/shared/customer-address-form.tsx
 msgid "Company (optional)"
-msgstr ""
+msgstr "Şirket (isteğe bağlı)"
 
 #: src/app/routes/_authenticated/_collections/collections.tsx
 msgid "Search collections..."
@@ -6481,7 +6481,7 @@ msgstr "Koleksiyon ara..."
 
 #: src/lib/components/login/accept-invite-form.tsx
 msgid "This invite link is invalid or has expired"
-msgstr ""
+msgstr "Bu davet bağlantısı geçersiz veya süresi dolmuş"
 
 #: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
 msgid "Add option group to product"
@@ -6521,7 +6521,7 @@ msgstr "Mağazanız ve kanallarınız için mevcut dilleri yapılandırın"
 #: src/app/routes/_authenticated/_orders/components/cancel-order-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
 msgid "Cancel order"
-msgstr ""
+msgstr "Siparişi iptal et"
 
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "Successfully created product"
@@ -6542,7 +6542,7 @@ msgstr "Notu Düzenle"
 
 #: src/lib/components/shared/customer-address-form.tsx
 msgid "John Doe"
-msgstr ""
+msgstr "Ahmet Yılmaz"
 
 #~ msgid "No assets found. Try adjusting your filters."
 #~ msgstr "Varlık bulunamadı. Filtrelerinizi ayarlamayı deneyin."
@@ -6565,7 +6565,7 @@ msgstr "Bu kargo yöntemini test etmek için \"Testi Çalıştır\"a tıklayın.
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-detail.tsx
 msgid "Gross price"
-msgstr ""
+msgstr "Brüt fiyat"
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 msgid "Successfully updated administrator"
@@ -6608,7 +6608,7 @@ msgstr "Durum"
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Okay"
-msgstr ""
+msgstr "Tamam"
 
 #: src/lib/components/shared/configurable-operation-multi-selector.tsx
 #: src/lib/components/shared/configurable-operation-selector.tsx
@@ -6617,7 +6617,7 @@ msgstr "Seçenek bulunamadı"
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "Upload assets"
-msgstr ""
+msgstr "Varlık yükle"
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
 #: src/lib/components/shared/asset/asset-gallery.tsx
@@ -6689,7 +6689,7 @@ msgstr "{total} öğeden {selected} seçili"
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Verify"
-msgstr ""
+msgstr "Doğrula"
 
 #: src/app/routes/_authenticated/_shipping-methods/shipping-methods_.$id.tsx
 msgid "Successfully created shipping method"
@@ -6702,7 +6702,7 @@ msgstr "Yeni Müşteri Grubu"
 #. placeholder {0}: fileUploads.length
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
 msgid "{doneCount} of {0} done"
-msgstr ""
+msgstr "{doneCount} / {0} tamamlandı"
 
 #: src/lib/components/shared/history-timeline/history-note-checkbox.tsx
 msgid "Visible to customer"
@@ -6729,7 +6729,7 @@ msgstr "Müşteri bulunamadı"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Inherit from global settings (Track)"
-msgstr ""
+msgstr "Genel ayarlardan miras al (İzleniyor)"
 
 #. placeholder {0}: entityName.toLowerCase()
 #: src/lib/components/data-input/default-relation-input.tsx
@@ -6848,7 +6848,7 @@ msgstr "Yinelenen değer \"{trimmed}\" zaten mevcut"
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 msgid "Email them an invite link"
-msgstr ""
+msgstr "E-posta ile davet bağlantısı gönder"
 
 #: src/app/routes/_authenticated/_customers/customers.tsx
 msgid "Create your first customer"
@@ -6856,7 +6856,7 @@ msgstr "İlk müşterinizi oluşturun"
 
 #: src/lib/components/shared/channel-colors-dialog.tsx
 msgid "Use a shared color marker to make channels easier to recognize."
-msgstr ""
+msgstr "Kanalları daha kolay ayırt etmek için ortak bir renk işareti kullanın."
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
@@ -6913,7 +6913,7 @@ msgstr "İlk promosyonunuzu oluşturun"
 
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 msgid "Defaults to the default language."
-msgstr ""
+msgstr "Seçim yapılmazsa varsayılan dil kullanılır."
 
 #: src/lib/components/data-input/custom-field-list-input.tsx
 msgid "Remove item"
@@ -6931,7 +6931,7 @@ msgstr "küçüktür"
 
 #: src/lib/components/data-table/data-table-views-tabs.tsx
 msgid "Failed to update view \"{viewName}\""
-msgstr ""
+msgstr "\"{viewName}\" görünümü güncellenemedi"
 
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "The variant could not be added. Ensure the parent product is enabled."
@@ -7022,7 +7022,7 @@ msgstr "Kullanılabilir işlem yok"
 #: src/lib/components/layout/channel-switcher.tsx
 #: src/lib/components/shared/channel-colors-dialog.tsx
 msgid "Customize channel colors"
-msgstr ""
+msgstr "Kanal renklerini özelleştir"
 
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
@@ -7088,7 +7088,7 @@ msgstr "Yeni özellik"
 
 #: src/lib/components/shared/channel-color-picker.tsx
 msgid "Color 5"
-msgstr ""
+msgstr "Renk 5"
 
 #: src/app/routes/_authenticated/_products/components/product-option-group-badge.tsx
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
@@ -7123,7 +7123,7 @@ msgstr "{cancellableCount, plural, one {{cancellableCount} işi iptal etmek iste
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-option-select.tsx
 msgid "Go to option group"
-msgstr ""
+msgstr "Seçenek grubuna git"
 
 #: src/lib/framework/dashboard-widget/orders-summary/index.tsx
 msgid "Total Revenue"
@@ -7196,7 +7196,7 @@ msgstr "Ara toplam"
 
 #: src/lib/components/shared/customer-address-form.tsx
 msgid "Postal Code (optional)"
-msgstr ""
+msgstr "Posta Kodu (isteğe bağlı)"
 
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "is less than"
@@ -7204,7 +7204,7 @@ msgstr "küçüktür"
 
 #: src/app/routes/_authenticated/_orders/components/order-modification-summary.tsx
 msgid "Recalculate tax, replacing the tax that was paid"
-msgstr ""
+msgstr "Vergiyi yeniden hesapla ve ödenmiş verginin yerine kullan"
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Refund ID"
@@ -7311,7 +7311,7 @@ msgstr "Özellik kanaldan kaldırılamadı: {message}"
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 #: src/lib/components/login/accept-invite-form.tsx
 msgid "Confirm password"
-msgstr ""
+msgstr "Şifreyi onayla"
 
 #: src/lib/components/shared/rich-text-editor/link-dialog.tsx
 #~ msgid "Set link"
@@ -7331,7 +7331,7 @@ msgstr "Vergi kategorisi ara..."
 
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
 msgid "Upload failed — invalid server response"
-msgstr ""
+msgstr "Yükleme başarısız oldu — geçersiz sunucu yanıtı"
 
 #: src/lib/components/shared/rich-text-editor/image-dialog.tsx
 msgid "Edit image"
@@ -7363,7 +7363,7 @@ msgstr "Bu varyantın stokta olmadığı kabul edilen stok seviyesini ayarlar. N
 
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
 msgid "Upload cancelled"
-msgstr ""
+msgstr "Yükleme iptal edildi"
 
 #: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
 #: src/lib/components/layout/manage-languages-dialog.tsx
@@ -7372,7 +7372,7 @@ msgstr "Kaydediliyor..."
 
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "Refund failed for the first payment"
-msgstr ""
+msgstr "İlk ödeme için iade başarısız oldu"
 
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
@@ -7387,7 +7387,7 @@ msgstr "Sayfa başına satır"
 #. placeholder {0}: formatCurrency(capacity, order.currencyCode)
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "Amounts drawn from payment {label} exceed its refundable amount of {0}"
-msgstr ""
+msgstr "{label} ödemesinden kullanılan tutarlar, iade edilebilir {0} tutarını aşıyor"
 
 #: src/lib/components/shared/asset/asset-picker-dialog.tsx
 msgid "Browse and select one or more assets"
@@ -7489,7 +7489,7 @@ msgstr "Ara..."
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 #: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
 msgid "Invite sent to {emailAddress}"
-msgstr ""
+msgstr "Davet gönderildi: {emailAddress}"
 
 #. placeholder {0}: formatLanguageName(contentLanguage)
 #: src/lib/components/layout/channel-switcher.tsx
@@ -7506,7 +7506,7 @@ msgstr "Vergi oranı başarıyla oluşturuldu"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Inherit from global settings (Do not track)"
-msgstr ""
+msgstr "Genel ayarlardan miras al (İzlenmiyor)"
 
 #: src/app/routes/_authenticated/_products/components/product-option-group-badge.tsx
 msgid "Remove option group {name}"
@@ -7537,12 +7537,12 @@ msgstr "Daha fazla yükle"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "When enabled, this variant uses the global out-of-stock threshold configured in Settings instead of its own value."
-msgstr ""
+msgstr "Etkinleştirildiğinde bu varyant, kendi değeri yerine Ayarlar bölümünde yapılandırılan genel stok tükenmesi eşiğini kullanır."
 
 #. placeholder {0}: daysLeft(invite.expiresAt)
 #: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
 msgid "{0, plural, one {# day left} other {# days left}}"
-msgstr ""
+msgstr "{0, plural, one {# gün kaldı} other {# gün kaldı}}"
 
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
 msgid "Refund settled"
@@ -7550,7 +7550,7 @@ msgstr "İade tamamlandı"
 
 #: src/app/routes/_authenticated/_api-keys/components/api-key-secret-dialog.tsx
 msgid "API Key"
-msgstr "API Key"
+msgstr "API Anahtarı"
 
 #: src/app/common/duplicate-bulk-action.tsx
 msgid "Successfully duplicated {count} {entityName}"
@@ -7562,7 +7562,7 @@ msgstr "Yeni Seçenek Grubu"
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 msgid "Set a password now"
-msgstr ""
+msgstr "Şimdi bir şifre belirle"
 
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
@@ -7624,7 +7624,7 @@ msgstr "Siparişe ödeme ekle"
 
 #: src/lib/providers/auth.tsx
 msgid "You do not have access to any channel"
-msgstr ""
+msgstr "Hiçbir kanala erişiminiz yok"
 
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 msgid "Create variants for the option combinations that don't exist yet. Combinations that already exist are shown for context and can't be edited."
@@ -7709,7 +7709,7 @@ msgstr "Müşteri kaydedildi"
 
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "Remaining"
-msgstr ""
+msgstr "Kalan"
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
@@ -7719,7 +7719,7 @@ msgstr "Bölgeler"
 #: src/app/routes/_authenticated/_orders/components/cancel-order-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/cancel-order-dialog.tsx
 msgid "Failed to cancel order"
-msgstr ""
+msgstr "Sipariş iptal edilemedi"
 
 #: src/app/routes/_authenticated/_sellers/sellers.tsx
 #: src/lib/components/shared/seller-selector.tsx
@@ -7736,7 +7736,7 @@ msgstr "Seçenek"
 
 #: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
 msgid "Resend invite"
-msgstr ""
+msgstr "Daveti yeniden gönder"
 
 #: src/app/routes/_authenticated/_orders/components/order-process-dialog.tsx
 msgid "Order process"
@@ -7749,7 +7749,7 @@ msgstr "Telefon numarası"
 
 #: src/app/routes/_authenticated/_orders/components/cancel-order-dialog.tsx
 msgid "Keep order"
-msgstr ""
+msgstr "Siparişi koru"
 
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
 #: src/app/routes/_authenticated/_facets/facets_.$id.tsx
