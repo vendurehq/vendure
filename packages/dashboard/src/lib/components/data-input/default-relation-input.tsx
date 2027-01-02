@@ -2,6 +2,7 @@ import { StatusBadge, orderStateDictionary, type Tone } from '@/vdb/components/u
 import { graphql } from '@/vdb/graphql/graphql.js';
 import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
 import { useDynamicTranslations } from '@/vdb/hooks/use-dynamic-translations.js';
+import { buildCustomerSearchFilter } from '@/vdb/utils/customer-search.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useMemo } from 'react';
 import { MultiRelationInput, SingleRelationInput } from './relation-input.js';
@@ -146,6 +147,7 @@ const createEntityConfigs = (
 
     Customer: createRelationSelectorConfig({
         ...createBaseEntityConfig('Customer', i18n, 'emailAddress', 'emailAddress'),
+        buildSearchFilter: (term: string) => buildCustomerSearchFilter(term),
         listQuery: graphql(`
             query GetCustomersForRelationSelector($options: CustomerListOptions) {
                 customers(options: $options) {
