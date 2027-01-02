@@ -350,6 +350,168 @@ describe('JobEntityResolver', () => {
             expect(await resolver.data(job)).toEqual({ foo: 'bar' });
         });
 
+        describe('nested contexts', () => {
+            const prunedChannel = { id: 1, code: '__default_channel__', token: 'channel-token' };
+
+            function customJob(data: any) {
+                return new Job({ queueName: 'custom-queue', state: JobState.COMPLETED, data });
+            }
+
+            it('prunes the _channel of a context nested in an object', async () => {
+                const data: any = await resolver.data(
+                    customJob({ payload: { event: { ctx: serializedCtx() } } }),
+                );
+
+                expect(data.payload.event.ctx._channel).toEqual(prunedChannel);
+                expect(data.payload.event.ctx._languageCode).toBe('en');
+                expect(JSON.stringify(data)).not.toContain('channel-secret');
+                expect(JSON.stringify(data)).not.toContain('Europe');
+            });
+
+            it('prunes the _channel of a context inside an array', async () => {
+                const data: any = await resolver.data(
+                    customJob({ events: [{ ctx: serializedCtx() }, serializedCtx()] }),
+                );
+
+                expect(data.events[0].ctx._channel).toEqual(prunedChannel);
+                expect(data.events[1]._channel).toEqual(prunedChannel);
+                expect(JSON.stringify(data)).not.toContain('channel-secret');
+            });
+
+            it('prunes every context when the data holds several', async () => {
+                const data: any = await resolver.data(
+                    customJob({
+                        ctx: serializedCtx(),
+                        source: { ctx: serializedCtx() },
+                        target: serializedCtx(),
+                    }),
+                );
+
+                expect(data.ctx._channel).toEqual(prunedChannel);
+                expect(data.source.ctx._channel).toEqual(prunedChannel);
+                expect(data.target._channel).toEqual(prunedChannel);
+                expect(JSON.stringify(data)).not.toContain('channel-secret');
+            });
+
+            it('leaves an object with a _channel key alone when it is not a serialized context', async () => {
+                const payload = {
+                    _channel: { id: 2, code: 'uk', description: 'UK store', customFields: { colour: 'red' } },
+                    note: 'not a context',
+                };
+
+                const data: any = await resolver.data(customJob({ payload }));
+
+                expect(data.payload).toEqual(payload);
+            });
+
+            it('keeps the top-level ctx shape unchanged', async () => {
+                const data: any = await resolver.data(customJob({ ctx: serializedCtx() }));
+
+                expect(data.ctx).toEqual({
+                    _apiType: 'shop',
+                    _languageCode: 'en',
+                    _isAuthorized: false,
+                    _authorizedAsOwnerOnly: false,
+                    _channel: prunedChannel,
+                    _session: { id: 1, user: { id: 1, identifier: 'superadmin' } },
+                });
+            });
+
+            it('removes channelPermissions from a nested context, as from the top-level ctx', async () => {
+                const nestedCtx = serializedCtx();
+                nestedCtx._session.user.channelPermissions = [
+                    {
+                        id: 1,
+                        token: 'channel-token',
+                        code: '__default_channel__',
+                        permissions: ['SuperAdmin'],
+                    },
+                ] as any;
+
+                const data: any = await resolver.data(customJob({ payload: { ctx: nestedCtx } }));
+
+                expect(data.payload.ctx._session.user).toEqual({ id: 1, identifier: 'superadmin' });
+                expect(JSON.stringify(data)).not.toContain('SuperAdmin');
+            });
+
+            it('gives a nested context the same shape as the top-level ctx', async () => {
+                const data: any = await resolver.data(
+                    customJob({ ctx: serializedCtx(), payload: { ctx: serializedCtx() } }),
+                );
+
+                expect(data.payload.ctx).toEqual(data.ctx);
+            });
+
+            // A cycle through a kept field must be caught where it closes, not at the depth limit,
+            // although pruning hands redact() a new object for the context.
+            it('replaces a cycle back to a context where it closes', async () => {
+                const ctx: any = serializedCtx();
+                ctx._session.user.ctx = ctx;
+
+                const data: any = await resolver.data({ data: { payload: { ctx } } } as Job);
+
+                expect(data.payload.ctx._session.user).toEqual({
+                    id: 1,
+                    identifier: 'superadmin',
+                    ctx: '[redacted]',
+                });
+            });
+
+            // A reference from the user back to its session must not bring the session's token or
+            // the user's channelPermissions back, and is replaced where it closes.
+            it('replaces a cycle back to the session where it closes, without its credentials', async () => {
+                const ctx: any = serializedCtx();
+                ctx._session.user.channelPermissions = [{ id: 1, permissions: ['SuperAdmin'] }];
+                ctx._session.user.session = ctx._session;
+
+                const data: any = await resolver.data({ data: { payload: { ctx } } } as Job);
+
+                expect(data.payload.ctx._session).toEqual({
+                    id: 1,
+                    user: { id: 1, identifier: 'superadmin', session: '[redacted]' },
+                });
+                expect(JSON.stringify(data)).not.toContain('session-token');
+                expect(JSON.stringify(data)).not.toContain('SuperAdmin');
+            });
+
+            it('drops token and channelPermissions keys at any depth of a session', async () => {
+                const ctx: any = serializedCtx();
+                ctx._session.user.extra = { token: 'nested-token', channelPermissions: [1], kept: true };
+
+                const data: any = await resolver.data(customJob({ payload: { ctx } }));
+
+                expect(data.payload.ctx._session.user.extra).toEqual({ kept: true });
+                expect(data.payload.ctx._channel.token).toBe('channel-token');
+            });
+
+            // Job already caps the depth of its data, but a JobQueueStrategy may hand out a
+            // Job-like object, so the resolver applies its own limit too.
+            it('replaces a context nested deeper than 10 levels', async () => {
+                let nested: any = { ctx: serializedCtx() };
+                for (let i = 0; i < 10; i++) {
+                    nested = { child: nested };
+                }
+
+                const data: any = await resolver.data({ data: nested } as Job);
+
+                let atDepthTen = data;
+                for (let i = 0; i < 10; i++) {
+                    atDepthTen = atDepthTen.child;
+                }
+                expect(atDepthTen).toEqual({ ctx: '[redacted]' });
+            });
+
+            it('does not mutate a nested context', async () => {
+                const job = customJob({ payload: { ctx: serializedCtx() } });
+
+                await resolver.data(job);
+
+                expect(job.data.payload.ctx._channel.customFields).toEqual({
+                    internalNotes: 'channel-secret',
+                });
+            });
+        });
+
         it('tolerates job data being null', async () => {
             const job = new Job({ queueName: 'test', state: JobState.COMPLETED, data: null as any });
 
