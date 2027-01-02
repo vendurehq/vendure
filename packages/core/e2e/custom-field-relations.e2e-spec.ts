@@ -22,6 +22,7 @@ import {
     ProductOption,
     ProductOptionGroup,
     ProductVariant,
+    ProductVariantService,
     RequestContext,
     RequestContextService,
     ShippingMethod,
@@ -1069,6 +1070,39 @@ describe('Custom field relations', () => {
                         translations: [expect.objectContaining({ languageCode: 'en' })],
                     },
                 });
+
+                const productVariantService = server.app.get(ProductVariantService);
+                const expectedCustomFields = {
+                    cfEagerProduct: {
+                        id: 2,
+                        translations: [expect.objectContaining({ languageCode: 'en' })],
+                    },
+                };
+
+                const foundOne = await productVariantService.findOne(ctx, 1);
+                expect(foundOne?.customFields).toMatchObject(expectedCustomFields);
+
+                const foundByIds = await productVariantService.findByIds(ctx, [1]);
+                expect(foundByIds[0]?.customFields).toMatchObject(expectedCustomFields);
+
+                const foundAll = await productVariantService.findAll(ctx, {
+                    filter: { id: { eq: '1' } },
+                });
+                expect(foundAll.items[0]?.customFields).toMatchObject(expectedCustomFields);
+
+                const byProduct = await productVariantService.getVariantsByProductId(ctx, 1);
+                expect(byProduct.items.find(v => v.id === 1)?.customFields).toMatchObject(
+                    expectedCustomFields,
+                );
+
+                if (!order) {
+                    throw new Error('Order not found');
+                }
+                const byOrderLine = await productVariantService.getVariantByOrderLineId(
+                    ctx,
+                    order.lines[0].id,
+                );
+                expect(byOrderLine.customFields).toMatchObject(expectedCustomFields);
             });
         });
 

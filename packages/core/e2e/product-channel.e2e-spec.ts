@@ -1,11 +1,18 @@
 import {
     CurrencyCode,
     DeletionResult,
+    GlobalFlag,
     LanguageCode,
     Permission,
     SortOrder,
 } from '@vendure/common/lib/generated-types';
-import { ProductOption, ProductVariant, TransactionalConnection } from '@vendure/core';
+import {
+    ProductOption,
+    ProductVariant,
+    ProductVariantService,
+    RequestContextService,
+    TransactionalConnection,
+} from '@vendure/core';
 import type { ErrorResultGuard } from '@vendure/testing';
 import { createErrorResultGuard, createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
 import { fail } from 'assert';
@@ -1552,6 +1559,239 @@ describe('ChannelAware Products and ProductVariants', () => {
             expect(assignProductsToChannel[0].channels.map(c => c.id).sort()).toEqual(['T_1', 'T_2', 'T_3']);
         });
     });
+
+    // https://github.com/vendurehq/vendure/issues/6221
+    describe('loading ProductVariant eager relations without multiplying rows', () => {
+        let productId: string;
+        let variantId: string;
+        let orderLineId: string;
+        let collectionId: string;
+
+        const captureSql = async <T>(fn: () => Promise<T>): Promise<{ result: T; statements: string[] }> => {
+            const dataSource = server.app.get(TransactionalConnection).rawConnection;
+            const previousLogger = dataSource.logger;
+            const statements: string[] = [];
+            const capturingLogger = Object.create(previousLogger);
+            capturingLogger.logQuery = (query: string) => statements.push(query);
+            dataSource.logger = capturingLogger;
+            try {
+                const result = await fn();
+                return { result, statements };
+            } finally {
+                dataSource.logger = previousLogger;
+            }
+        };
+
+        const assertNoPriceTranslationCrossJoin = (statements: string[]) => {
+            expect(statements.some(sql => sql.includes('product_variant_translation'))).toBe(true);
+            expect(statements.some(sql => sql.includes('product_variant_price'))).toBe(true);
+            expect(
+                statements.filter(
+                    sql =>
+                        sql.includes('product_variant_price') && sql.includes('product_variant_translation'),
+                ),
+            ).toEqual([]);
+        };
+
+        beforeAll(async () => {
+            await adminClient.asSuperAdmin();
+            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+
+            const { createProduct } = await adminClient.query(createProductDocument, {
+                input: {
+                    translations: [
+                        {
+                            languageCode: LanguageCode.en,
+                            name: 'No Multiply Product EN',
+                            slug: 'no-multiply-product-en',
+                            description: '',
+                        },
+                        {
+                            languageCode: LanguageCode.de,
+                            name: 'No Multiply Product DE',
+                            slug: 'no-multiply-product-de',
+                            description: '',
+                        },
+                    ],
+                },
+            });
+            productId = createProduct.id;
+
+            const { createProductVariants } = await adminClient.query(createProductVariantsDocument, {
+                input: [
+                    {
+                        productId,
+                        sku: 'NO-MULTIPLY-SKU',
+                        price: 5000,
+                        trackInventory: GlobalFlag.FALSE,
+                        optionIds: [],
+                        translations: [
+                            { languageCode: LanguageCode.en, name: 'No Multiply Variant EN' },
+                            { languageCode: LanguageCode.de, name: 'No Multiply Variant DE' },
+                        ],
+                    },
+                ],
+            });
+            const createdVariant = createProductVariants[0];
+            productVariantGuard.assertSuccess(createdVariant);
+            variantId = createdVariant.id;
+
+            await adminClient.query(assignProductToChannelDocument, {
+                input: {
+                    channelId: 'T_2',
+                    productIds: [productId],
+                },
+            });
+
+            adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
+            await adminClient.query(updateProductVariantsDocument, {
+                input: [
+                    {
+                        id: variantId,
+                        prices: [{ currencyCode: CurrencyCode.GBP, price: 1111 }],
+                    },
+                ],
+            });
+
+            const { createCollection } = await adminClient.query(createVariantCollectionDocument, {
+                input: {
+                    translations: [
+                        {
+                            languageCode: LanguageCode.en,
+                            name: 'No Multiply Collection',
+                            slug: 'no-multiply-collection',
+                            description: '',
+                        },
+                    ],
+                    filters: [
+                        {
+                            code: 'variant-name-filter',
+                            arguments: [
+                                { name: 'operator', value: 'contains' },
+                                { name: 'term', value: 'No Multiply Variant' },
+                            ],
+                        },
+                    ],
+                },
+            });
+            collectionId = createCollection.id;
+
+            // Populate collection membership synchronously for the test
+            const numericCollectionId = Number(collectionId.replace('T_', ''));
+            const numericVariantId = Number(variantId.replace('T_', ''));
+            await server.app
+                .get(TransactionalConnection)
+                .rawConnection.createQueryBuilder()
+                .relation(ProductVariant, 'collections')
+                .of(numericVariantId)
+                .add(numericCollectionId);
+
+            shopClient.setChannelToken(SECOND_CHANNEL_TOKEN);
+            const { addItemToOrder } = await shopClient.query(addItemToOrderDocument, {
+                productVariantId: variantId,
+                quantity: 1,
+            });
+            orderResultGuard.assertSuccess(addItemToOrder);
+            orderLineId = addItemToOrder.lines[addItemToOrder.lines.length - 1].id;
+            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        });
+
+        it('findOne() and findByIds() do not join prices and translations together', async () => {
+            const ctx = await server.app.get(RequestContextService).create({
+                apiType: 'admin',
+                channelOrToken: SECOND_CHANNEL_TOKEN,
+                languageCode: LanguageCode.de,
+            });
+            const productVariantService = server.app.get(ProductVariantService);
+            const numericVariantId = Number(variantId.replace('T_', ''));
+
+            const one = await captureSql(() => productVariantService.findOne(ctx, numericVariantId));
+            assertNoPriceTranslationCrossJoin(one.statements);
+            expect(one.result?.name).toBe('No Multiply Variant DE');
+            expect(one.result?.product.name).toBe('No Multiply Product DE');
+            expect(one.result?.priceWithTax).toBe(1111);
+
+            const byIds = await captureSql(() => productVariantService.findByIds(ctx, [numericVariantId]));
+            assertNoPriceTranslationCrossJoin(byIds.statements);
+            expect(byIds.result).toHaveLength(1);
+            expect(byIds.result[0].name).toBe('No Multiply Variant DE');
+            expect(byIds.result[0].priceWithTax).toBe(1111);
+        });
+
+        it('findAll(), getVariantsByProductId(), and getVariantsByCollectionId() do not join prices and translations together', async () => {
+            const ctx = await server.app.get(RequestContextService).create({
+                apiType: 'admin',
+                channelOrToken: SECOND_CHANNEL_TOKEN,
+                languageCode: LanguageCode.de,
+            });
+            const productVariantService = server.app.get(ProductVariantService);
+            const numericProductId = Number(productId.replace('T_', ''));
+            const numericCollectionId = Number(collectionId.replace('T_', ''));
+
+            const all = await captureSql(() =>
+                productVariantService.findAll(ctx, {
+                    filter: { sku: { eq: 'NO-MULTIPLY-SKU' } },
+                }),
+            );
+            assertNoPriceTranslationCrossJoin(all.statements);
+            expect(all.result.items).toHaveLength(1);
+            expect(all.result.items[0].name).toBe('No Multiply Variant DE');
+            expect(all.result.items[0].priceWithTax).toBe(1111);
+
+            const sortedByName = await captureSql(() =>
+                productVariantService.findAll(ctx, {
+                    filter: { name: { contains: 'No Multiply Variant DE' } },
+                    sort: { name: SortOrder.ASC },
+                }),
+            );
+            assertNoPriceTranslationCrossJoin(sortedByName.statements);
+            expect(sortedByName.result.items).toHaveLength(1);
+            expect(sortedByName.result.items[0].name).toBe('No Multiply Variant DE');
+
+            const sortedByPrice = await captureSql(() =>
+                productVariantService.findAll(ctx, {
+                    filter: { sku: { eq: 'NO-MULTIPLY-SKU' } },
+                    sort: { price: SortOrder.ASC },
+                }),
+            );
+            assertNoPriceTranslationCrossJoin(sortedByPrice.statements);
+            expect(sortedByPrice.result.items).toHaveLength(1);
+            expect(sortedByPrice.result.items[0].priceWithTax).toBe(1111);
+
+            const byProduct = await captureSql(() =>
+                productVariantService.getVariantsByProductId(ctx, numericProductId),
+            );
+            assertNoPriceTranslationCrossJoin(byProduct.statements);
+            expect(byProduct.result.items).toHaveLength(1);
+            expect(byProduct.result.items[0].name).toBe('No Multiply Variant DE');
+            expect(byProduct.result.items[0].priceWithTax).toBe(1111);
+
+            const byCollection = await captureSql(() =>
+                productVariantService.getVariantsByCollectionId(ctx, numericCollectionId, {}),
+            );
+            assertNoPriceTranslationCrossJoin(byCollection.statements);
+            expect(byCollection.result.items).toHaveLength(1);
+            expect(byCollection.result.items[0].name).toBe('No Multiply Variant DE');
+            expect(byCollection.result.items[0].priceWithTax).toBe(1111);
+        });
+
+        it('getVariantByOrderLineId() does not join prices and translations together', async () => {
+            const ctx = await server.app.get(RequestContextService).create({
+                apiType: 'admin',
+                channelOrToken: SECOND_CHANNEL_TOKEN,
+                languageCode: LanguageCode.de,
+            });
+            const productVariantService = server.app.get(ProductVariantService);
+            const numericOrderLineId = Number(orderLineId.replace('T_', ''));
+
+            const byOrderLine = await captureSql(() =>
+                productVariantService.getVariantByOrderLineId(ctx, numericOrderLineId),
+            );
+            assertNoPriceTranslationCrossJoin(byOrderLine.statements);
+            expect(byOrderLine.result.name).toBe('No Multiply Variant DE');
+            expect(byOrderLine.result.priceWithTax).toBe(1111);
+        });
+    });
 });
 
 const createProductOptionDocument = graphql(`
@@ -1635,6 +1875,15 @@ const getProductVariantOptionGroupsDocument = graphql(`
                     id
                 }
             }
+        }
+    }
+`);
+
+const createVariantCollectionDocument = graphql(`
+    mutation CreateVariantCollection($input: CreateCollectionInput!) {
+        createCollection(input: $input) {
+            id
+            name
         }
     }
 `);

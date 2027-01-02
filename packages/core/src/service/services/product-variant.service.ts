@@ -26,7 +26,9 @@ import { Translated } from '../../common/types/locale-types';
 import { idsAreEqual } from '../../common/utils';
 import { UpdatedProductVariantPrice } from '../../config/catalog/product-variant-price-update-strategy';
 import { ConfigService } from '../../config/config.service';
+import { findOptionsArrayToObject } from '../../connection/find-options-array-to-object';
 import { TransactionalConnection } from '../../connection/transactional-connection';
+import { withEagerRelationPaths } from '../../connection/with-eager-relation-paths';
 import {
     Channel,
     Order,
@@ -109,11 +111,12 @@ export class ProductVariantService {
         }
         return this.listQueryBuilder
             .build(ProductVariant, options, {
-                relations,
+                relations: this.withVariantEagerRelations(relations),
                 channelId: ctx.channelId,
                 where: { deletedAt: IsNull() },
                 ctx,
                 customPropertyMap,
+                loadEagerRelations: false,
             })
             .getManyAndCount()
             .then(async ([variants, totalItems]) => {
@@ -132,11 +135,12 @@ export class ProductVariantService {
     ): Promise<Translated<ProductVariant> | undefined> {
         return this.connection
             .findOneInChannel(ctx, ProductVariant, productVariantId, ctx.channelId, {
-                relations: [
+                relations: this.withVariantEagerRelations([
                     ...(relations || ['product', 'featuredAsset', 'product.featuredAsset']),
                     'taxCategory',
-                ],
+                ]),
                 where: { deletedAt: IsNull() },
+                loadEagerRelations: false,
             })
             .then(async result => {
                 if (result) {
@@ -150,14 +154,15 @@ export class ProductVariantService {
     findByIds(ctx: RequestContext, ids: ID[]): Promise<Array<Translated<ProductVariant>>> {
         return this.connection
             .findByIdsInChannel(ctx, ProductVariant, ids, ctx.channelId, {
-                relations: [
+                relations: this.withVariantEagerRelations([
                     'options',
                     'facetValues',
                     'facetValues.facet',
                     'taxCategory',
                     'assets',
                     'featuredAsset',
-                ],
+                ]),
+                loadEagerRelations: false,
             })
             .then(variants => this.applyPricesAndTranslateVariants(ctx, variants));
     }
@@ -170,7 +175,7 @@ export class ProductVariantService {
     ): Promise<PaginatedList<Translated<ProductVariant>>> {
         const qb = this.listQueryBuilder
             .build(ProductVariant, options, {
-                relations: [
+                relations: this.withVariantEagerRelations([
                     ...(relations || [
                         'options',
                         'facetValues',
@@ -179,10 +184,11 @@ export class ProductVariantService {
                         'featuredAsset',
                     ]),
                     'taxCategory',
-                ],
+                ]),
                 orderBy: { id: 'ASC' },
                 where: { deletedAt: IsNull() },
                 ctx,
+                loadEagerRelations: false,
             })
             .innerJoinAndSelect('productvariant.channels', 'channel', 'channel.id = :channelId', {
                 channelId: ctx.channelId,
@@ -220,9 +226,10 @@ export class ProductVariantService {
     ): Promise<PaginatedList<Translated<ProductVariant>>> {
         const qb = this.listQueryBuilder
             .build(ProductVariant, options, {
-                relations: unique([...relations, 'taxCategory']),
+                relations: this.withVariantEagerRelations([...relations, 'taxCategory']),
                 channelId: ctx.channelId,
                 ctx,
+                loadEagerRelations: false,
             })
             .leftJoin('productvariant.collections', 'collection')
             .leftJoin('productvariant.product', 'product')
@@ -249,8 +256,9 @@ export class ProductVariantService {
      */
     async getProductVariantChannels(ctx: RequestContext, productVariantId: ID): Promise<Channel[]> {
         const variant = await this.connection.getEntityOrThrow(ctx, ProductVariant, productVariantId, {
-            relations: ['channels'],
+            relations: this.withVariantEagerRelations(['channels']),
             channelId: ctx.channelId,
+            loadEagerRelations: false,
         });
         return variant.channels;
     }
@@ -269,10 +277,24 @@ export class ProductVariantService {
      * Returns the ProductVariant associated with the given {@link OrderLine}.
      */
     async getVariantByOrderLineId(ctx: RequestContext, orderLineId: ID): Promise<Translated<ProductVariant>> {
-        const { productVariant } = await this.connection.getEntityOrThrow(ctx, OrderLine, orderLineId, {
-            relations: ['productVariant', 'productVariant.taxCategory'],
+        const orderLine = await this.connection.getEntityOrThrow(ctx, OrderLine, orderLineId, {
+            loadEagerRelations: false,
             includeSoftDeleted: true,
         });
+        const managerWithoutAccessControl = this.connection.getRepository(ctx, ProductVariant).manager;
+        // With eager loading on, TypeORM 0.3 and patchTypeOrmEagerRelationJoins on 1.x join a variant's
+        // prices and translations into one query, which returns one row per price and translation pair.
+        const productVariant = await managerWithoutAccessControl.findOne(ProductVariant, {
+            where: { id: orderLine.productVariantId },
+            relations: findOptionsArrayToObject<ProductVariant>(
+                this.withVariantEagerRelations(['taxCategory']),
+            ),
+            relationLoadStrategy: 'query',
+            loadEagerRelations: false,
+        });
+        if (!productVariant) {
+            throw new EntityNotFoundError('ProductVariant', orderLine.productVariantId);
+        }
         return this.translator.translate(await this.applyChannelPriceAndTax(productVariant, ctx), ctx);
     }
 
@@ -283,7 +305,8 @@ export class ProductVariantService {
     getOptionsForVariant(ctx: RequestContext, variantId: ID): Promise<Array<Translated<ProductOption>>> {
         return this.connection
             .findOneInChannel(ctx, ProductVariant, variantId, ctx.channelId, {
-                relations: ['options'],
+                relations: this.withVariantEagerRelations(['options']),
+                loadEagerRelations: false,
             })
             .then(variant => (!variant ? [] : variant.options.map(o => this.translator.translate(o, ctx))));
     }
@@ -291,7 +314,12 @@ export class ProductVariantService {
     getFacetValuesForVariant(ctx: RequestContext, variantId: ID): Promise<Array<Translated<FacetValue>>> {
         return this.connection
             .findOneInChannel(ctx, ProductVariant, variantId, ctx.channelId, {
-                relations: ['facetValues', 'facetValues.facet', 'facetValues.channels'],
+                relations: this.withVariantEagerRelations([
+                    'facetValues',
+                    'facetValues.facet',
+                    'facetValues.channels',
+                ]),
+                loadEagerRelations: false,
             })
             .then(variant =>
                 !variant ? [] : variant.facetValues.map(o => this.translator.translate(o, ctx, ['facet'])),
@@ -540,7 +568,8 @@ export class ProductVariantService {
     private async updateSingle(ctx: RequestContext, input: UpdateProductVariantInput): Promise<ID> {
         const existingVariant = await this.connection.getEntityOrThrow(ctx, ProductVariant, input.id, {
             channelId: ctx.channelId,
-            relations: ['facetValues', 'facetValues.channels'],
+            relations: this.withVariantEagerRelations(['facetValues', 'facetValues.channels']),
+            loadEagerRelations: false,
         });
         const outOfStockThreshold = await this.getOutOfStockThreshold(ctx, existingVariant);
         if (input.stockOnHand && input.stockOnHand < outOfStockThreshold) {
@@ -784,15 +813,21 @@ export class ProductVariantService {
         const ids = Array.isArray(id) ? id : [id];
         let variants: ProductVariant[];
         if (checkChannel) {
-            variants = await this.connection.findByIdsInChannel(ctx, ProductVariant, ids, ctx.channelId, {});
+            variants = await this.connection.findByIdsInChannel(ctx, ProductVariant, ids, ctx.channelId, {
+                relations: this.withVariantEagerRelations(),
+                loadEagerRelations: false,
+            });
             const missingId = ids.find(candidate => !variants.some(v => idsAreEqual(v.id, candidate)));
             if (missingId != null) {
                 throw new EntityNotFoundError('ProductVariant', missingId);
             }
         } else {
-            variants = await this.connection
-                .getRepository(ctx, ProductVariant)
-                .find({ where: { id: In(ids) } });
+            variants = await this.connection.getRepository(ctx, ProductVariant).find({
+                where: { id: In(ids) },
+                relations: findOptionsArrayToObject<ProductVariant>(this.withVariantEagerRelations()),
+                relationLoadStrategy: 'query',
+                loadEagerRelations: false,
+            });
         }
         for (const variant of variants) {
             variant.deletedAt = new Date();
@@ -829,7 +864,12 @@ export class ProductVariantService {
                             ctx,
                             ProductVariant,
                             variant.id,
-                            { relations: ['productVariantPrices'], includeSoftDeleted: true },
+                            {
+                                relations: this.withVariantEagerRelations(['productVariantPrices']),
+                                relationLoadStrategy: 'query',
+                                loadEagerRelations: false,
+                                includeSoftDeleted: true,
+                            },
                         );
                         variant.productVariantPrices = variantWithPrices.productVariantPrices;
                     }
@@ -838,7 +878,12 @@ export class ProductVariantService {
                             ctx,
                             ProductVariant,
                             variant.id,
-                            { relations: ['taxCategory'], includeSoftDeleted: true },
+                            {
+                                relations: this.withVariantEagerRelations(['taxCategory']),
+                                relationLoadStrategy: 'query',
+                                loadEagerRelations: false,
+                                includeSoftDeleted: true,
+                            },
                         );
                         variant.taxCategory = variantWithTaxCategory.taxCategory;
                     }
@@ -912,7 +957,13 @@ export class ProductVariantService {
             input.productVariantIds,
             ctx.channelId,
             {
-                relations: { taxCategory: true, assets: true, options: { group: true } },
+                relations: this.withVariantEagerRelations([
+                    'taxCategory',
+                    'assets',
+                    'options',
+                    'options.group',
+                ]),
+                loadEagerRelations: false,
             },
         );
         const priceFactor = input.priceFactor != null ? input.priceFactor : 1;
@@ -1039,7 +1090,10 @@ export class ProductVariantService {
             ProductVariant,
             input.productVariantIds,
             ctx.channelId,
-            {},
+            {
+                relations: this.withVariantEagerRelations(),
+                loadEagerRelations: false,
+            },
         );
         return this.removeVariantsFromChannel(ctx, variants, input.channelId);
     }
@@ -1077,6 +1131,8 @@ export class ProductVariantService {
                     productId: variant.productId,
                 },
                 relations: { channels: true },
+                relationLoadStrategy: 'query',
+                loadEagerRelations: false,
             });
             const productChannelsFromVariants = ([] as Channel[]).concat(
                 ...productVariants.map(pv => pv.channels),
@@ -1167,6 +1223,10 @@ export class ProductVariantService {
             .map(x => (prop ? x[prop] : x))
             .sort()
             .join(glue);
+    }
+
+    private withVariantEagerRelations(relations: string[] = []): string[] {
+        return withEagerRelationPaths(this.connection.rawConnection.getMetadata(ProductVariant), relations);
     }
 
     private async getTaxCategoryForNewVariant(
