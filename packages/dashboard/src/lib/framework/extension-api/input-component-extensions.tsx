@@ -9,6 +9,7 @@ import {
     RichTextInput,
     SelectWithOptions,
 } from '@/vdb/components/data-input/index.js';
+import { JsonEditorInput } from '@/vdb/components/data-input/json-editor-input.js';
 import { PasswordFormInput } from '@/vdb/components/data-input/password-form-input.js';
 import { TextInput } from '@/vdb/components/data-input/text-input.js';
 import { TextareaInput } from '@/vdb/components/data-input/textarea-input.js';
@@ -30,7 +31,7 @@ inputComponents.set('product-multi-input', ProductMultiInput);
 inputComponents.set('currency-form-input', MoneyInput);
 inputComponents.set('customer-group-form-input', CustomerGroupInput);
 inputComponents.set('facet-value-form-input', FacetValueInput);
-inputComponents.set('json-editor-form-input', TextareaInput);
+inputComponents.set('json-editor-form-input', JsonEditorInput);
 inputComponents.set('textarea-form-input', TextareaInput);
 inputComponents.set('html-editor-form-input', RichTextInput);
 inputComponents.set('rich-text-form-input', RichTextInput);

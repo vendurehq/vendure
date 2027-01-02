@@ -17,6 +17,10 @@ msgstr ""
 msgid "You do not have permission to create new options. Choose an existing option."
 msgstr ""
 
+#: src/lib/components/data-display/json-viewer.tsx
+msgid "Copy to clipboard"
+msgstr "Copiar para a área de transferência"
+
 #: src/app/routes/_authenticated/_shipping-methods/components/test-address-form.tsx
 #: src/lib/components/shared/customer-address-form.tsx
 msgid "Full Name"
@@ -115,6 +119,7 @@ msgid "Toggle all"
 msgstr "Alternar todos"
 
 #: src/app/routes/_authenticated/_system/settings-store.tsx
+#: src/lib/components/data-input/json-editor-input.tsx
 msgid "Edit JSON value"
 msgstr "Editar valor JSON"
 
@@ -467,6 +472,8 @@ msgstr "Nenhum widget para adicionar"
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_orders/components/cancel-order-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
+#: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
+#: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
@@ -673,6 +680,10 @@ msgstr "Administradores"
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-detail.tsx
 #~ msgid "Gross price: <0/>"
 #~ msgstr "Preço bruto: <0/>"
+
+#: src/lib/components/data-display/json-viewer.tsx
+msgid "No key options"
+msgstr "Nenhuma chave disponível"
 
 #: src/lib/components/data-table/data-table-pagination.tsx
 #: src/lib/components/data-table/data-table.tsx
@@ -1912,6 +1923,7 @@ msgstr "Usar como endereço de cobrança padrão"
 #: src/app/routes/_authenticated/_assets/components/asset-bulk-actions.tsx
 #: src/app/routes/_authenticated/_stock-locations/components/delete-stock-locations-dialog.tsx
 #: src/app/routes/_authenticated/_stock-locations/components/stock-location-bulk-actions.tsx
+#: src/lib/components/data-display/json-viewer.tsx
 #: src/lib/components/data-table/use-generated-columns.tsx
 #: src/lib/components/data-table/use-generated-columns.tsx
 #: src/lib/components/data-table/views-sheet.tsx
@@ -2068,6 +2080,10 @@ msgstr "Ir para a última página"
 #: src/lib/components/shared/rich-text-editor/table-grid-picker.tsx
 msgid "Insert {row} by {col} table"
 msgstr "Inserir tabela de {row} por {col}"
+
+#: src/lib/components/data-display/json-viewer.tsx
+msgid "Invalid JSON"
+msgstr "JSON inválido"
 
 #: src/app/common/duplicate-entity-dialog.tsx
 #: src/app/routes/_authenticated/_api-keys/components/rotate-api-key-button.tsx
@@ -2364,6 +2380,7 @@ msgstr ""
 
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
+#: src/lib/components/data-display/json-viewer.tsx
 #: src/lib/components/shared/history-timeline/history-note-entry.tsx
 msgid "Edit"
 msgstr "Editar"
@@ -3217,6 +3234,10 @@ msgstr "Falha ao atualizar opção de produto"
 #~ msgid "<0>Forgot password?</0><1>Request reset</1>"
 #~ msgstr "<0>Esqueceu a senha?</0><1>Solicitar redefinição</1>"
 
+#: src/lib/components/data-display/json-viewer.tsx
+msgid "<empty string>"
+msgstr "<string vazia>"
+
 #: src/app/routes/_authenticated/_promotions/promotions_.$id.tsx
 msgid "Coupon code"
 msgstr "Código de cupom"
@@ -3989,6 +4010,8 @@ msgid "Confirm deletion"
 msgstr "Confirmar exclusão"
 
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
+#: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
+#: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 msgid "Failed to modify order"
 msgstr "Falha ao modificar pedido"
 
@@ -4011,6 +4034,10 @@ msgstr "Selecionar idioma de exibição"
 #: src/lib/components/login/accept-invite-form.tsx
 msgid "Invite links work once and expire after a while. Ask the administrator who invited you to send a new one."
 msgstr ""
+
+#: src/lib/components/data-display/json-viewer.tsx
+msgid "Delete unsuccessful"
+msgstr "Falha ao excluir"
 
 #: src/app/routes/_authenticated/_payment-methods/components/payment-handler-selector.tsx
 msgid "Select Payment Handler"
@@ -4035,6 +4062,10 @@ msgstr "Falha ao rotacionar a API Key"
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "in"
 msgstr "em"
+
+#: src/lib/components/data-display/json-viewer.tsx
+msgid "New data!"
+msgstr "Novos dados!"
 
 #: src/app/routes/_authenticated/_api-keys/api-keys_.$id.tsx
 #: src/lib/components/shared/role-selector.tsx
@@ -4523,6 +4554,10 @@ msgstr "Total de impostos"
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Draft order status"
 msgstr "Status do rascunho do pedido"
+
+#: src/lib/components/data-display/json-viewer.tsx
+msgid "Add"
+msgstr "Adicionar"
 
 #: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
 msgid "Expired"
@@ -5635,9 +5670,17 @@ msgstr "Falha ao atualizar perfil"
 msgid "Italic"
 msgstr "Itálico"
 
+#: src/lib/components/data-display/json-viewer.tsx
+msgid "Update unsuccessful"
+msgstr "Falha ao atualizar"
+
 #: src/app/routes/_authenticated/_orders/components/order-modification-summary.tsx
 msgid "Removed coupon codes"
 msgstr "Códigos de cupom removidos"
+
+#: src/lib/components/data-display/json-viewer.tsx
+msgid "Select key"
+msgstr "Selecionar chave"
 
 #: src/lib/components/data-table/data-table-filter-dialog.tsx
 msgid "Clear filter"
@@ -5647,9 +5690,17 @@ msgstr "Limpar filtro"
 msgid "Regions"
 msgstr "Regiões"
 
+#: src/lib/components/data-display/json-viewer.tsx
+msgid "Key already exists"
+msgstr "A chave já existe"
+
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "Drop files here to upload"
 msgstr "Solte os arquivos aqui para enviar"
+
+#: src/lib/components/data-display/json-viewer.tsx
+msgid "Adding node unsuccessful"
+msgstr "Falha ao adicionar o item"
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "View payment metadata"
@@ -5703,6 +5754,10 @@ msgstr "Coleção atualizada com sucesso"
 #: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
 msgid "Successfully updated payment method"
 msgstr "Método de pagamento atualizado com sucesso"
+
+#: src/lib/components/data-display/json-viewer.tsx
+msgid "Enter new key"
+msgstr "Digite uma nova chave"
 
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "View deleted successfully"
@@ -7459,6 +7514,12 @@ msgstr "Mais opções de formatação"
 msgid "{totalQuantity} item(s) refunded"
 msgstr "{totalQuantity} item(ns) reembolsado(s)"
 
+#. placeholder {0}: size ?? 0
+#: src/lib/components/data-display/json-viewer.tsx
+msgctxt "json"
+msgid "{0, plural, one {# item} other {# items}}"
+msgstr "{0, plural, one {# item} other {# itens}}"
+
 #: src/app/routes/_authenticated/_customers/components/customer-history/default-customer-history-components.tsx
 msgid "New email:"
 msgstr "Novo e-mail:"
@@ -7625,6 +7686,10 @@ msgstr "Adicionar pagamento ao pedido"
 #: src/lib/providers/auth.tsx
 msgid "You do not have access to any channel"
 msgstr ""
+
+#: src/lib/components/data-display/json-viewer.tsx
+msgid "(Show less)"
+msgstr "(Mostrar menos)"
 
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 msgid "Create variants for the option combinations that don't exist yet. Combinations that already exist are shown for context and can't be edited."

@@ -15,6 +15,7 @@ export * from './components/data-input/customer-group-input.js';
 export * from './components/data-input/datetime-input.js';
 export * from './components/data-input/default-relation-input.js';
 export * from './components/data-input/facet-value-input.js';
+export * from './components/data-input/json-editor-input.js';
 export * from './components/data-input/money-input.js';
 export * from './components/data-input/number-input.js';
 export * from './components/data-input/password-form-input.js';
