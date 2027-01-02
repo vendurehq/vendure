@@ -1,4 +1,4 @@
-import { Trans } from '@lingui/react/macro';
+import { Trans, useLingui } from '@lingui/react/macro';
 
 import { Select, SelectItem, SelectTrigger, SelectValue } from '@/vdb/components/ui/select.js';
 
@@ -17,6 +17,7 @@ export function DataTableBooleanFilter({
                                            value: incomingValue,
                                            onChange,
                                        }: Readonly<DataTableBooleanFilterProps>) {
+    const { t } = useLingui();
     const initialOperator = incomingValue ? (Object.keys(incomingValue)[0] ?? 'eq') : 'eq';
     const initialValue = incomingValue ? Object.values(incomingValue)[0] : true;
     const [operator, setOperator] = useState<string>(initialOperator ?? 'eq');
@@ -34,7 +35,7 @@ export function DataTableBooleanFilter({
                 onValueChange={value => { if (value != null) setOperator(value); }}
             >
                 <SelectTrigger>
-                    <SelectValue placeholder="Select operator" />
+                    <SelectValue placeholder={t`Select operator`} />
                 </SelectTrigger>
                 <SelectContent>
                     {BOOLEAN_OPERATORS.map(op => (
@@ -45,9 +46,9 @@ export function DataTableBooleanFilter({
                 </SelectContent>
             </Select>
             {operator !== 'isNull' && (
-                <Select items={{ 'true': 'True', 'false': 'False' }} value={value.toString()} onValueChange={v => { if (v != null) setValue(v === 'true'); }}>
+                <Select items={{ 'true': t`True`, 'false': t`False` }} value={value.toString()} onValueChange={v => { if (v != null) setValue(v === 'true'); }}>
                     <SelectTrigger>
-                        <SelectValue placeholder="Select value" />
+                        <SelectValue placeholder={t`Select value`} />
                     </SelectTrigger>
                     <SelectContent>
                         <SelectItem value="true">

@@ -1,4 +1,5 @@
 import { Select, SelectItem, SelectTrigger, SelectValue } from '@/vdb/components/ui/select.js';
+import { useLingui } from '@lingui/react/macro';
 
 import { Input } from '@/vdb/components/ui/input.js';
 import { SelectContent } from '@/vdb/components/ui/select.js';
@@ -25,6 +26,7 @@ export function DataTableStringFilter({
     value: incomingValue,
     onChange,
 }: Readonly<DataTableStringFilterProps>) {
+    const { t } = useLingui();
     const { operator, setOperator, value, setValue } = useTextFilterState(incomingValue, 'contains', onChange);
 
     return (
@@ -35,7 +37,7 @@ export function DataTableStringFilter({
                 onValueChange={value => { if (value != null) setOperator(value); }}
             >
                 <SelectTrigger>
-                    <SelectValue placeholder="Select operator" />
+                    <SelectValue placeholder={t`Select operator`} />
                 </SelectTrigger>
                 <SelectContent>
                     {STRING_OPERATORS.map(op => (
@@ -49,8 +51,8 @@ export function DataTableStringFilter({
                 <Input
                     placeholder={
                         operator === 'in' || operator === 'notIn'
-                            ? 'Enter comma-separated values...'
-                            : 'Enter filter value...'
+                            ? t`Enter comma-separated values...`
+                            : t`Enter filter value...`
                     }
                     value={value}
                     onChange={e => setValue(e.target.value)}
