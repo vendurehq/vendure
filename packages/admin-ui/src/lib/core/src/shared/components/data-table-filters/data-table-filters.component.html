@@ -6,7 +6,8 @@
         </button>
         <button vdrDropdownTrigger class="">
             <span *ngIf="state === 'new'"
-                >{{ 'common.add-filter' | translate }} <span class="filter-hotkey">f</span></span
+                >{{ 'common.add-filter' | translate }}
+                <span class="filter-hotkey" *ngIf="hotkeyEnabled">f</span></span
             >
             <span *ngIf="state === 'active'">
                 <vdr-data-table-filter-label
