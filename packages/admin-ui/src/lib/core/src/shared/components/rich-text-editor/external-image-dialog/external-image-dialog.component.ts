@@ -70,7 +70,7 @@ export class ExternalImageDialogComponent implements OnInit, Dialog<ExternalImag
     }
 
     select() {
-        this.resolveWith(this.form.value);
+        this.resolveWith(this.form.getRawValue());
     }
 
     onImageLoad(event: Event) {
