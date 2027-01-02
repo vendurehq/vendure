@@ -5,7 +5,10 @@ import { ConfigModule } from '../config/config.module';
 import { ConnectionModule } from '../connection/connection.module';
 import { DataImportModule } from '../data-import/data-import.module';
 import { JobQueueModule } from '../job-queue/job-queue.module';
-import { createDynamicGraphQlModulesForPlugins } from '../plugin/dynamic-plugin-api.module';
+import {
+    createDynamicGraphQlModulesForPlugins,
+    withPluginResolverOverrides,
+} from '../plugin/dynamic-plugin-api.module';
 import { SchedulerModule } from '../scheduler/scheduler.module';
 import { ServiceModule } from '../service/service.module';
 
@@ -220,7 +223,11 @@ export class ApiSharedModule {}
         DataImportModule,
         ...createDynamicGraphQlModulesForPlugins('admin'),
     ],
-    providers: [...adminResolvers, ...entityResolvers, ...adminEntityResolvers],
+    providers: withPluginResolverOverrides('admin', [
+        ...adminResolvers,
+        ...entityResolvers,
+        ...adminEntityResolvers,
+    ]),
     exports: [...adminResolvers],
 })
 export class AdminApiModule {}
@@ -230,7 +237,7 @@ export class AdminApiModule {}
  */
 @Module({
     imports: [ApiSharedModule, ...createDynamicGraphQlModulesForPlugins('shop')],
-    providers: [...shopResolvers, ...entityResolvers],
+    providers: withPluginResolverOverrides('shop', [...shopResolvers, ...entityResolvers]),
     exports: [...shopResolvers],
 })
 export class ShopApiModule {}
