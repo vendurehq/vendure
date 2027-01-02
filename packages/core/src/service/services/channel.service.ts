@@ -111,8 +111,8 @@ export class ChannelService {
     /**
      * @description
      * Assigns a ChannelAware entity to the default Channel as well as any channel
-     * specified in the RequestContext. This method will not save the entity to the database, but
-     * assigns the `channels` property of the entity.
+     * specified in the RequestContext. Saves the entity and publishes a
+     * ChangeChannelEvent after the assignment is persisted.
      */
     async assignToCurrentChannel<T extends ChannelAware & VendureEntity>(
         entity: T,
@@ -121,6 +121,7 @@ export class ChannelService {
         const defaultChannel = await this.getDefaultChannel(ctx);
         const channelIds = unique([ctx.channelId, defaultChannel.id]);
         entity.channels = channelIds.map(id => ({ id })) as any;
+        await this.connection.getRepository(ctx, entity.constructor).save(entity);
         await this.eventBus.publish(new ChangeChannelEvent(ctx, entity, [ctx.channelId], 'assigned'));
         return entity;
     }
