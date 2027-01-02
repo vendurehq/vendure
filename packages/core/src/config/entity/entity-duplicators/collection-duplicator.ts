@@ -56,6 +56,7 @@ export const collectionDuplicator = new EntityDuplicator({
             isPrivate: true,
             assetIds: collection.assets.map(value => value.assetId),
             parentId: collection.parentId,
+            inheritFilters: collection.inheritFilters,
             translations,
             customFields: collection.customFields,
             filters: collection.filters.map(filter => ({
