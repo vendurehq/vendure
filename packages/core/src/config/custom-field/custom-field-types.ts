@@ -122,6 +122,20 @@ export type BaseTypedCustomFieldConfig<T extends CustomFieldType, C extends Cust
     deprecated?: boolean | string;
     /**
      * @description
+     * Only applies to custom fields on the {@link OrderLine} entity.
+     *
+     * By default, a `readonly` or `internal` OrderLine custom field that the input does
+     * not specify is ignored when Vendure looks for an existing OrderLine to merge an
+     * added item into. Set this to `'always'` when the field identifies a line (for
+     * example a subscription plan or a booking id that server code sets), so that an add
+     * without the same value creates a new line.
+     *
+     * @since 3.10.0
+     * @default 'default'
+     */
+    orderLineMatching?: 'default' | 'always';
+    /**
+     * @description
      * Configuration for the UI component used to render this custom field.
      *
      * The `dashboard` property can be set to `false` to hide this custom field

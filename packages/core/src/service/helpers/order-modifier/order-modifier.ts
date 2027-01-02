@@ -955,8 +955,12 @@ export class OrderModifier {
      * The API input cannot contain a readonly or an internal custom field. Only server-side code can set
      * these fields, frequently after the OrderLine is created. When the input does not specify such a
      * field, the field must not prevent a match with an existing OrderLine.
+     * A field with `orderLineMatching: 'always'` is always compared.
      */
     private isServerSetCustomField(def: CustomFieldConfig): boolean {
+        if (def.orderLineMatching === 'always') {
+            return false;
+        }
         return def.readonly === true || def.internal === true;
     }
 
